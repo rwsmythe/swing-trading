@@ -395,6 +395,28 @@ Hyp-recs are not latched, so an order placed on a fire can fill after the fire h
 3. **The line does not change.** Such a trade is anchored to its fire night on the entry form (D102) and reads on line 3 whenever a newer complete night exists at the fill. Placement time is the operator's account, not evidence.
 4. **Banked, not built (n = 1):** the broker's order-entered time would prove placement and could split line 3 into proven-placement and chosen-after rows. It is proposed only if line 3 fills up.
 
+### The H2 management rule (RD recommendation, adopted by the operator 2026-12-02: "Lets use it as a rule per your recommendation.")
+
+**Applies to every trade carrying the H2 label, from 2026-12-02 (SG, trade 29, and SN, trade 30, are the first two under it).**
+
+1. **Below +2R** (best open gain so far, the daily-management row's `open_MFE_R_to_date`): the stop is NOT trailed to a moving average. The exits are the initial stop, and the stop moved to entry once the gain reaches +1R (the `breakeven` advisory, `breakeven_r_trigger = 1.0`).
+2. **A daily close below the 20MA is NOT an exit below +2R.** It is logged and ignored. The `exit_below_20ma` and `trail_20ma` advisories will still show on the dashboard; for an H2 trade below +2R they are not acted on.
+3. **From +2R** (stage `>=+2R_trail_eligible`, the eligibility flag set): the trailing moving average the row names is the stop, and a close below it is the exit.
+4. **No discretion in either direction.** A sale below +2R for any reason other than 1 is a deviation and is recorded as one.
+
+**Why:** an H2 name is bought extended above its 20MA by definition (the sole miss is `proximity_20ma`), so a return to the 20MA is the expected path, not a failure. Trailing to the 20MA, or selling on a close below it, closes the test on that path. The literature does not make the close a hard rule: Minervini, *Trade Like a Stock Market Wizard*, "it becomes a judgment call; sometimes I sell", and he sells when violations pile up or the stop is hit. A judgment call inside a hypothesis test measures the judgment, so the test takes the fixed form.
+
+**Cost, stated:** the initial stops on these names sit 15 to 25 percent below entry, so a failed trade loses close to the full 1R.
+
+**OPEN, not ruled: the time stop.** My recommendation named the time stop among the exits. Read afterwards: the `time_stop` advisory (more than 10 calendar days open with the gain under +0.5R) fired on SG from 2026-11-17 through 2026-12-01 (+0.08R on 11-17, +0.48R on 12-01) and the operator held; SG closed 12-02 at +0.82R with a new 52-week high. Taken as a hard exit it would have sold SG near 12.18 before the break. The operator has not been asked whether the time stop is a hard exit, an ignored advisory, or neither; until he says, it is NOT part of this rule and a hold through it is not a deviation.
+
+**The management split (binding on every H2 read from here):** the six H2 trades were managed two ways, read from `trade_events` on 2026-12-02.
+- **Trailed to 20MA less 0.3% from the first days** (`stop_adjust`, rationale `trail-20ma`): 14 BULZ (4 moves from entry day, manual exit 06-04, +0.09R), 21 LQDA (1 move, stopped the same day 08-12, -0.32R), 22 ORKA (3 moves, stopped 08-27, -0.22R).
+- **Held on the initial stop:** 26 NRIX (no move, manual exit 09-17 "Low performance over time", -0.28R), 29 SG (open), 30 SN (open).
+- R figures are mine, exit fill against the entry and initial stop. Every H2 read reports the two groups separately beside the five-line split. What the three trailed trades would have done on their initial stops is NOT computed.
+
+**SG at the rule's landing:** entry 11.95, stop 8.98 (1R = 2.97), close 12-02 14.39 = +0.82R, best +0.86R. It closed below its 20MA on 11-24, 11-25 and 11-27 and was held. +1R is 14.92, +2R is 17.89. **SN:** the entry fill was reconciled to 240.70 on 12-02 (it was typed 240.47), so 1R is 38.20 and two shares carry 76.40; +1R is 278.90, +2R is 317.10.
+
 ### Reads owed (standing)
 
 - Read #6 in December: QUARTERLY + T10 (ETF composition), and the first expectancy look at the widened eras.
