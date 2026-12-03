@@ -408,7 +408,11 @@ Hyp-recs are not latched, so an order placed on a fire can fill after the fire h
 
 **Cost, stated:** the initial stops on these names sit 15 to 25 percent below entry, so a failed trade loses close to the full 1R.
 
-**OPEN, not ruled: the time stop.** My recommendation named the time stop among the exits. Read afterwards: the `time_stop` advisory (more than 10 calendar days open with the gain under +0.5R) fired on SG from 2026-11-17 through 2026-12-01 (+0.08R on 11-17, +0.48R on 12-01) and the operator held; SG closed 12-02 at +0.82R with a new 52-week high. Taken as a hard exit it would have sold SG near 12.18 before the break. The operator has not been asked whether the time stop is a hard exit, an ignored advisory, or neither; until he says, it is NOT part of this rule and a hold through it is not a deviation.
+5. **The time stop is NOT an exit for an H2 trade** (operator, 2026-12-02: "Ignore time stop hard exit for H2. Ignoring it still allows us to collect data for later what if... analysis."). The `time_stop` advisory (more than 10 calendar days open with the gain under +0.5R) is logged and ignored, like the 20MA close in 2. A hold through it is not a deviation.
+
+**The record that led to 5:** my recommendation first named the time stop among the exits. Read afterwards, the advisory fired on SG from 2026-11-17 through 2026-12-01 (+0.08R on 11-17, +0.48R on 12-01) and the operator held; SG closed 12-02 at +0.82R on a new 52-week high. As a hard exit it would have sold SG near 12.18 before the break. NRIX is the counter-case (held a month, manual exit at -0.28R).
+
+**What-if data (the operator's reason):** because the ignored signals do not close the trade, each H2 trade keeps a full path to its initial stop or its +2R trail, and the dates on which `time_stop`, `exit_below_20ma` and `trail_20ma` would have acted can be replayed against that path later. The replay is NOT built and NOT owed; it is possible only while the rule is kept.
 
 **The management split (binding on every H2 read from here):** the six H2 trades were managed two ways, read from `trade_events` on 2026-12-02.
 - **Trailed to 20MA less 0.3% from the first days** (`stop_adjust`, rationale `trail-20ma`): 14 BULZ (4 moves from entry day, manual exit 06-04, +0.09R), 21 LQDA (1 move, stopped the same day 08-12, -0.32R), 22 ORKA (3 moves, stopped 08-27, -0.22R).
