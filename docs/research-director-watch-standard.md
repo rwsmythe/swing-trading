@@ -359,3 +359,43 @@ From the boundary the parity ledger's `decision_r_attested` (`swing/latches/clas
 **Live state at the rule's landing (2026-11-14):** five trades carry the H2 label (14 BULZ, 21 LQDA, 22 ORKA, 26 NRIX, 29 SG). The programme tally is 4 of 10: it counts CLOSED trades and SG is open. Line 1: SG (correction 3, candidate 15901, eval 193, rule `2026-11-12.1`; the pre-image anchor 15980 / eval 194 is in the row's `pre_value_json`). Line 4: LQDA. Line 5: 0 of 5. The classifier and its test are banked to the first H2 reader change (CHARC, 2026-11-11); until then the split is done by hand at the read.
 
 **What still makes line 5 rows (the entry-refusal rule, RD 2026-11-11/12, block-quoted in `docs/superpowers/plans/2026-11-11-sg-label-correction.ledger.md`):** an entry whose anchor the identity authority refuses is WRITTEN with honest-unset keys (`manual_off_pipeline`, NULL label, NULL candidate). A guard may refuse the ENTRY only over a value the operator explicitly asserted on that submission and the write would use (the fill-origin claim; a named decision night on a non-latched entry). **Banked limitation:** an H2 fire recorded honest-unset has NO relabel instrument (kind 2 needs an existing by-design label), so a line-5 row stays line 5.
+
+## Version 2.7 — 2026-12-02 (the two-week stage-2 read, PAID late; SN, trade 30; the resting hyp-rec order convention)
+
+**Paid late.** The read was due about 2026-11-26. This seat sat idle from 2026-11-14 to 2026-12-02 and paid it on the operator's "go" on 12-02. Everything below was read on the live database, plain sqlite3 `mode=ro`, schema 42, on 2026-12-02 before that night's run.
+
+### The two-week stage-2 read (evaluations 199..212, pipeline runs 213..226, data sessions 2026-11-12 .. 2026-12-01)
+
+- **Window:** 14 runs, all complete, over 13 market sessions. Evaluations 208 and 209 both carry `data_asof_date` 2026-11-25: the Thanksgiving-night run re-read the same session. Its detections were 5 over 1 name against a watch count of 15, which is the idempotent re-detection of a session already detected, not a gap (the monitor reads 0 coverage gaps).
+- **A+ fires: 1.** SXC, evaluation 199 (version 2.6). None on 200..212.
+- **H2 fires (watch, the sole `fail` is `proximity_20ma`): 2 rows, 2 names.** CDW on 199 (candidate 16506) and SN on 211 (candidate 19640). **H4 fires (sole `fail` `risk_feasibility`): 0.**
+- **Stage-2 admission of the fires.** 13-week performance measured by me on the price archive, close over the close 63 bars earlier at the row's `data_asof_date`: SXC about +14.0% (65 bars, version 2.6), CDW +23.9%, SN +22.4%. All three sit between 10 and 30 percent. **Every fire in the window is a name stage 1 (perf 30%) would not have shown.** That is a count of three, not a rate.
+- **Watch pool by band (same measure, distinct names over the window):** 74 between 10 and 30 percent, 36 at 30 percent or more, 21 under 10 percent, 1 unmeasured. The under-10 names are my 63-bar figure disagreeing with Finviz's quarter figure at the fetch, plus carried names; I did not split them.
+- **One-miss rows (watch, exactly one `fail`; `na` is not a fail): 76 over the 14 runs,** per night 4, 3, 11, 12, 10, 6, 5, 4, 4, 0, 0, 2, 7, 8. By criterion: `tightness` 59, `adr` 12, `vcp_volume_contraction` 3, `proximity_20ma` 2.
+- **Population:** Finviz rows per fetch 193..330 (calls 167..182; call 178 `skipped_manual_override`, the holiday re-read). Watch per night 33, 39, 44, 50, 29, 29, 19, 12, 14, 16, 15, 20, 30, 31.
+- **Cost (`pipeline_step_timings`, ms, runs 213..226):** all steps 94,321..365,910 (stage-1 range 204,672..364,872; the re-open trigger is 1,800 s). `evaluate` 27,584..208,988: runs 217, 218 and 219 read 151,960 / 163,033 / 208,988, above the stage-1 high of 150,960, on only 236 / 267 / 211 candidates, so the population does not explain it and the cause is NOT investigated. `pattern_detect` 7,989..74,678 (stage-1 high 66,033). `pattern_observe` 9,122..73,905 (stage-1 high 83,441). **Cost does not bind. `detect_watch_pool_cap` stays UNSET.**
+- **Monitor (artifact 2026-12-02T03:33Z, overall GREEN, 2,133 unique signals):** `invalid_ohlc` 71 = 3.33% (71 flat since stage 1); `missing_observations` 39 = 1.8% (46 = 2.5% at the stage-2 boundary: it receded, so the step was late-arriving observations and no action follows); `insufficient_forward_depth` 22 = 1.0% (0.3% at the boundary; young signals without forward bars, watched at the next read); 0 post-baseline non-finite OHLC of 535,227; 0 coverage gaps.
+- **Verdict:** stage 2 stays. **This is NOT an expectancy read:** the widened eras are unreadable before about mid-December, and read #6 (QUARTERLY + T10) carries that.
+
+### SN, trade 30 (the sixth trade carrying the H2 label; open)
+
+- **The row:** entry 2026-12-02 at 240.47, 2 shares, stop 202.50, origin `pipeline_watch_manual`, candidate 19640 (evaluation 211, data 11-30), label 'Near-A+ defensible: extension test (watch); failed: proximity_20ma'. Recorded with intent `standard`; the operator stated on 12-02 that it is an H2 test, and the intent was set to `hypothesis_test_by_design` the same day through `swing trade backfill-intent --trade-id 30` (the product's own writer; read back).
+- **The nights:** evaluation 210 fails `proximity_20ma` and `tightness`; **211 fails `proximity_20ma` only (the fire; pivot 238.99)**; 212 (data 12-01, the last complete night at the fill) fails `proximity_20ma`, `risk_feasibility` (0 shares) and `vcp_volume_contraction`.
+- **Read-rule line: 3** (operator-named, strictly earlier night). The operator's account, 12-02: the order was placed on 12-01 before that night's run, while 211 was the last word, and filled on 12-02 through 211's pivot. The account is accepted for MEMBERSHIP (the convention below). It does not move the line: the classifier reads the anchored night against the last complete night at the fill, the fill is `operator_typed`, and a hyp-rec order leaves no placement record. SN is in every H2 statistic and out of the mandatory sensitivity read.
+- **Sizing deviation (the operator concurs, 12-02):** the budget is 37.50 (0.5% of the 7,500 floor). At the fire's geometry (238.99 to 202.50) the risk is 36.49 a share, one share. At the fill (240.47) it is 37.97 a share, zero shares. Two shares carry 75.94, twice the budget. Unexplained and not run down: the recommendation rows for evaluations 210 and 211 show SN at entry 237.69 with 0 shares while `risk_feasibility` passed on 211.
+- **Tally:** 4 of 10 CLOSED, unchanged. Six trades carry the label (14, 21, 22, 26, 29 SG open, 30 SN open).
+
+### The resting hyp-rec order convention (RD, 2026-12-02, on the operator's word "write it")
+
+Hyp-recs are not latched, so an order placed on a fire can fill after the fire has lapsed. From 2026-12-02:
+
+1. **Membership.** A fill belongs to the fire it was placed on when the order was placed while that fire's night was the last word, the fill comes through that night's pivot, and the fill is inside the five-row window. A later night on which the name no longer fires does not remove it.
+2. **No discretionary cancel.** A resting hyp-rec order is NEVER cancelled because of a later night's evaluation. It ends by price (the stop geometry is invalidated) or by leaving the five-row window. Cancelling on a worse later night and keeping on a better one selects the cohort on information from after the fire.
+3. **The line does not change.** Such a trade is anchored to its fire night on the entry form (D102) and reads on line 3 whenever a newer complete night exists at the fill. Placement time is the operator's account, not evidence.
+4. **Banked, not built (n = 1):** the broker's order-entered time would prove placement and could split line 3 into proven-placement and chosen-after rows. It is proposed only if line 3 fills up.
+
+### Reads owed (standing)
+
+- Read #6 in December: QUARTERLY + T10 (ETF composition), and the first expectancy look at the widened eras.
+- The first risk-flagged A+ fire witness.
+- At the next read: `insufficient_forward_depth`, and the `evaluate` wall if it again exceeds the stage-1 high on a small population.
