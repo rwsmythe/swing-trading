@@ -383,9 +383,10 @@ From the boundary the parity ledger's `decision_r_attested` (`swing/latches/clas
 - **The nights:** evaluation 210 fails `proximity_20ma` and `tightness`; **211 fails `proximity_20ma` only (the fire; pivot 238.99)**; 212 (data 12-01, the last complete night at the fill) fails `proximity_20ma`, `risk_feasibility` (0 shares) and `vcp_volume_contraction`.
 - **Read-rule line: 3** (operator-named, strictly earlier night). The operator's account, 12-02: the order was placed on 12-01 before that night's run, while 211 was the last word, and filled on 12-02 through 211's pivot. The account is accepted for MEMBERSHIP (the convention below). It does not move the line: the classifier reads the anchored night against the last complete night at the fill, the fill is `operator_typed`, and a hyp-rec order leaves no placement record. SN is in every H2 statistic and out of the mandatory sensitivity read.
 - **Sizing deviation (the operator concurs, 12-02):** the budget is 37.50 (0.5% of the 7,500 floor). At the fire's geometry (238.99 to 202.50) the risk is 36.49 a share, one share. At the fill (240.47) it is 37.97 a share, zero shares. Two shares carry 75.94, twice the budget. Unexplained and not run down: the recommendation rows for evaluations 210 and 211 show SN at entry 237.69 with 0 shares while `risk_feasibility` passed on 211.
+- **The order, the operator's narrative (12-02):** when he placed it on 12-01 the price was already slightly above 240.00, above the calculated buy-stop of about 238.70, so thinkorswim refused a buy-stop there and the order's trigger sits above the calculated one. His hindsight: the stop had already fired, so a limit buy was the fitting order. This explains an order stop value that differs from the calculated one; it changes no line and no membership.
 - **Tally:** 4 of 10 CLOSED, unchanged. Six trades carry the label (14, 21, 22, 26, 29 SG open, 30 SN open).
 
-### The resting hyp-rec order convention (RD, 2026-12-02, on the operator's word "write it")
+### The resting hyp-rec order convention (RD, 2026-12-02; confirmed as a rule by the operator the same day: "Yes, I want that as a rule.")
 
 Hyp-recs are not latched, so an order placed on a fire can fill after the fire has lapsed. From 2026-12-02:
 
