@@ -32,8 +32,10 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 MIG_DIR = REPO_ROOT / "swing" / "data" / "migrations"
 M0040 = MIG_DIR / "0040_entry_intent_unintended_execution.sql"
 M0042 = MIG_DIR / "0042_provenance_corrections_watch_fire_relabel.sql"
-# sg-label (0042) re-creates the citation trigger with the second correction
-# kind: its HEAD text is 0042's statement, NAMED here so the move is visible.
+M0043 = MIG_DIR / "0043_provenance_corrections_watch_fire_fill_unset.sql"
+# sg-label (0042) re-created the citation trigger with the second correction
+# kind, and d108 (0043) re-creates it again with the third: its HEAD text is
+# 0043's statement, NAMED here so the move is visible.
 V42_RECREATED_FOREIGN_OBJECTS: frozenset[str] = frozenset({
     "trg_provenance_corrections_citation_graph",
 })
@@ -472,7 +474,7 @@ def test_every_foreign_object_referencing_trades_is_unchanged_and_still_fires_b2
             kept = {n: v for n, v in v40.items() if n not in V42_RECREATED_FOREIGN_OBJECTS}
             assert {n: head[n] for n in kept if n in head} == kept
             for name in V42_RECREATED_FOREIGN_OBJECTS:
-                assert head[name] == create_statement_in(M0042, name), name
+                assert head[name] == create_statement_in(M0043, name), name
                 assert head[name] != v40[name], name
             assert set(head) - set(v40) == V41_NEW_FOREIGN_TRADES_OBJECTS
         finally:

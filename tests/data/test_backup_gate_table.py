@@ -121,6 +121,8 @@ POST_BASE_ROSTER: tuple[tuple[int, str, str, str, str], ...] = (
      "PHASE22_ARC_I_PRE_MIGRATION_EXPECTED_TABLES", "pre-22-I"),
     (41, "sg-label", "_sg_label_backup_gate",
      "PHASE22_SG_LABEL_PRE_MIGRATION_EXPECTED_TABLES", "pre-sg-label"),
+    (42, "d108", "_d108_backup_gate",
+     "PHASE22_D108_PRE_MIGRATION_EXPECTED_TABLES", "pre-d108"),
 )
 ALL_ROSTER = ROSTER + POST_BASE_ROSTER
 UNGATED_PRE_VERSIONS = (14, 17)

@@ -212,8 +212,9 @@ def test_f2_a_rowid_move_is_refused_by_a_blanket_trigger(tmp_path: Path,
     c = _builder(table)(tmp_path)
     try:
         # sg-label: the PC world is built by `build_last_word_world`
-        # (ensure_schema -> HEAD, 42); every other world is migrated to 41.
-        want = 42 if table in PC_WORLD else 41
+        # (ensure_schema -> HEAD, 43 since d108); every other world is
+        # migrated to 41.
+        want = 43 if table in PC_WORLD else 41
         assert int(c.execute("SELECT version FROM schema_version").fetchone()[0]) == want
         rowid = c.execute(f"SELECT min(rowid) FROM {table}").fetchone()[0]
         assert rowid is not None, f"{table}: the world seeded no row"

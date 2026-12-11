@@ -66,6 +66,8 @@ M0039 = MIG_DIR / "0039_provenance_corrections_tier2.sql"
 # sg-label (0042) rebuilt the table again and re-created every dependant;
 # HEAD-scoped pins in this module read 0042, 0039-scoped pins target v39.
 M0042 = MIG_DIR / "0042_provenance_corrections_watch_fire_relabel.sql"
+# d108 (0043) rebuilt it once more; the HEAD-scoped pins below read 0043.
+M0043 = MIG_DIR / "0043_provenance_corrections_watch_fire_fill_unset.sql"
 CITATION = "trg_provenance_corrections_citation_graph"
 APPEND_UPDATE = "trg_provenance_corrections_append_only_update"
 # Arc 22-B (R0.I): the D51b-normalized sha256 of 0039's three changed objects,
@@ -177,7 +179,7 @@ def _seq(conn: sqlite3.Connection):
 def _migrate_to_head(conn: sqlite3.Connection, tmp_path: Path) -> None:
     run_migrations(conn, target_version=EXPECTED_SCHEMA_VERSION,
                    backup_dir=tmp_path / "gate_bak")
-    assert _current_version(conn) == EXPECTED_SCHEMA_VERSION == 42
+    assert _current_version(conn) == EXPECTED_SCHEMA_VERSION == 43
 
 
 def _migrate_to_39(conn: sqlite3.Connection, tmp_path: Path) -> None:
@@ -331,9 +333,9 @@ def test_a2_17_the_four_unchanged_objects_are_verbatim(tmp_path: Path) -> None:
             assert _stored(c, name) == create_statement_in(source, name), name
             assert create_statement_in(M0039, name) == create_statement_in(
                 source, name), name
-            # sg-label: the HEAD definition of each is now 0042's re-create,
-            # and it is STILL the original text, byte for byte.
-            assert head_create_statement(name)[0] == M0042, name
+            # sg-label, then d108: the HEAD definition of each is now 0043's
+            # re-create, and it is STILL the original text, byte for byte.
+            assert head_create_statement(name)[0] == M0043, name
             assert _stored(h, name) == create_statement_in(source, name), name
     finally:
         c.close()
@@ -500,7 +502,7 @@ def test_a2_25_trigger_literals_equal_their_python_mirrors() -> None:
     """Tier literals, rung-9 verdict literals, probe-version literals and the
     seventh blob's version literal, parsed from the HEAD citation trigger."""
     path, stmt = head_create_statement(CITATION)
-    assert path == M0042   # sg-label: 0042 re-creates the citation trigger
+    assert path == M0043   # d108: 0043 re-creates the citation trigger
     code = _strip_comments(stmt)
     # widened by 0042 to catch every `last_*` tier, so `last_fire` (or a next
     # sibling) cannot be silently missed by a hand-listed alternation
@@ -745,14 +747,18 @@ def test_the_head_citation_trigger_keeps_every_fei_consumer_marked() -> None:
     carries a ``FEI-CONSUMER`` marker, and the tier-2 arm added NO consumer --
     the marker set equals 0037's citation trigger's exactly.  sg-label (0042)
     adds exactly ONE: the kind-2 ``last_fire`` arm's absence-of-authority
-    read, the ``last_word`` consumer's twin (VERSION_BLIND, L19's reason)."""
+    read, the ``last_word`` consumer's twin (VERSION_BLIND, L19's reason).
+    d108 (0043) adds exactly ONE more: the kind-3 ``last_fire`` disjunct's
+    read, kind 2's consumer's twin under its OWN key (VERSION_BLIND)."""
     marker = re.compile(r"--\s*FEI-CONSUMER\s+(\w+)\s*::\s*(\w+)")
     reference = re.compile(r"\b(?:FROM|JOIN)\s+fill_envelope_identity\b")
     head = head_create_statement(CITATION)[1]
     old = create_statement_in(M0037, CITATION)
     head_marks = marker.findall(head)
     assert sorted(head_marks) == sorted(
-        marker.findall(old) + [("last_fire_subject_order_id", "VERSION_BLIND")])
+        marker.findall(old) + [("last_fire_subject_order_id", "VERSION_BLIND"),
+                               ("last_fire_fill_unset_subject_order_id",
+                                "VERSION_BLIND")])
     blanked = "\n".join("" if ln.lstrip().startswith("--") else ln
                         for ln in head.split("\n"))
     assert len(reference.findall(blanked)) == len(head_marks)

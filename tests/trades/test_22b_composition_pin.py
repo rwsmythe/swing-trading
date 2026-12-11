@@ -400,19 +400,30 @@ _REASON_SG_CLI = ("re-scoped sg-label T1.3, reason: the CLI manifest gained "
 # with the base sha UNCHANGED (the base source is history); the re-scoped sha
 # below is the renamed source's.
 _REASON_RENAMED = "renamed: the name asserted a count the body no longer asserts"
+# d108 (D108 package B, migration 0043): the table and its citation trigger
+# were rebuilt ONCE MORE, so the two HEAD-reading cases that name the HEAD
+# migration by path (A2-17's four verbatim objects, A2-25's citation
+# trigger) now name 0043; nothing else in either body moved. Each is
+# re-pinned with its post-re-scope sha, its reason replaced by this one
+# (A2-77's precedent: an entry carries its LATEST reason), so a further edit
+# is still a visible drift.
+_REASON_D108 = ("re-scoped d108 (0043), reason: HEAD moved to 0043; "
+                "executing ledger 'U1', the pins moved")
 RE_SCOPED_SG_LABEL: dict[str, tuple[tuple[str, str], str, str]] = {
     "A2-10": ((_M4, "test_a2_10_three_edits_of_the_v38_stored_ddl_equal_the_v39_stored_ddl"),
               "701a850b276f78df58c6b896116780ed4b2c8f22cd08665000ec3363f9a3dc83", _REASON_SG),
     "A2-11": ((_M4, "test_a2_11_edit_anchors_occur_once_and_the_seventh_column_is_last"),
               "1170613770f7af344678f5ef1da6e1f6189e26a597b8e1ccfb9f34e3b4476ccb", _REASON_SG),
     "A2-17": ((_M4, "test_a2_17_the_four_unchanged_objects_are_verbatim"),
-              "30deb58e0b45b212143431ed1a16973edb533271f86dff2ee90327f66af193eb", _REASON_SG),
+              "84d6808e741db1071edec33cb82ffaccfec65bc5ed93a1f746dc223d6d25b24c",
+              _REASON_D108),
     "A2-23": ((_M4, "test_a2_23_sql_admission_tier_check_equals_the_python_enum"),
               "7e7b487b71c6a9a8717c0682683ef6e41f104a4b784b01bef0e6ad4d52e1d97c", _REASON_SG),
     "A2-24": ((_M4, "test_a2_24_the_model_carries_the_three_way_paired_rule"),
               "56548203a814fe1d972a59cfcdd927664aab986c8fcaa335b8faed4543f07d57", _REASON_SG),
     "A2-25": ((_M4, "test_a2_25_trigger_literals_equal_their_python_mirrors"),
-              "798240c3e8e1df84e94a209b81dca40e721a5ab3bd7496748ccc850b61d1b5eb", _REASON_SG),
+              "df5fb7fb366cde5e95607a9498ec286e870a2883d07bf6604f15d28c285fceea",
+              _REASON_D108),
     "A2-31": ((_M4, "test_a2_31_the_tier2_row_is_append_only"),
               "ad340cc4e2b16c48e95479ef8cb292e649d944c5f55bf53ecee26fde5199d9a1", _REASON_SG),
     "A2-77": ((_M1, "test_a2_77_the_click_parameter_manifest_is_the_declared_list"),
@@ -447,7 +458,8 @@ def test_the_22a2_case_functions_are_byte_unchanged_except_three_re_scoped_b22_1
     assert not drifted, drifted
     assert not set(RE_SCOPED_SG_LABEL) & set(RE_SCOPED_22B)
     for rid, (key, sha, reason) in RE_SCOPED_SG_LABEL.items():
-        assert reason in (_REASON_SG, _REASON_SG_CLI, _REASON_RENAMED)
+        assert reason in (_REASON_SG, _REASON_SG_CLI, _REASON_RENAMED,
+                          _REASON_D108)
         assert implementing[rid] == key, (rid, implementing[rid])
         assert _source_sha(*key) == sha, rid
         assert BASE_PINS_22A2[key] != sha, (rid, "re-scope changed nothing")

@@ -84,6 +84,11 @@ _MEMBER_SITES: dict[str, dict[str, str]] = {
             "tight-by-design (sg-label, D104): the citation trigger's kind-2 F5 "
             "gate -- a watch_fire_relabel is admissible only for a by-design "
             "trade; pinned to PROVENANCE_WATCH_FIRE_ENTRY_INTENT by 0042's 1m",
+        "swing/data/migrations/0043_provenance_corrections_watch_fire_fill_unset.sql":
+            "tight-by-design (d108, D108): the citation trigger's kind-2 F5 "
+            "gate re-created verbatim beside kind 3's (RD F3 (iv): B keeps the "
+            "by-design gate); pinned to PROVENANCE_WATCH_FIRE_ENTRY_INTENT by "
+            "0042's 1m",
         "swing/data/models.py":
             "widened: ENTRY_INTENTS; tight-by-design: ENTRY_INTENTS_ASSERTABLE "
             "and PROVENANCE_WATCH_FIRE_ENTRY_INTENT (sg-label, the F5 gate)",
