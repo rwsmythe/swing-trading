@@ -190,6 +190,43 @@ def add_row(
     return new_id
 
 
+TRADE_31 = 31
+FILL_62 = 62
+
+
+def add_unset_trade(
+    conn: sqlite3.Connection, *, entry_date: str = D,
+    fill_datetime: str | None = None,
+    entry_intent: str = "hypothesis_test_by_design", ticker: str = MGNI,
+) -> int:
+    """Trade 31's live shape, the package-B case (read 2026-12-11, plain
+    ``sqlite3``, ``mode=ro``, v42: ``~/swing-data/review-transcripts/d108-b/
+    u2/u2_live_read.txt``): MGNI, ``entered``, ``manual_off_pipeline`` with a
+    NULL label and candidate, ``hypothesis_test_by_design``, 4 shares at
+    31.26, stop 24.49; its entry fill 62 ``operator_typed`` with NO envelope
+    (so no ``fill_envelope_identity`` row and no latch link).
+    ``fill_datetime`` defaults to the entry date at the synthetic 16:00:00,
+    as live; a test that plants a divergence passes its own."""
+    fill_datetime = fill_datetime or f"{entry_date}T16:00:00"
+    conn.execute(
+        "INSERT INTO trades (id, ticker, entry_date, entry_price, "
+        "initial_shares, initial_stop, current_stop, state, trade_origin, "
+        "pre_trade_locked_at, current_size, current_avg_cost, last_fill_at, "
+        "hypothesis_label, candidate_id, entry_intent, sector, industry) "
+        "VALUES (?, ?, ?, 31.26, 4, 24.49, 24.49, 'entered', "
+        "'manual_off_pipeline', ?, 4.0, 31.26, ?, NULL, NULL, ?, "
+        "'Communication Services', 'Advertising Agencies')",
+        (TRADE_31, ticker, entry_date, fill_datetime, fill_datetime,
+         entry_intent))
+    conn.execute(
+        "INSERT INTO fills (fill_id, trade_id, fill_datetime, action, "
+        "quantity, price, manual_entry_confidence, reconciliation_status, "
+        "fill_origin) VALUES (?, ?, ?, 'entry', 4.0, 31.26, 'normal', "
+        "'unreconciled', 'operator_typed')",
+        (FILL_62, TRADE_31, fill_datetime))
+    return TRADE_31
+
+
 def build_w0(conn: sqlite3.Connection, *, with_d_plus_1: bool = True) -> dict:
     """W0 (brief section 0 / A4): session D ``watch`` with the narrow H2 fire
     (MGNI 21926, eval 218, run 232), session D+1 ``skip`` (22294, eval 219,

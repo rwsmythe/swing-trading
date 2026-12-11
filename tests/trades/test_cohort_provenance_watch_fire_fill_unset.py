@@ -14,14 +14,41 @@ S12, correction 3's (``build_sg_case``, trade 29's live shape).
 from __future__ import annotations
 
 import hashlib
+import json
+import sqlite3
+
+import pytest
 
 from swing.data.db import ensure_schema
+from swing.data.repos.provenance_corrections import get_correction_for_trade
 from swing.trades import cohort_provenance_correction as cpc
+from swing.trades.cohort_provenance_correction import (
+    CallerHeldTransactionError,
+    CohortProvenanceCorrectionError,
+)
+from swing.trades.origin import resolve_entry_night
 from tests.trades._cohort_provenance_fixtures import (
     SG_FIRE_CANDIDATE_ID,
     SG_FIRE_LABEL,
     SG_TRADE_ID,
     build_sg_case,
+)
+from tests.trades._d108_worlds import (
+    APLUS_H1,
+    D_PLUS_1,
+    H2_FIRE,
+    MGNI,
+    MGNI_FIRE_ID,
+    MGNI_SKIP_ID,
+    SKIP_22294,
+    TRADE_31,
+    D,
+    _with_results,
+    add_row,
+    add_run,
+    add_unset_trade,
+    build_w0,
+    fresh_db,
 )
 
 # Package B's rule-version head (`L-CHARC-B0F1` item 3: one version appended
@@ -226,4 +253,551 @@ def test_s12_kind_2_is_unchanged_but_for_the_stamped_version(
         "FROM trades WHERE id = ?", (SG_TRADE_ID,)).fetchone()
     assert trade == (SG_FIRE_LABEL, SG_FIRE_CANDIDATE_ID,
                      "pipeline_watch_manual", "hypothesis_test_by_design")
+    conn.close()
+
+
+# ---------------------------------------------------------------------------
+# Kind 3's service -- S1-S11, S4a, S4b, S9b, S16 (roster 5.7)
+#
+# PRE-FIX: the three kind-3 entry points did not exist, so every test below
+# was RED by AttributeError. The roster's pre-fix column is what the existing
+# fire surface (kind 2's ``correct_watch_fire_label``, the one
+# ``--cite-fire-candidate`` reaches before B) answers on the same world:
+# "eligibility (a)" for every unset trade (measured; executing ledger U2).
+# Every refusal asserts its COUNTERFACTUAL too: zero audit rows and the
+# trade's keys unchanged.
+# ---------------------------------------------------------------------------
+REASON = "D108: trade 31 filled on the MGNI watch fire (eval 218)"
+AS_OF_LABEL = (
+    "Near-A+ defensible: extension test (watch); failed: proximity_20ma")
+UNSET_KEYS = (None, None, "manual_off_pipeline", "hypothesis_test_by_design")
+UNSET_PRE = {"trades.hypothesis_label": None, "trades.candidate_id": None,
+             "trades.trade_origin": "manual_off_pipeline"}
+NO_FIRE = "no bounded watch fire"
+
+
+def _trade_keys(conn: sqlite3.Connection, trade_id: int = TRADE_31) -> tuple:
+    return conn.execute(
+        "SELECT hypothesis_label, candidate_id, trade_origin, entry_intent "
+        "FROM trades WHERE id = ?", (trade_id,)).fetchone()
+
+
+def _row_count(conn: sqlite3.Connection) -> int:
+    return conn.execute(
+        "SELECT COUNT(*) FROM provenance_corrections").fetchone()[0]
+
+
+def _apply(conn, cited: object = MGNI_FIRE_ID, reason: object = REASON,
+           trade_id: int = TRADE_31, **kw):
+    return cpc.correct_watch_fire_fill_unset(
+        conn, trade_id=trade_id, fire_candidate_id=cited, reason=reason, **kw)
+
+
+def _preview(conn, cited: object = MGNI_FIRE_ID, reason: object = REASON,
+             trade_id: int = TRADE_31, **kw):
+    return cpc.preview_watch_fire_fill_unset(
+        conn, trade_id=trade_id, fire_candidate_id=cited, reason=reason, **kw)
+
+
+def _refused(conn, *fragments: str, cited: object = MGNI_FIRE_ID,
+             trade_id: int = TRADE_31, before: tuple = UNSET_KEYS, **kw) -> str:
+    """Apply, require a refusal naming every fragment, and the counterfactual:
+    nothing written. The preview refuses identically (one ladder)."""
+    with pytest.raises(CohortProvenanceCorrectionError) as exc:
+        _apply(conn, cited=cited, trade_id=trade_id, **kw)
+    message = str(exc.value)
+    for fragment in fragments:
+        assert fragment in message, (fragment, message)
+    assert message.endswith("Nothing was written.")
+    assert _row_count(conn) == 0
+    assert _trade_keys(conn, trade_id) == before
+    with pytest.raises(CohortProvenanceCorrectionError) as again:
+        _preview(conn, cited=cited, trade_id=trade_id, **kw)
+    assert str(again.value) == message
+    assert _row_count(conn) == 0 and not conn.in_transaction
+    return message
+
+
+def _w7(conn) -> None:
+    """W7 (plan section 7 / R6): session D ``watch`` with the narrow fire
+    (21926, eval 218), session D+1 ``skip`` (22294's real criteria)."""
+    add_run(conn, 218, D, pipeline_id=232)
+    add_row(conn, 218, "watch", cid=MGNI_FIRE_ID)
+    add_run(conn, 219, D_PLUS_1, pipeline_id=233)
+    add_row(conn, 219, "skip", cid=MGNI_SKIP_ID)
+
+
+# --- S1 / S10: THE CASE, trade 31's shape on the watch arm ------------------
+def test_s1_the_case_on_the_watch_arm_dry_run_then_apply(tmp_path) -> None:
+    conn = fresh_db(tmp_path)
+    build_w0(conn)
+    add_unset_trade(conn)
+    conn.commit()
+    # The live arm (U0's read of trade 31): the last word at the fill session
+    # is eval 218, MGNI watch, and its bounded fire is 21926 itself.
+    night = resolve_entry_night(conn, ticker=MGNI, entry_date=D, with_fire=True)
+    assert night.arm == "watch"
+    assert night.fire.row.candidate_id == MGNI_FIRE_ID
+    preview = _preview(conn)
+    assert preview.correction_kind == "watch_fire_fill_unset"
+    assert preview.admission_tier == "last_fire"
+    assert preview.cited_daily_recommendation_id is None
+    assert preview.recommendation_action_session_date is None
+    assert preview.pre_values == UNSET_PRE
+    assert preview.post_values == {
+        "trades.hypothesis_label": AS_OF_LABEL,
+        "trades.candidate_id": MGNI_FIRE_ID,
+        "trades.trade_origin": "pipeline_watch_manual"}
+    assert (preview.cited_evaluation_run_id, preview.cited_pipeline_run_id) == (
+        218, 232)
+    assert preview.entry_fill_session_date == D
+    assert preview.candidate_action_session_date == D
+    assert preview.derivation_rule_version == B_HEAD
+    assert preview.already_applied_correction_id is None
+    assert _row_count(conn) == 0 and _trade_keys(conn) == UNSET_KEYS
+    assert not conn.in_transaction
+
+    result = _apply(conn)
+    assert result.already_applied is False
+    assert result.correction_kind == "watch_fire_fill_unset"
+    assert result.admission_tier == "last_fire"
+    assert result.cited_daily_recommendation_id is None
+    assert result.pre_values == UNSET_PRE
+    assert result.applied_values == preview.post_values
+    assert _trade_keys(conn) == (AS_OF_LABEL, MGNI_FIRE_ID,
+                                 "pipeline_watch_manual",
+                                 "hypothesis_test_by_design")
+    row = get_correction_for_trade(conn, TRADE_31)
+    assert row.provenance_correction_id == result.correction_id
+    assert (row.correction_kind, row.admission_tier) == (
+        "watch_fire_fill_unset", "last_fire")
+    assert row.cited_candidate_id == MGNI_FIRE_ID
+    assert (row.cited_evaluation_run_id, row.cited_pipeline_run_id) == (218, 232)
+    assert row.cited_daily_recommendation_id is None
+    assert row.cited_recommendation_action_session_date is None
+    assert row.cited_recommendation_snapshot_json is None
+    assert (row.cited_latch_link_id, row.cited_latch_validity_intent_id,
+            row.cited_latch_place_intent_id, row.cited_latch_broker_order_id,
+            row.cited_latch_probe_json) == (None,) * 5
+    assert row.entry_fill_session_date == D
+    assert row.cited_candidate_action_session_date == D
+    assert row.derivation_rule_version == B_HEAD
+    assert json.loads(row.corrected_fields_json) == [
+        "trades.hypothesis_label", "trades.candidate_id",
+        "trades.trade_origin"]
+    assert json.loads(row.pre_value_json) == UNSET_PRE
+    assert json.loads(row.applied_value_json) == preview.post_values
+    assert row.correction_reason.startswith(REASON)
+    for fragment in ("watch_fire_fill_unset", "arm watch",
+                     "5 newest complete runs",
+                     "trade_origin moved from manual_off_pipeline to "
+                     "pipeline_watch_manual"):
+        assert fragment in row.correction_reason, fragment
+    assert not conn.in_transaction
+    conn.close()
+
+
+def test_s10_the_applied_origin_is_never_the_fire_keys_origin(tmp_path) -> None:
+    """`L-C2` (REQUIRED for B): ``derive_cohort_keys_for_fire`` returns
+    ``pipeline_aplus`` for every fire (EN-5), so writing ``keys.trade_origin``
+    would stamp a watch fire with the A+ origin. The dry run shows it without
+    the CHECK's help; the apply stores the constant."""
+    conn = fresh_db(tmp_path)
+    build_w0(conn)
+    add_unset_trade(conn)
+    conn.commit()
+    night = resolve_entry_night(conn, ticker=MGNI, entry_date=D, with_fire=True)
+    assert night.fire.keys.trade_origin == "pipeline_aplus"   # the premise
+    preview = _preview(conn)
+    assert preview.post_values["trades.trade_origin"] == "pipeline_watch_manual"
+    _apply(conn)
+    row = get_correction_for_trade(conn, TRADE_31)
+    applied = json.loads(row.applied_value_json)
+    assert applied["trades.trade_origin"] == "pipeline_watch_manual"
+    assert applied["trades.trade_origin"] != night.fire.keys.trade_origin
+    assert _trade_keys(conn)[2] == "pipeline_watch_manual"
+    conn.close()
+
+
+def test_step_7_reads_the_night_through_the_resolver(
+        tmp_path, monkeypatch) -> None:
+    """B never re-spells A's rule (`L-B2`, `L-FOLLOW-6`): the night, the arm
+    and the fire come from ONE call of the entry-night resolver at the fill
+    session with ``with_fire=True`` -- the third closure root is the function
+    step 7 actually calls (`L-CHARC-B0F1` item 1)."""
+    import swing.trades.origin as origin
+
+    conn = fresh_db(tmp_path)
+    build_w0(conn)
+    add_unset_trade(conn)
+    conn.commit()
+    calls = []
+    real = origin.resolve_entry_night
+
+    def spy(*args, **kwargs):
+        calls.append((args[1:], kwargs))
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(origin, "resolve_entry_night", spy)
+    _apply(conn)
+    assert calls == [((), {"ticker": MGNI, "entry_date": D, "with_fire": True})]
+    conn.close()
+
+
+# --- S2 / S3: the resting arm, and absence ----------------------------------
+def test_s2_the_resting_arm_w7_filled_on_d_plus_1(tmp_path) -> None:
+    conn = fresh_db(tmp_path)
+    _w7(conn)
+    add_unset_trade(conn, entry_date=D_PLUS_1)
+    conn.commit()
+    night = resolve_entry_night(conn, ticker=MGNI, entry_date=D_PLUS_1,
+                                with_fire=True)
+    assert night.arm == "resting_fire"
+    assert night.fire.row.candidate_id == MGNI_FIRE_ID
+    result = _apply(conn)
+    assert result.correction_kind == "watch_fire_fill_unset"
+    assert _trade_keys(conn)[:3] == (AS_OF_LABEL, MGNI_FIRE_ID,
+                                     "pipeline_watch_manual")
+    row = get_correction_for_trade(conn, TRADE_31)
+    assert row.cited_candidate_id == MGNI_FIRE_ID
+    assert row.entry_fill_session_date == D_PLUS_1
+    assert row.cited_candidate_action_session_date == D
+    assert "arm resting_fire" in row.correction_reason
+    conn.close()
+
+
+def test_s3_absence_from_the_last_word_filled_on_d_plus_1(tmp_path) -> None:
+    """R5's world: the D+1 run is complete and carries NO MGNI row (`L-RD-F1`:
+    absence is the resting arm)."""
+    conn = fresh_db(tmp_path)
+    add_run(conn, 218, D)
+    add_row(conn, 218, "watch", cid=MGNI_FIRE_ID)
+    add_run(conn, 219, D_PLUS_1)
+    add_row(conn, 219, "skip", ticker="OTHR")
+    add_unset_trade(conn, entry_date=D_PLUS_1)
+    conn.commit()
+    night = resolve_entry_night(conn, ticker=MGNI, entry_date=D_PLUS_1,
+                                with_fire=True)
+    assert night.ticker_row is None and night.arm == "resting_fire"
+    _apply(conn)
+    assert _trade_keys(conn)[:3] == (AS_OF_LABEL, MGNI_FIRE_ID,
+                                     "pipeline_watch_manual")
+    conn.close()
+
+
+# --- S4, S4a, S4b: THE BOUND, by the resolver's predicate -------------------
+def _bound(conn, runs_between: int) -> int:
+    """R8 / R8a / R8b's world (``test_d108_resolver._bound_world``, reused so
+    A and B are tested on ONE world), filled on D."""
+    from tests.trades.test_d108_resolver import _bound_world
+
+    fire = _bound_world(conn, runs_between=runs_between)
+    add_unset_trade(conn)
+    conn.commit()
+    return fire
+
+
+def test_s4_the_bound_r8_world_is_refused_by_the_resolvers_predicate(
+        tmp_path) -> None:
+    conn = fresh_db(tmp_path)
+    fire = _bound(conn, runs_between=5)
+    night = resolve_entry_night(conn, ticker=MGNI, entry_date=D, with_fire=True)
+    assert night.arm == "off" and night.fire is None    # R8: off by the BOUND
+    assert night.degrade_note is None
+    _refused(conn, NO_FIRE, D, cited=fire)
+    conn.close()
+
+
+def test_s4a_the_bound_edge_inside_is_admitted(tmp_path) -> None:
+    # RD test 1, B's half. Newest first among complete runs at or before D:
+    # D skip = 1, three runs without MGNI = 2..4, the fire = 5 <= 5: IN the
+    # bound. A kind 3 bounding at FOUR runs refuses here.
+    conn = fresh_db(tmp_path)
+    fire = _bound(conn, runs_between=3)
+    result = _apply(conn, cited=fire)
+    assert result.correction_kind == "watch_fire_fill_unset"
+    assert _trade_keys(conn)[:3] == (AS_OF_LABEL, fire,
+                                     "pipeline_watch_manual")
+    assert get_correction_for_trade(conn, TRADE_31).cited_candidate_id == fire
+    conn.close()
+
+
+def test_s4b_the_bound_edge_outside_is_refused(tmp_path) -> None:
+    # RD test 1, B's half: four runs without MGNI = 2..5, the fire = 6 > 5,
+    # still MGNI's 2nd newest row. A kind 3 bounding at SIX runs (or by the
+    # ticker's rows, as kind 2's own walk does) admits it and fails here.
+    conn = fresh_db(tmp_path)
+    fire = _bound(conn, runs_between=4)
+    night = resolve_entry_night(conn, ticker=MGNI, entry_date=D, with_fire=True)
+    assert night.arm == "off" and night.fire is None    # R8b
+    assert cpc._derive_last_fire(
+        conn, ticker=MGNI, fill_session=D).candidate_id == fire
+    _refused(conn, NO_FIRE, cited=fire)
+    conn.close()
+
+
+# --- S5 / S6: intent and the date -------------------------------------------
+def test_s5_a_standard_intent_unset_trade_is_refused(tmp_path) -> None:
+    conn = fresh_db(tmp_path)
+    build_w0(conn)
+    add_unset_trade(conn, entry_intent="standard")
+    conn.commit()
+    _refused(conn, "entry_intent", "'standard'", "hypothesis_test_by_design",
+             before=(None, None, "manual_off_pipeline", "standard"))
+    conn.close()
+
+
+def test_s6_a_fill_session_unequal_to_the_entry_date_is_refused(
+        tmp_path) -> None:
+    """`L-F5` sub-ruling: the authoritative fill's session must EQUAL
+    ``trades.entry_date``. Planted: the trade says D, its only fill is on D+1
+    (both real sessions, so the refusal is the date, not a parse)."""
+    conn = fresh_db(tmp_path)
+    build_w0(conn)
+    add_unset_trade(conn, fill_datetime=f"{D_PLUS_1}T16:00:00")
+    conn.commit()
+    _refused(conn, "trades.entry_date", D, D_PLUS_1)
+    conn.close()
+
+
+# --- S7: the cited row is not the derived fire --------------------------------
+@pytest.mark.parametrize("d_minus_1", ["live_21593", "counterfactual_fire"])
+def test_s7_citing_a_row_that_is_not_the_derived_fire_names_it(
+        tmp_path, d_minus_1) -> None:
+    """Cite D-1 (MGNI 21593, eval 217, watch). Its live criteria (non-pass
+    {proximity_20ma, tightness}) match no narrow rule; the counterfactual
+    plants the fire's own H2 criteria, so 21593 is a FIRE in its own right
+    and only the LAST-fire rule refuses it."""
+    conn = fresh_db(tmp_path)
+    build_w0(conn)
+    add_run(conn, 217, "2026-12-09", pipeline_id=231)
+    criteria = (_with_results(H2_FIRE, {"tightness": "fail"})
+                if d_minus_1 == "live_21593" else H2_FIRE)
+    add_row(conn, 217, "watch", cid=21593, criteria=criteria)
+    add_unset_trade(conn)
+    conn.commit()
+    _refused(conn, "cited 21593", f"the derived fire is {MGNI_FIRE_ID}",
+             cited=21593)
+    conn.close()
+
+
+# --- S8: a latched fill (the 22-A latch world, an unset by-design trade) ----
+def test_s8_a_latched_fill_is_refused_at_the_latch_rung(tmp_path) -> None:
+    """The 22-A latch world of ``test_22a_task11_correction_dispatch`` (CADL,
+    a POST-BARRIER link minted by 0037's trigger from a real place +
+    validity pair, the fill's envelope naming the order), with the trade
+    by-design so the ladder reaches the rung. Kind 3 never repairs a
+    latched fill: its keys are the latch ladder's (kind 1's latch tier)."""
+    import pandas as pd
+
+    from tests._latch_link_fixtures_22a import (
+        insert_intent,
+        place_row,
+        validity_row,
+    )
+    from tests.trades._cohort_provenance_fixtures import (
+        CADL_TICKER,
+        build_cadl_case,
+    )
+    from tests.trades.test_22a_task11_correction_dispatch import (
+        ACCEPTED_QUANTITY,
+        ANCHOR_SESSION,
+        ARCHIVE_CLOSE,
+        BARS_THROUGH,
+        FRAMEWORK_CAP,
+        _cfg,
+    )
+
+    root = tmp_path / "latch"
+    root.mkdir()
+    cfg = _cfg(root)
+    conn = ensure_schema(root / "swing.db")
+    ids = build_cadl_case(conn, entry_intent="hypothesis_test_by_design")
+    run_id, candidate_id = ids["evaluation_run_id"], ids["candidate_id"]
+    place = place_row(candidate_id, run_id=run_id)
+    place.update(ticker=CADL_TICKER, detection_date=ANCHOR_SESSION,
+                 action_session_date=ANCHOR_SESSION,
+                 recorded_ts=ANCHOR_SESSION + "T12:00:00")
+    place_id = insert_intent(conn, place)
+    validity = validity_row(candidate_id, place_id, run_id=run_id)
+    validity.update(ticker=CADL_TICKER, detection_date=ANCHOR_SESSION,
+                    action_session_date=ANCHOR_SESSION,
+                    recorded_ts=ANCHOR_SESSION + "T12:05:00",
+                    actual_quantity=ACCEPTED_QUANTITY,
+                    actual_limit_price=FRAMEWORK_CAP)
+    insert_intent(conn, validity)
+    link_id, order_id, tier = conn.execute(
+        "SELECT link_id, broker_order_id, freeze_tier FROM "
+        "latch_order_mandate_links").fetchone()
+    assert tier == "live_at_acceptance"
+    conn.execute(
+        "UPDATE fills SET fill_origin = 'schwab_auto', "
+        "schwab_source_value_json = ? WHERE fill_id = ?",
+        (json.dumps({"schwab_order_id": order_id,
+                     "schwab_instrument_symbol": CADL_TICKER}),
+         ids["fill_id"]))
+    conn.commit()
+    pd.DataFrame([{"asof_date": BARS_THROUGH.isoformat(), "open": ARCHIVE_CLOSE,
+                   "high": ARCHIVE_CLOSE + 0.1, "low": ARCHIVE_CLOSE - 0.1,
+                   "close": ARCHIVE_CLOSE, "volume": 100.0}]).to_parquet(
+        cfg.paths.prices_cache_dir / (CADL_TICKER + ".yfinance.parquet"))
+    before = _trade_keys(conn, ids["trade_id"])
+    assert before == (None, None, "manual_off_pipeline",
+                      "hypothesis_test_by_design")
+    _refused(conn, "latch", order_id, f"link {link_id}",
+             cited=candidate_id, trade_id=ids["trade_id"], before=before,
+             cfg=cfg)
+    conn.close()
+
+
+# --- S9 / S9b: the aplus arm, and an aplus stop -------------------------------
+def test_s9_the_aplus_arm_is_kind_1s_shape(tmp_path) -> None:
+    """The last word at the fill session carries MGNI as aplus. The cited row
+    is the D-1 watch fire, so step 6 passes and the ARM refuses."""
+    conn = fresh_db(tmp_path)
+    add_run(conn, 217, "2026-12-09")
+    watch_fire = add_row(conn, 217, "watch")
+    add_run(conn, 218, D)
+    add_row(conn, 218, "aplus", criteria=APLUS_H1)
+    add_unset_trade(conn)
+    conn.commit()
+    assert resolve_entry_night(
+        conn, ticker=MGNI, entry_date=D, with_fire=True).arm == "aplus"
+    _refused(conn, "aplus", "fill_unset_provenance", cited=watch_fire)
+    conn.close()
+
+
+def test_s9b_an_aplus_stop_with_an_older_watch_fire_is_no_fire(
+        tmp_path) -> None:
+    """RD test 2, B's half (`L-RD-C1`), R9's world filled on D+1: D-1 watch
+    (H2), D aplus (H1), D+1 skip. The walk stops on the aplus row and that is
+    NO FIRE; a walk continuing past it would admit the cited D-1 fire, and a
+    service comparing kind 2's unbounded walk would refuse with a mismatch
+    instead of no-fire."""
+    conn = fresh_db(tmp_path)
+    add_run(conn, 217, "2026-12-09")
+    watch_fire = add_row(conn, 217, "watch")
+    add_run(conn, 218, D)
+    add_row(conn, 218, "aplus", criteria=APLUS_H1)
+    add_run(conn, 219, D_PLUS_1)
+    add_row(conn, 219, "skip", criteria=SKIP_22294)
+    add_unset_trade(conn, entry_date=D_PLUS_1)
+    conn.commit()
+    night = resolve_entry_night(conn, ticker=MGNI, entry_date=D_PLUS_1,
+                                with_fire=True)
+    assert night.arm == "off" and night.degrade_note is None   # R9
+    message = _refused(conn, NO_FIRE, cited=watch_fire)
+    assert "cited" not in message
+    conn.close()
+
+
+# --- S11: SELECT-first after the apply ----------------------------------------
+def test_s11_a_replay_returns_the_stored_kind_3_row(tmp_path) -> None:
+    """After the apply the trade LOOKS like kind 2's shape (watch-manual,
+    label set, candidate set). The replay with the same id and no reason is
+    answered by kind 3's SELECT-first from the STORED row, before the
+    unset-state gate could refuse it; a different fire is refused by name."""
+    conn = fresh_db(tmp_path)
+    build_w0(conn)
+    add_unset_trade(conn)
+    conn.commit()
+    first = _apply(conn)
+    again = _apply(conn, reason=None)
+    assert again.already_applied is True
+    assert again.correction_id == first.correction_id
+    assert again.correction_kind == "watch_fire_fill_unset"
+    assert again.admission_tier == "last_fire"
+    assert again.cited_daily_recommendation_id is None
+    assert again.applied_values == first.applied_values
+    preview = _preview(conn, reason=None)
+    assert preview.already_applied_correction_id == first.correction_id
+    assert preview.correction_kind == "watch_fire_fill_unset"
+    assert preview.cited_daily_recommendation_id is None
+    assert _row_count(conn) == 1
+    with pytest.raises(CohortProvenanceCorrectionError) as exc:
+        _apply(conn, cited=MGNI_SKIP_ID)
+    assert "watch_fire_fill_unset" in str(exc.value)
+    assert f"provenance correction {first.correction_id}" in str(exc.value)
+    # The other kinds on the kind-3-corrected trade refuse BY NAME too.
+    with pytest.raises(CohortProvenanceCorrectionError) as exc2:
+        cpc.correct_watch_fire_label(
+            conn, trade_id=TRADE_31, fire_candidate_id=MGNI_FIRE_ID,
+            reason=REASON)
+    assert "watch_fire_fill_unset" in str(exc2.value)
+    assert _row_count(conn) == 1
+    conn.close()
+
+
+def test_s11_a_trade_holding_another_kind_is_refused_by_name(tmp_path) -> None:
+    """Step 2's other half: correction 3's world, kind 2 applied, then kind 3
+    asked -- refused naming the row the trade already has."""
+    root = tmp_path / "sg"
+    root.mkdir()
+    conn = ensure_schema(root / "swing.db", backup_dir=root / "bak")
+    build_sg_case(conn)
+    conn.commit()
+    cpc.correct_watch_fire_label(
+        conn, trade_id=SG_TRADE_ID, fire_candidate_id=SG_FIRE_CANDIDATE_ID,
+        reason="D104: the SG fire was eval 193 (RD-witnessed)")
+    with pytest.raises(CohortProvenanceCorrectionError) as exc:
+        _apply(conn, cited=SG_FIRE_CANDIDATE_ID, trade_id=SG_TRADE_ID)
+    assert "watch_fire_relabel" in str(exc.value)
+    assert _row_count(conn) == 1
+    conn.close()
+
+
+# --- S16: a degrade at B is A's degrade ---------------------------------------
+def test_s16_a_degrade_is_refused_with_the_walks_text(tmp_path) -> None:
+    """R11's world filled on D+1: a newer same-session row in an evaluation
+    run with no COMPLETE pipeline row cannot be read, the walk refuses, and
+    the resolver turns that into a degrade note. Kind 3 refuses with THAT
+    text (A and B never diverge)."""
+    conn = fresh_db(tmp_path)
+    add_run(conn, 218, D)
+    add_row(conn, 218, "watch", cid=MGNI_FIRE_ID)
+    add_run(conn, 219, D_PLUS_1)
+    add_row(conn, 219, "skip")
+    add_run(conn, 220, D_PLUS_1, run_ts="2026-12-10T19:00:00", complete=False)
+    add_row(conn, 220, "skip")
+    add_unset_trade(conn, entry_date=D_PLUS_1)
+    conn.commit()
+    night = resolve_entry_night(conn, ticker=MGNI, entry_date=D_PLUS_1,
+                                with_fire=True)
+    assert night.arm == "off" and night.degrade_note
+    message = _refused(conn, "has no single COMPLETE pipeline_runs row")
+    assert night.degrade_note in message
+    conn.close()
+
+
+# --- the transaction contract (kind 2's 1o, for kind 3) ------------------------
+def test_the_apply_rejects_a_caller_held_transaction(tmp_path) -> None:
+    conn = fresh_db(tmp_path)
+    build_w0(conn)
+    add_unset_trade(conn)
+    conn.commit()
+    conn.execute("BEGIN")
+    with pytest.raises(CallerHeldTransactionError):
+        _apply(conn)
+    conn.rollback()
+    assert _row_count(conn) == 0 and _trade_keys(conn) == UNSET_KEYS
+    conn.close()
+
+
+def test_a_failure_after_the_trade_update_rolls_back_both(
+        tmp_path, monkeypatch) -> None:
+    import swing.data.repos.provenance_corrections as repo
+
+    conn = fresh_db(tmp_path)
+    build_w0(conn)
+    add_unset_trade(conn)
+    conn.commit()
+
+    def boom(*_a, **_k):
+        raise RuntimeError("insert failed after the trade UPDATE")
+
+    monkeypatch.setattr(repo, "insert_provenance_correction", boom)
+    with pytest.raises(RuntimeError):
+        _apply(conn)
+    assert not conn.in_transaction
+    assert _row_count(conn) == 0 and _trade_keys(conn) == UNSET_KEYS
     conn.close()

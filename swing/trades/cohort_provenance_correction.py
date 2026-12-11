@@ -60,10 +60,13 @@ from swing.data.models import (
     PROVENANCE_ADMISSION_TIER_LAST_WORD,
     PROVENANCE_ADMISSION_TIER_LATCH,
     PROVENANCE_ADMISSION_TIER_LATCH_TIER2,
+    PROVENANCE_CITED_BUCKET_BY_KIND,
     PROVENANCE_CORRECTED_FIELDS,
+    PROVENANCE_CORRECTED_FIELDS_BY_KIND,
     PROVENANCE_CORRECTION_APPLIED_BY,
     PROVENANCE_CORRECTION_KIND_FILL_UNSET,
     PROVENANCE_CORRECTION_KIND_WATCH_FIRE,
+    PROVENANCE_CORRECTION_KIND_WATCH_FIRE_FILL_UNSET,
     PROVENANCE_WATCH_FIRE_CORRECTED_FIELDS,
     PROVENANCE_WATCH_FIRE_ENTRY_INTENT,
     PROVENANCE_WATCH_FIRE_ORIGIN,
@@ -110,8 +113,10 @@ __all__ = [
     "ProvenanceCorrectionReport",
     "WATCH_FIRE_BUCKET",
     "correct_cohort_provenance",
+    "correct_watch_fire_fill_unset",
     "correct_watch_fire_label",
     "preview_cohort_provenance_correction",
+    "preview_watch_fire_fill_unset",
     "preview_watch_fire_label",
     "read_provenance_corrections",
 ]
@@ -1919,8 +1924,9 @@ class CohortProvenanceCorrectionPreview:
     ticker: str
     state: str
     cited_candidate_id: int
-    # NONE on a kind-2 (watch_fire_relabel) preview: that kind cites no
-    # recommendation (migration 0042's presence CHECK).
+    # NONE on a kind-2 (watch_fire_relabel) or kind-3 (watch_fire_fill_unset)
+    # preview: those kinds cite no recommendation (the presence CHECK, 0042
+    # for kind 2 and 0043 for kind 3).
     cited_daily_recommendation_id: int | None
     cited_evaluation_run_id: int
     cited_pipeline_run_id: int
@@ -2930,9 +2936,9 @@ def _preview_from_existing(
         ticker=str(trade.ticker),
         state=str(trade.state),
         cited_candidate_id=int(existing.cited_candidate_id),
-        # NULL on a kind-2 row (0042's presence CHECK), read as NULL rather
-        # than coerced: `str(None)` would print a recommendation date the
-        # ledger does not contain.
+        # NULL on a kind-2 or kind-3 row (the presence CHECK, 0042 and
+        # 0043), read as NULL rather than coerced: `str(None)` would print a
+        # recommendation date the ledger does not contain.
         cited_daily_recommendation_id=(
             None if existing.cited_daily_recommendation_id is None
             else int(existing.cited_daily_recommendation_id)),
@@ -2979,7 +2985,8 @@ class CohortProvenanceCorrectionResult:
     trade_id: int
     already_applied: bool
     cited_candidate_id: int
-    # NONE on a kind-2 (watch_fire_relabel) result -- no recommendation cited.
+    # NONE on a kind-2 (watch_fire_relabel) or kind-3 (watch_fire_fill_unset)
+    # result -- those kinds cite no recommendation.
     cited_daily_recommendation_id: int | None
     pre_values: dict[str, Any]
     applied_values: dict[str, Any]
@@ -3984,6 +3991,444 @@ def _correct_watch_fire_label_inner(
         follow_up_command=follow_up,
         admission_tier=PROVENANCE_ADMISSION_TIER_LAST_FIRE,
         correction_kind=PROVENANCE_CORRECTION_KIND_WATCH_FIRE,
+    )
+
+
+# ---------------------------------------------------------------------------
+# D108 B2 -- KIND 3, ``watch_fire_fill_unset`` (`L-F10` = K3; tier
+# ``last_fire``, `L-F13`).
+#
+# An UNSET, by-design trade whose fill's entry night carries a bounded watch
+# fire is repaired to what package A's entry path records for a fill whose
+# fire the operator named: the fire's AS-OF label, the fire's candidate and
+# the watch-manual origin (`L-B2`). WHICH fire, and whether the arm admits
+# one at all, is A's ONE definition -- ``resolve_entry_night`` with
+# ``with_fire=True`` at the fill session -- and is never re-spelled here
+# (`L-FOLLOW-6`). The resolver is the derivation pin's THIRD closure root
+# (`L-CHARC-B0F1`), so the version this kind stamps hashes the code that
+# selects its citation. Kinds 1 and 2 are untouched by this block.
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class _WatchFireFillUnsetAuthorized:
+    trade: Any
+    already_applied: Any = None       # ProvenanceCorrection | None
+    entry_fill: _EntryFill | None = None
+    fill_session: str | None = None
+    fire: Any = None                  # CitedCandidate
+    candidate_anchor: str | None = None
+    run_ts_raw: str | None = None
+    run_ts_utc: str | None = None
+    arm: str | None = None
+    keys: _FireKeys | None = None
+
+
+def _authorize_watch_fire_fill_unset(
+    conn: sqlite3.Connection,
+    *,
+    trade_id: int,
+    fire_candidate_id: Any,
+    reason: Any,
+    cfg: Any = None,
+) -> _WatchFireFillUnsetAuthorized:
+    """Every kind-3 check, in plan B2's step order.
+
+    SELECT-first idempotency precedes eligibility and ``--reason``, as on
+    kinds 1 and 2: a replay with ``reason=None`` returns the existing id,
+    although the applied trade then looks like kind 2's shape. It WRITES,
+    as ``_authorize`` does: the latch rung persists the subject fill's
+    envelope reading (PERSIST-CANONICAL). The apply owns ``BEGIN
+    IMMEDIATE``; the dry run unwinds through a SAVEPOINT.
+    """
+    from swing.data.repos.provenance_corrections import get_correction_for_trade
+    from swing.recommendations.hypothesis_prefill import WATCH_FIRE_WINDOW_ROWS
+    from swing.trades.origin import resolve_entry_night
+
+    kind = PROVENANCE_CORRECTION_KIND_WATCH_FIRE_FILL_UNSET
+    # Step 1 -- the trade, and the cited id (kind 2's checks).
+    trade = _load_trade_or_refuse(conn, trade_id)
+    if isinstance(fire_candidate_id, bool) or not isinstance(
+            fire_candidate_id, int):
+        raise _refuse(
+            f"fire_candidate_id must be an int row id; got "
+            f"{fire_candidate_id!r}. The cited fire is the idempotency KEY, "
+            "so it is required even on a replay.")
+    if not (-(2 ** 63) <= fire_candidate_id < 2 ** 63):
+        raise _refuse(
+            f"fire_candidate_id {fire_candidate_id} is outside SQLite's "
+            "signed 64-bit INTEGER range, so it names no candidates row.")
+
+    # Step 2 -- SELECT-first.
+    existing = get_correction_for_trade(conn, trade_id)
+    if existing is not None:
+        if (existing.correction_kind == kind
+                and int(existing.cited_candidate_id) == fire_candidate_id):
+            return _WatchFireFillUnsetAuthorized(
+                trade=trade, already_applied=existing)
+        raise _refuse(_existing_correction_refusal(
+            existing, trade_id=trade_id,
+            asked=f"the watch fire candidate {fire_candidate_id} ({kind})"))
+
+    # Step 3 -- eligibility: the unset pre-state (kind 1's gate), RD's
+    # by-design gate (`L-RD-F3` (iv)), and the fill session EQUAL to
+    # `trades.entry_date` (`L-F5` sub-ruling).
+    _gate_on_unset_state(trade)
+    if getattr(trade, "entry_intent", None) != PROVENANCE_WATCH_FIRE_ENTRY_INTENT:
+        raise _refuse(
+            f"trade {trade_id}'s entry_intent is {trade.entry_intent!r}, not "
+            f"{PROVENANCE_WATCH_FIRE_ENTRY_INTENT!r}. {kind} repairs a "
+            "by-design trade only: a standard-intent trade stays H5 practice "
+            "even with a hypothesis fire on its entry night (RD's gate).")
+    entry_fill = resolve_authoritative_entry_fill(conn, trade_id)
+    fill_session = _require_session_date(
+        entry_fill.session_date,
+        what=f"the authoritative entry fill (fill {entry_fill.fill_id})'s "
+             "session date").isoformat()
+    if fill_session != str(trade.entry_date):
+        raise _refuse(
+            f"trade {trade_id}'s authoritative entry fill (fill "
+            f"{entry_fill.fill_id}) is in session {fill_session}, but "
+            f"trades.entry_date is {trade.entry_date!r}. {kind} reads the "
+            "entry night at the fill's session, and the two must agree "
+            "before that night can be the one the entry path keys on.")
+
+    # Step 4.
+    _reason_or_refuse(reason)
+
+    # Step 5 -- a latched fill's keys are the latch ladder's.
+    latch = _resolve_latch_citation(
+        conn, cfg, trade=trade, trade_id=trade_id, entry_fill=entry_fill,
+        tier2=None)
+    if latch is not None:
+        raise _refuse(
+            f"trade {trade_id}'s entry fill resolves to the accepted latch "
+            f"order {latch.broker_order_id} (link {latch.link_id}, fire "
+            f"candidate {latch.fire_candidate_id}). {kind} never repairs a "
+            "latched fill: its keys are the latch ladder's, through the "
+            "fill_unset_provenance kind's latch tier.")
+
+    # Step 6 -- anchor the cited row (kind 2's texts, naming THIS kind).
+    ticker = str(trade.ticker)
+    bucket = PROVENANCE_CITED_BUCKET_BY_KIND[kind]
+    fire = fetch_candidate_by_id(conn, fire_candidate_id)
+    if fire is None:
+        raise _refuse(f"candidate {fire_candidate_id} not found.")
+    if str(fire.candidate.ticker) != ticker:
+        raise _refuse(
+            f"candidate {fire_candidate_id} is {fire.candidate.ticker!r} but "
+            f"trade {trade_id} is {ticker!r}.")
+    if str(fire.candidate.bucket) != bucket:
+        raise _refuse(
+            f"candidate {fire_candidate_id} is bucket "
+            f"{fire.candidate.bucket!r}, not {bucket!r}. {kind} cites a WATCH "
+            "fire; an aplus record is the fill_unset_provenance kind's "
+            "citation.")
+    run = get_evaluation_run_by_id(conn, fire.evaluation_run_id)
+    if run is None:  # pragma: no cover -- candidates FK RESTRICT
+        raise _refuse(
+            f"candidate {fire_candidate_id} names evaluation run "
+            f"{fire.evaluation_run_id}, which does not exist.")
+    candidate_anchor = _require_session_date(
+        run.action_session_date,
+        what=f"evaluation run {run.id}'s action_session_date").isoformat()
+    run_ts_parsed = _require_naive_datetime(
+        run.run_ts, what=f"evaluation run {run.id}'s run_ts")
+    if candidate_anchor > fill_session:
+        raise _refuse(
+            f"the cited fire's evaluation_runs.action_session_date "
+            f"({candidate_anchor}) POST-DATES the authoritative entry fill's "
+            f"session ({fill_session}), so the framework wrote that record "
+            "AFTER the trade was already filled.")
+
+    # Step 7 -- the entry night at the fill session, through A's resolver.
+    night = resolve_entry_night(
+        conn, ticker=ticker, entry_date=fill_session, with_fire=True)
+    if night.arm == "aplus":
+        raise _refuse(
+            f"the entry night at the fill session {fill_session} (evaluation "
+            f"run {night.last_word.evaluation_run_id}) carries {ticker} as "
+            f"aplus (candidate {night.ticker_row.candidate_id}): an A+ "
+            "record is the fill_unset_provenance kind's shape, not a watch "
+            "fire's.")
+    if night.fire is None:
+        if night.degrade_note:
+            raise _refuse(
+                f"the entry-night resolver could not read {ticker}'s bounded "
+                f"watch fire at the fill session {fill_session} (arm "
+                f"{night.arm}): {night.degrade_note}")
+        raise _refuse(
+            f"no bounded watch fire at or before the fill session "
+            f"{fill_session} (arm {night.arm}): the entry-night resolver "
+            f"finds no {ticker} window row with exactly one narrow match on "
+            f"a watch row whose run is among the {WATCH_FIRE_WINDOW_ROWS} "
+            "newest complete runs at or before that session.")
+    derived = night.fire.row
+    if derived.candidate_id != fire_candidate_id:
+        raise _refuse(
+            f"cited {fire_candidate_id}; the derived fire is "
+            f"{derived.candidate_id} (evaluation run "
+            f"{derived.evaluation_run_id}, action session "
+            f"{derived.action_session_date}, "
+            f"{night.fire.keys.hypothesis_name}). The fire is DERIVED by the "
+            "entry-night resolver and the cited id only CONFIRMS it; "
+            "closest-wins never applies.")
+    return _WatchFireFillUnsetAuthorized(
+        trade=trade, entry_fill=entry_fill, fill_session=fill_session,
+        fire=fire, candidate_anchor=candidate_anchor,
+        run_ts_raw=str(run.run_ts).strip(),
+        run_ts_utc=_to_utc_naive(run_ts_parsed).isoformat(),
+        arm=night.arm, keys=night.fire.keys)
+
+
+def _watch_fire_fill_unset_values(
+    auth: _WatchFireFillUnsetAuthorized,
+) -> tuple[dict, dict]:
+    """The pre and applied envelopes: all three keys on both sides. The
+    applied origin is the watch-manual CONSTANT, never ``keys.trade_origin``
+    (`L-C2`): the derivation returns ``pipeline_aplus`` for every fire."""
+    trade = auth.trade
+    pre = {
+        "trades.hypothesis_label": trade.hypothesis_label,
+        "trades.candidate_id": trade.candidate_id,
+        "trades.trade_origin": trade.trade_origin,
+    }
+    applied = {
+        "trades.hypothesis_label": auth.keys.hypothesis_label,
+        "trades.candidate_id": int(auth.fire.candidate_id),
+        "trades.trade_origin": PROVENANCE_WATCH_FIRE_ORIGIN,
+    }
+    return pre, applied
+
+
+def _compose_watch_fire_fill_unset_reason(
+    operator_reason: str, auth: _WatchFireFillUnsetAuthorized,
+) -> str:
+    """The operator's reason plus the clause only the server can write."""
+    from swing.recommendations.hypothesis_prefill import WATCH_FIRE_WINDOW_ROWS
+
+    keys = auth.keys
+    parts = [
+        operator_reason.strip(),
+        f"[server-derived: watch-fire fill "
+        f"({PROVENANCE_CORRECTION_KIND_WATCH_FIRE_FILL_UNSET}). Cohort keys "
+        f"taken from candidates row {auth.fire.candidate_id} (evaluation run "
+        f"{auth.fire.evaluation_run_id}, action session "
+        f"{auth.candidate_anchor}, bucket {auth.fire.candidate.bucket}), "
+        "DERIVED by the entry-night resolver at the entry fill "
+        f"{auth.entry_fill.fill_id}'s session {auth.fill_session}: arm "
+        f"{auth.arm}, the ticker's last narrow-rule fire among its "
+        f"{WATCH_FIRE_WINDOW_ROWS} newest rows, its run among the "
+        f"{WATCH_FIRE_WINDOW_ROWS} newest complete runs at or before that "
+        "session. No daily_recommendations row is cited. Hypothesis "
+        f"{keys.hypothesis_id} ({keys.hypothesis_name}) was 'active' over "
+        f"[{auth.run_ts_utc}, {keys.status_window_upper_utc}] UTC per "
+        f"status-history row {keys.status_interval.history_id}. Label "
+        "written verbatim from the framework's own builder (derivation rule "
+        f"{DERIVATION_RULE_VERSION}): {keys.hypothesis_label!r}; "
+        f"trade_origin moved from {auth.trade.trade_origin} to "
+        f"{PROVENANCE_WATCH_FIRE_ORIGIN}.]",
+    ]
+    note = _na_note_for(auth.fire.candidate, keys.hypothesis_label)
+    if note:
+        parts.append(f"[{note}]")
+    return " ".join(parts)
+
+
+def _watch_fire_fill_unset_preview(auth: _WatchFireFillUnsetAuthorized) -> (
+        CohortProvenanceCorrectionPreview):
+    keys = auth.keys
+    pre, applied = _watch_fire_fill_unset_values(auth)
+    return CohortProvenanceCorrectionPreview(
+        trade_id=int(auth.trade.id),
+        ticker=str(auth.trade.ticker),
+        state=str(auth.trade.state),
+        cited_candidate_id=int(auth.fire.candidate_id),
+        cited_daily_recommendation_id=None,
+        cited_evaluation_run_id=int(auth.fire.evaluation_run_id),
+        cited_pipeline_run_id=keys.pipeline_run_id,
+        cited_hypothesis_id=keys.hypothesis_id,
+        cited_hypothesis_name=keys.hypothesis_name,
+        cited_hypothesis_status_history_id=keys.status_interval.history_id,
+        entry_fill_id=auth.entry_fill.fill_id,
+        entry_fill_session_date=auth.fill_session,
+        candidate_action_session_date=auth.candidate_anchor,
+        recommendation_action_session_date=None,
+        run_ts_raw=auth.run_ts_raw,
+        run_ts_utc=auth.run_ts_utc,
+        pipeline_finished_ts_raw=keys.pipeline_finished_ts_raw,
+        status_window_upper_utc=keys.status_window_upper_utc,
+        derivation_rule_version=DERIVATION_RULE_VERSION,
+        pre_values=pre,
+        post_values=applied,
+        na_criterion_suffix_note=_na_note_for(
+            auth.fire.candidate, keys.hypothesis_label),
+        admission_tier=PROVENANCE_ADMISSION_TIER_LAST_FIRE,
+        correction_kind=PROVENANCE_CORRECTION_KIND_WATCH_FIRE_FILL_UNSET,
+    )
+
+
+def preview_watch_fire_fill_unset(
+    conn: sqlite3.Connection,
+    *,
+    trade_id: int,
+    fire_candidate_id: int,
+    reason: str | None = None,
+    cfg: Any = None,
+) -> CohortProvenanceCorrectionPreview:
+    """``--dry-run`` for kind 3: the SAME authorization the apply runs, under
+    the SAME unconditionally-unwound SAVEPOINT kinds 1 and 2 use
+    (``_within_preview_savepoint``). Net-zero, not write-free: the latch
+    rung persists an envelope reading, and the savepoint unwinds it."""
+    def _work() -> Any:
+        auth = _authorize_watch_fire_fill_unset(
+            conn, trade_id=trade_id, fire_candidate_id=fire_candidate_id,
+            reason=reason, cfg=cfg)
+        if auth.already_applied is not None:
+            return _preview_from_existing(auth.trade, auth.already_applied)
+        return _watch_fire_fill_unset_preview(auth)
+
+    return _within_preview_savepoint(conn, _work)
+
+
+def correct_watch_fire_fill_unset(
+    conn: sqlite3.Connection,
+    *,
+    trade_id: int,
+    fire_candidate_id: int,
+    reason: str | None = None,
+    cfg: Any = None,
+) -> CohortProvenanceCorrectionResult:
+    """Outer: REJECTS a caller-held transaction, then owns ``BEGIN
+    IMMEDIATE`` / COMMIT / ROLLBACK through ``_within_write_transaction``,
+    the kind-1 and kind-2 machinery. No sandbox short-circuit and no
+    ``applied_at`` parameter, for kind 1's reasons."""
+    if conn.in_transaction:
+        raise CallerHeldTransactionError(
+            "correct_watch_fire_fill_unset must be called with no open "
+            "transaction; compose via _correct_watch_fire_fill_unset_inner "
+            "inside an existing tx. Nothing was written."
+        )
+    return _within_write_transaction(
+        conn, lambda: _correct_watch_fire_fill_unset_inner(
+            conn, trade_id=trade_id, fire_candidate_id=fire_candidate_id,
+            reason=reason, cfg=cfg))
+
+
+def _correct_watch_fire_fill_unset_inner(
+    conn: sqlite3.Connection,
+    *,
+    trade_id: int,
+    fire_candidate_id: int,
+    reason: str | None = None,
+    cfg: Any = None,
+) -> CohortProvenanceCorrectionResult:
+    """Never commits; every callee is repo-level. The trade is UPDATEd
+    BEFORE the audit row is INSERTed: 0043's citation trigger reads the
+    trade's applied values (label, candidate AND origin) at INSERT time, so
+    the row DESCRIBES the write of its own transaction."""
+    from swing.data.repos.provenance_corrections import (
+        insert_provenance_correction,
+    )
+    from swing.data.repos.trades import update_cohort_provenance
+    from swing.trades.reconciliation_auto_correct import (
+        _maybe_get_active_risk_policy_id,
+    )
+
+    kind = PROVENANCE_CORRECTION_KIND_WATCH_FIRE_FILL_UNSET
+    applied_at = _APPLIED_AT_CLOCK()
+    auth = _authorize_watch_fire_fill_unset(
+        conn, trade_id=trade_id, fire_candidate_id=fire_candidate_id,
+        reason=reason, cfg=cfg)
+    follow_up = f"swing journal provenance-corrections {trade_id}"
+    if auth.already_applied is not None:
+        existing = auth.already_applied
+        return CohortProvenanceCorrectionResult(
+            correction_id=int(existing.provenance_correction_id),
+            trade_id=trade_id,
+            already_applied=True,
+            cited_candidate_id=int(existing.cited_candidate_id),
+            cited_daily_recommendation_id=None,
+            pre_values=json.loads(existing.pre_value_json),
+            applied_values=json.loads(existing.applied_value_json),
+            correction_reason=str(existing.correction_reason),
+            follow_up_command=follow_up,
+            admission_tier=str(existing.admission_tier),
+            correction_kind=str(existing.correction_kind),
+        )
+
+    keys = auth.keys
+    pre_values, applied_values = _watch_fire_fill_unset_values(auth)
+    # The existing repo writer, unchanged; it accepts any TRADE_ORIGINS.
+    update_cohort_provenance(
+        conn,
+        trade_id=trade_id,
+        hypothesis_label=keys.hypothesis_label,
+        candidate_id=int(auth.fire.candidate_id),
+        trade_origin=PROVENANCE_WATCH_FIRE_ORIGIN,
+    )
+    stored_reason = _compose_watch_fire_fill_unset_reason(str(reason), auth)
+    correction_id = insert_provenance_correction(
+        conn,
+        ProvenanceCorrection(
+            provenance_correction_id=None,
+            trade_id=trade_id,
+            entry_fill_id=auth.entry_fill.fill_id,
+            entry_fill_id_at_correction=auth.entry_fill.fill_id,
+            entry_fill_snapshot_json=json.dumps(
+                auth.entry_fill.snapshot(), sort_keys=True),
+            cited_candidate_id=int(auth.fire.candidate_id),
+            cited_daily_recommendation_id=None,
+            cited_evaluation_run_id=int(auth.fire.evaluation_run_id),
+            cited_hypothesis_id=keys.hypothesis_id,
+            cited_hypothesis_status_history_id=(
+                keys.status_interval.history_id),
+            cited_hypothesis_status_at_record=keys.status_interval.status,
+            cited_pipeline_finished_ts_raw=keys.pipeline_finished_ts_raw,
+            cited_run_ts_utc=auth.run_ts_utc,
+            cited_status_window_upper_utc=keys.status_window_upper_utc,
+            cited_pipeline_run_id=keys.pipeline_run_id,
+            cited_pipeline_run_snapshot_json=json.dumps(
+                keys.pipeline_snapshot, sort_keys=True),
+            cited_hypothesis_status_recorded_at=(
+                keys.status_interval.recorded_at_raw),
+            cited_hypothesis_status_effective_from=(
+                keys.status_interval.effective_from_raw),
+            cited_hypothesis_status_effective_to=(
+                keys.status_interval.effective_to_raw),
+            cited_candidate_snapshot_json=json.dumps(
+                candidate_provenance_snapshot(auth.fire), sort_keys=True),
+            cited_hypothesis_name_at_correction=keys.hypothesis_name,
+            cited_candidate_action_session_date=auth.candidate_anchor,
+            cited_recommendation_action_session_date=None,
+            entry_fill_session_date=auth.fill_session,
+            cited_run_ts_raw=auth.run_ts_raw,
+            cited_recommendation_snapshot_json=None,
+            derivation_rule_version=DERIVATION_RULE_VERSION,
+            pre_value_json=json.dumps(pre_values, sort_keys=True),
+            applied_value_json=json.dumps(applied_values, sort_keys=True),
+            corrected_fields_json=json.dumps(
+                list(PROVENANCE_CORRECTED_FIELDS_BY_KIND[kind])),
+            applied_at=applied_at,
+            applied_by=PROVENANCE_CORRECTION_APPLIED_BY,
+            correction_reason=stored_reason,
+            risk_policy_id_at_correction=_maybe_get_active_risk_policy_id(conn),
+            admission_tier=PROVENANCE_ADMISSION_TIER_LAST_FIRE,
+            correction_kind=kind,
+        ),
+    )
+    return CohortProvenanceCorrectionResult(
+        correction_id=correction_id,
+        trade_id=trade_id,
+        already_applied=False,
+        cited_candidate_id=int(auth.fire.candidate_id),
+        cited_daily_recommendation_id=None,
+        pre_values=pre_values,
+        applied_values=applied_values,
+        correction_reason=stored_reason,
+        follow_up_command=follow_up,
+        admission_tier=PROVENANCE_ADMISSION_TIER_LAST_FIRE,
+        correction_kind=kind,
     )
 
 

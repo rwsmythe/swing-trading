@@ -3184,9 +3184,10 @@ if not PROVENANCE_KINDS_CITING_NO_RECOMMENDATION <= PROVENANCE_CORRECTION_KINDS:
         "PROVENANCE_KINDS_CITING_NO_RECOMMENDATION names an unknown kind")
 del _by_kind
 
-# The seventh citation column (0039).  NULL on every ``last_word`` and
-# ``latch_ladder`` row; present -- a closed, versioned JSON blob the citation
-# trigger binds -- on every ``latch_ladder_tier2`` row.
+# The seventh citation column (0039).  NULL on every ``last_word``,
+# ``latch_ladder`` and ``last_fire`` row (kinds 2 and 3, 0042 and 0043);
+# present -- a closed, versioned JSON blob the citation trigger binds -- on
+# every ``latch_ladder_tier2`` row.
 PROVENANCE_TIER2_EVIDENCE_FIELD = "cited_frozen_value_evidence_json"
 
 # The five citation columns 0037 adds to ``provenance_corrections``.  The
