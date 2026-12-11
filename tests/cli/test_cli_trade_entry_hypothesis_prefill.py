@@ -8,9 +8,11 @@ match proceed without pre-fill (current behavior preserved).
 
 D108: the night is the newest complete run whose action session is at or
 before --entry-date, never the latest run at typing time. The seeded run's
-action session is 2026-04-20, so the entries below are dated on or after it
-(they were dated 2026-04-15, BEFORE their world's only run, which only a
-"latest run" reader could key -- moved by design, plan section 1).
+action session is 2026-04-20, so every entry below in a world WITH a run is
+dated on or after it (they were dated 2026-04-15, BEFORE their world's only
+run, which only a "latest run" reader could key -- moved by design, plan
+section 1; the explicit-override test was moved in round 2, R2-2). The two
+entries still dated 2026-04-15 are in worlds with no run at all.
 """
 from __future__ import annotations
 
@@ -121,14 +123,41 @@ def test_entry_pre_fills_hypothesis_from_active_recommendation(tmp_path: Path):
 
 def test_entry_explicit_hypothesis_wins_over_pre_fill(tmp_path: Path):
     """When operator passes --hypothesis explicitly, it overrides the
-    pre-fill — even when a recommendation exists for the ticker."""
+    pre-fill — even when a recommendation exists for the ticker.
+
+    D108 Reviewer A round 2 (R2-2): dated on the run's session, 2026-04-20,
+    where the same world DOES offer a suggestion (asserted first). Dated
+    2026-04-15 (before the world's only run) there was no competing
+    suggestion under D108, and the test passed against a CLI that overwrote
+    an explicit label whenever a suggestion existed (measured: a mutant
+    pre-filling regardless of --hypothesis passed at 2026-04-15 and fails
+    here)."""
+    from swing.config import load
+    from swing.recommendations.hypothesis_prefill import list_decision_nights
+
     runner, cfg = _setup(tmp_path)
     _seed_aplus_pipeline(cfg, ticker="AAPL")
+    loaded = load(cfg)
+    conn = connect(loaded.paths.db_path)
+    try:
+        night_out: list = []
+        offered = list_decision_nights(
+            conn, ticker="AAPL", entry_date="2026-04-20",
+            starting_equity=loaded.account.starting_equity,
+            night_out=night_out)
+    finally:
+        conn.close()
+    default = night_out[0].default_night
+    assert default is not None
+    suggestion = next(n.label for n in offered
+                      if n.candidate_id == default.candidate_id)
+    assert suggestion is not None
 
     explicit = "Operator-overridden hypothesis label"
+    assert explicit != suggestion
     result = runner.invoke(main, [
         "--config", str(cfg), "trade", "entry",
-        "--ticker", "AAPL", "--entry-date", "2026-04-15",
+        "--ticker", "AAPL", "--entry-date", "2026-04-20",
         "--entry-price", "180.0", "--shares", "5",
         "--initial-stop", "170.0", "--rationale", "aplus-setup",
         "--hypothesis", explicit,
