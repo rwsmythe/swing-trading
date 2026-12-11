@@ -493,6 +493,15 @@ class CallerHeldTransactionError(CohortProvenanceCorrectionError):
     """The outer function was called with a transaction already open."""
 
 
+class NoFireInWindowError(CohortProvenanceCorrectionError):
+    """D108 (plan 1.5 step 5): the last-fire walk's FINAL refusal -- no window
+    row has exactly one narrow match (including a ticker with no candidates
+    rows at all). Raised with the walk's text unchanged; kind 2's callers
+    catch the base class, so kind 2 is byte-identical in behaviour. The entry
+    path's resolver reads THIS class as "no fire" (arm ``off``, no note), and
+    every other refusal of the walk as a degrade."""
+
+
 def _refuse(message: str) -> CohortProvenanceCorrectionError:
     return CohortProvenanceCorrectionError(f"{message} Nothing was written.")
 
@@ -3452,12 +3461,12 @@ def _derive_last_fire(
             action_session_date=anchor.isoformat(),
             hypothesis_id=int(match.hypothesis_id),
             hypothesis_name=str(match.hypothesis_name))
-    raise _refuse(
+    raise NoFireInWindowError(
         f"no row among the {len(window)} newest {ticker} candidates rows at "
         f"or before the entry fill's session ({fill_session}; window "
         f"{WATCH_FIRE_WINDOW_ROWS}) has exactly one narrow hypothesis match "
         "against the registry as of its run, so there is no fire to relabel "
-        "this trade to.")
+        "this trade to. Nothing was written.")
 
 
 def _derive_watch_fire(
