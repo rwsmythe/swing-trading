@@ -323,8 +323,11 @@ encoding (recipe, plan-stage rule 1).
   "_latest_complete_evaluation_run_id" swing/ tests/ scripts/ --include=*.py` = 11 lines at
   `5bc1e693`: 9 source (`hypothesis_prefill.py:184,206,209`, `entry.py:1320,2107,2337`,
   `latched_origin.py:4`, `origin.py:27,61`) and 2 tests
-  (`test_entry_populates_candidate_backlinks.py:5`, a docstring;
-  `test_phase13_t2_sb6c_t_a_6c_4.py:1618`, an import). Encoded: plan G1 pins 0.
+  (`tests/trades/test_entry_populates_candidate_backlinks.py:5`, a module-docstring line;
+  `tests/web/test_routes/test_phase13_t2_sb6c_t_a_6c_4.py:1618`, a line of the docstring of
+  `test_f3_codex_r1_major3_record_entry_candidate_id_via_pe_chain` -- NOT an import: this note
+  said "an import" until round 2, re-read 2026-12-11; no test imports the helper). Encoded:
+  plan A8 rewrites both docstrings; G1 pins 0.
 - **EN-2** (`L-RD-F2` numbers): re-measured 2026-12-11, plain `sqlite3`, `mode=ro`: 204
   complete evaluation runs; 30 same-session groups; 23 complete runs started on or after their
   own action-session date; the latest eval 103 at `2026-07-01T06:30:23`; 0 since. Agrees with
@@ -436,6 +439,32 @@ classification counts task-bearing. The context-depth column is the ORCHESTRATOR
 | Round | Model / effort (banner vs profile) | `^ERROR` | Footer `tokens used` | Verdict token | Crit / Maj / Min | Task-bearing | New / Reopened | Depth (orch.) | Transcript (path, bytes) |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | `gpt-6-luna` / `medium` -- equals `~/.codex/fast.config.toml` | 0 | present, 97,704 | `NEW_CRITICAL_MAJOR_FOUND` (anchored count 2, the CLI's final-message echo; the other token 0) | 0 / 3 / 1 | R1-01 TB (contested, fail-safe), R1-02 TB (contested, fail-safe), R1-03 TB, R1-04 INSTR | 4 new / 0 reopened | 472,262 (OVER the 400K cap; orchestrator-read via `cell_depth.py`; the loop re-dispatched to a fresh cell at round 2) | `~/swing-data/review-transcripts/d108-plan/codex-review-r1.txt`, 382,593 bytes |
+| 2, attempt 1 -- NOT COUNTED | `gpt-6-luna` / `medium` -- equals the profile file | 0 (two timestamp-prefixed `codex_models_manager` "failed to refresh available models: request timed out" lines; not line-initial) | present, 36,111 | `NO_NEW_CRITICAL_MAJOR` (anchored 2; the other 0) -- UNDER A FINAL MESSAGE SAYING THE REVIEW WAS NOT COMPLETED | -- | -- | -- | -- | `~/swing-data/review-transcripts/d108-plan/codex-review-r2-attempt1-disqualified.txt`, 117,596 bytes |
+| 2 | `gpt-6-luna` / `medium` -- equals `~/.codex/fast.config.toml` | 0 | present, 97,545 | `NEW_CRITICAL_MAJOR_FOUND` (anchored 2, the CLI echo; the other token 0) | 0 / 1 / 0 | R2-01 NOT TB: premise false by reading (rejected); residual INSTR | 1 new / 0 reopened | | `~/swing-data/review-transcripts/d108-plan/codex-review-r2.txt`, 332,525 bytes |
+
+Round-2 attempt 1 (disqualified, by this cell): all five mechanical assertions passed, the
+process exited, exit 0 measured, 16 seconds of run time. It ran ZERO commands (`grep -c '^exec$'`
+= 0; round 1 ran 10), and its final message reads: "I could not verify code claims against the
+base tree: this session's filesystem is read-only and the specified ... tree is not available
+through the provided tools. Treat this review as plan-and-ledger-only, not a completed
+code-verified review." The two model-catalog refresh timeouts at its head (absent from round 1)
+are the likely cause: the tool set was not offered. A verdict token under a final message saying
+the review was not completed is not a review (brief section 4's rule for B; the same reason
+binds A): NOT COUNTED, NOT a convergence signal, its evidence kept, and round 2 re-run in a fresh
+directory (`~/d108r/r2`; the attempt's directory moved to `~/d108r/r2a1`, inside the prompt's
+forbidden set).
+
+Round-2 run facts: the same runner and invocation as round 1, cwd `~/d108r/r2`, exit 0 measured
+from the exit file, transcript non-empty (332,525 bytes), no `codex exec` process left
+(`pgrep -af`, self-match filtered) before any assertion was read. Forbidden-read check: its 8
+commands were listed (`grep -A1 '^exec$'`): `cat brief.md && cat packet.md` in its own
+directory, then `nl`/`sed`/`rg` reads of the code tree only (`origin.py`, `entry.py`,
+`hypothesis_prefill.py`, the entry VM and route, `cohort_provenance_correction.py`, migration
+0042, two tests); 0 hits for `ledger.md`, `.codex-`, `copowers-findings`, `review-transcripts`,
+`d108r/r1` or `r2a1` after the input echo (line 1371 on). No content-filter event (the response
+says so). Evidence copied the moment the assertions passed: `codex-review-r2.txt`,
+`codex-prompt-r2.md`, `ledger-cut-r2.md` (the cut regenerated AFTER `4897b727`, i.e. with the
+round-1 commits and the EN-12 orchestrator read, ending before section 6).
 
 Round-1 run facts: codex-cli 0.170.0 (WSL), `codex exec -p fast -s read-only --skip-git-repo-check -`,
 cwd `~/d108r/r1` (a per-round directory holding only that round's inputs), exit 0 measured from
@@ -543,3 +572,45 @@ round 2 reviews them.
 - **SS-5**: W13 (brief A4's edge worlds through POST and CLI, not the resolver alone), W14 (the
   no-fire world through POST and CLI), parity also on the absence world.
 - **SS-6**: the hyp-recs freshness display (`pipeline_finished_at`) reads the form night's run.
+
+### Round 2 -- the reviewer's final response, verbatim
+
+> codex
+> ## Findings
+>
+> ### R2-01 — Deleting the helper leaves a test import broken
+>
+> - **Severity:** major
+> - **Type:** TASK-BEARING
+> - **Inside envelope:** yes
+> - **Evidence:** The plan’s A8 deletes `_latest_complete_evaluation_run_id` and requires its grep to return zero, but does not assign a task to update the test that imports it: [`test_phase13_t2_sb6c_t_a_6c_4.py`](/mnt/c/Users/rwsmy/swing-trading/.worktrees/d108-plan/tests/web/test_routes/test_phase13_t2_sb6c_t_a_6c_4.py:1618). Another test’s docstring also references it: [`test_entry_populates_candidate_backlinks.py`](/mnt/c/Users/rwsmy/swing-trading/.worktrees/d108-plan/tests/trades/test_entry_populates_candidate_backlinks.py:5). The deletion makes the import fail before the suite can run.
+> - **Fix:** Add an explicit A8 task to replace the import and assertions with the new resolver’s behavior, and update the docstring reference. Keep the source, test, and script grep-zero gate.
+>
+> No part of the prompt or this response was refused or rewritten by a safety layer.
+>
+> NEW_CRITICAL_MAJOR_FOUND
+> tokens used
+
+### Round 2 -- adjudication
+
+- **R2-01** (major; reviewer TASK-BEARING). REJECTED ON ITS PREMISE, verified by reading: no test
+  IMPORTS `_latest_complete_evaluation_run_id`. `tests/web/test_routes/test_phase13_t2_sb6c_t_a_6c_4.py:1618`
+  is a line inside the DOCSTRING of `test_f3_codex_r1_major3_record_entry_candidate_id_via_pe_chain`
+  ("... (NOT via _latest_complete_evaluation_run_id)."), and
+  `tests/trades/test_entry_populates_candidate_backlinks.py:5` is a module-docstring line; the
+  grep in plan 1.9 returns exactly those two test lines and nothing else under `tests/`. The
+  deletion breaks no import and no assertion, so the fix as stated ("replace the import and
+  assertions") has nothing to act on. The reviewer took the false fact from this ledger: EN-1
+  called the 1618 line "an import"; EN-1 is corrected (an incidental-fact error of this cell's
+  own record, caught downstream). RESIDUAL, INSTRUMENT: plan A8 now names the two test-docstring
+  rewrites and plan 1.9 qualifies both paths and labels them docstrings. Not task-bearing: G1
+  (`grep ... swing/ tests/ scripts/` = 0) already forced both edits, so no task's outcome, no
+  test and no envelope changes. If the orchestrator reads this as a CONTESTED classification
+  rather than a rejected premise, it counts task-bearing (fail-safe) and round 3 runs on it.
+  Class re-grep (the mislabel class -- a code site's kind stated wrongly): `grep -n "an import\|imports
+  \|import)\|docstring"` over the plan and this ledger; the one remaining import claim (plan 1.1,
+  "`entry.py` imports `origin` at module top") re-read true at `entry.py:29`.
+
+Round 2 has ZERO task-bearing findings: by the plan-stage protocol rule 4 the loop STOPS here
+(the first round with zero task-bearing findings). Running spend, counted rounds: 97,704 +
+97,545 = 195,249 tokens; the uncounted disqualified attempt added 36,111 (231,360 burned).
