@@ -35,7 +35,7 @@ This script pins the three operations so no seat improvises the flags:
     ``depth_input_tokens`` with ``context_window`` (pinned 2026-10-27).
     The turn exits 0 only when the exit code, the banner pins, the identity
     witness, the footer, a non-empty return file from THIS run and at least one
-    ``succeeded in`` line all hold. ``^ERROR`` lines are reported, never a gate:
+    ``succeeded in`` line that closes a pending ``exec`` header all hold. ``^ERROR`` lines are reported, never a gate:
     a test run inside a tool block prints them (Codex R1-1, CHARC-confirmed).
 
 ``commit``
@@ -156,6 +156,33 @@ def stage_turn_prompt(prompt_path: str, staged_path: pathlib.Path) -> pathlib.Pa
 
 
 # ----------------------------------------------------------------- parsing --
+def count_closing_successes(transcript: str) -> int:
+    """Count the ``succeeded in`` status lines that close a pending ``exec`` header.
+
+    The pending-header model, measured on 99 real transcripts (2,555 status lines, all
+    accepted): a line equal to ``exec`` opens one slot; a status line (`` succeeded in
+    <N>ms:`` or `` exited <K> in <N>ms:``) closes one slot if any is open and only then
+    counts (a ``succeeded in`` adds 1, an ``exited`` adds 0); a status line with no open
+    slot is a command's printed output and counts nothing. A ``codex`` line clears no
+    slot: parallel blocks print N stacked headers before their N status lines, and a
+    long command's status can arrive after a ``codex`` message. Residual, declared in
+    docs/codex-reviewer.md limitation 11: printed text that is itself a whole ``exec``
+    header, or a printed status taking a still-pending parallel slot, is
+    indistinguishable from the real thing.
+    """
+    pending = 0
+    ok = 0
+    for line in transcript.splitlines():
+        if line.rstrip("\r") == "exec":
+            pending += 1
+        elif pending and re.match(r"\s*succeeded in \d", line):
+            pending -= 1
+            ok += 1
+        elif pending and re.match(r"\s*exited -?\d+ in \d", line):
+            pending -= 1
+    return ok
+
+
 def parse_banner(transcript: str) -> dict[str, Any]:
     """Extract the banner fields, the anchored ERROR lines and the tokens footer."""
 
@@ -180,7 +207,7 @@ def parse_banner(transcript: str) -> dict[str, Any]:
         "session_id": field("session id"),
         "error_lines": errors,
         "tokens_used": tokens,
-        "succeeded_in": len(re.findall(r"^\s*succeeded in \d", transcript, flags=re.M)),
+        "succeeded_in": count_closing_successes(transcript),
     }
 
 
