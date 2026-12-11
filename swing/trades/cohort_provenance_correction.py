@@ -60,6 +60,7 @@ from swing.data.models import (
     PROVENANCE_ADMISSION_TIER_LAST_WORD,
     PROVENANCE_ADMISSION_TIER_LATCH,
     PROVENANCE_ADMISSION_TIER_LATCH_TIER2,
+    PROVENANCE_APPLIED_ORIGIN_BY_KIND,
     PROVENANCE_CITED_BUCKET_BY_KIND,
     PROVENANCE_CORRECTED_FIELDS,
     PROVENANCE_CORRECTED_FIELDS_BY_KIND,
@@ -67,6 +68,7 @@ from swing.data.models import (
     PROVENANCE_CORRECTION_KIND_FILL_UNSET,
     PROVENANCE_CORRECTION_KIND_WATCH_FIRE,
     PROVENANCE_CORRECTION_KIND_WATCH_FIRE_FILL_UNSET,
+    PROVENANCE_KINDS_CITING_NO_RECOMMENDATION,
     PROVENANCE_WATCH_FIRE_CORRECTED_FIELDS,
     PROVENANCE_WATCH_FIRE_ENTRY_INTENT,
     PROVENANCE_WATCH_FIRE_ORIGIN,
@@ -2413,16 +2415,26 @@ def _existing_correction_refusal(
 ) -> str:
     """The once-per-trade refusal, naming the existing row by KIND.
 
-    Both kinds share ``ux_provenance_corrections_trade``, so a trade carries
-    at most one correction of either kind, and the operator is told which
-    one he already has and what it cites."""
-    if existing.correction_kind == PROVENANCE_CORRECTION_KIND_FILL_UNSET:
+    All three kinds share ``ux_provenance_corrections_trade`` (one index on
+    ``trade_id``), so a trade carries at most one correction of any kind,
+    and the operator is told which one he already has and what it cites --
+    each kind's citation in its own words (D108 B3)."""
+    kind = existing.correction_kind
+    if kind == PROVENANCE_CORRECTION_KIND_FILL_UNSET:
         cites = (f"candidate {existing.cited_candidate_id} and "
                  "daily_recommendations row "
                  f"{existing.cited_daily_recommendation_id}")
-    else:
+    elif kind == PROVENANCE_CORRECTION_KIND_WATCH_FIRE:
         cites = (f"candidate {existing.cited_candidate_id} and no "
                  "daily_recommendations row")
+    elif kind == PROVENANCE_CORRECTION_KIND_WATCH_FIRE_FILL_UNSET:
+        cites = (f"the bounded watch fire candidate "
+                 f"{existing.cited_candidate_id} (read by the entry-night "
+                 "resolver at the fill session "
+                 f"{existing.entry_fill_session_date}) and no "
+                 "daily_recommendations row")
+    else:  # pragma: no cover -- the model's kind validator and the CHECK
+        cites = f"candidate {existing.cited_candidate_id}"
     return (
         f"trade {trade_id} already has provenance correction "
         f"{existing.provenance_correction_id} (correction_kind "
@@ -4815,7 +4827,6 @@ def _derivation_input_drift(
         fetch_candidate_by_id,
         get_evaluation_run_by_id,
     )
-    from swing.metrics.funnel import APLUS_TRADE_ORIGIN
     from swing.recommendations.hypothesis import _descriptive_label
     from swing.trades.entry import canonicalize_hypothesis_label
 
@@ -4878,15 +4889,16 @@ def _derivation_input_drift(
         # so an audit row citing an A+ candidate with the correct label and
         # `trade_origin='pipeline_watch_manual'` reported CLEAN.
         #
-        # KIND-DISPATCHED (sg-label T1.7): a kind-1 row cites an `aplus`
-        # record and writes `pipeline_aplus`; a kind-2 row cites a `watch`
-        # fire and leaves the trade's own `pipeline_watch_manual` in place.
-        # Each kind is held to ITS expectation, never the other's.
-        if correction.correction_kind == PROVENANCE_CORRECTION_KIND_FILL_UNSET:
-            expected_bucket, bucket_origin = APLUS_BUCKET, APLUS_TRADE_ORIGIN
-        else:
-            expected_bucket = WATCH_FIRE_BUCKET
-            bucket_origin = PROVENANCE_WATCH_FIRE_ORIGIN
+        # KIND-DISPATCHED (sg-label T1.7; D108 B3 by the by-kind maps, the
+        # CHECKs' Python twins): a kind-1 row cites an `aplus` record and
+        # writes `pipeline_aplus`; kinds 2 and 3 cite a `watch` fire and
+        # carry `pipeline_watch_manual` (kind 2 leaves the trade's own in
+        # place, kind 3 writes it). Each kind is held to ITS expectation,
+        # read off its map entry -- never another kind's arm by default.
+        expected_bucket = PROVENANCE_CITED_BUCKET_BY_KIND[
+            correction.correction_kind]
+        bucket_origin = PROVENANCE_APPLIED_ORIGIN_BY_KIND[
+            correction.correction_kind]
         expected_origin = (
             bucket_origin if str(cited.candidate.bucket) == expected_bucket
             else None)
@@ -4902,6 +4914,9 @@ def _derivation_input_drift(
                 f"at correction time and is {cited.candidate.bucket!r} now.")
         if correction.correction_kind == PROVENANCE_CORRECTION_KIND_WATCH_FIRE:
             lines.extend(_last_fire_drift(conn, correction, cited))
+        elif (correction.correction_kind
+              == PROVENANCE_CORRECTION_KIND_WATCH_FIRE_FILL_UNSET):
+            lines.extend(_bounded_fire_drift(conn, correction, cited))
         # CANDIDATE OWNERSHIP (Codex R3 Major 3). The audit's candidate and
         # evaluation-run FKs are INDEPENDENT, so moving the cited candidate to
         # a different run left its label and bucket unchanged and the reader
@@ -4979,6 +4994,49 @@ def _last_fire_drift(
             f"before the fill, and the walk re-derived today names candidate "
             f"{last.candidate_id} (evaluation run {last.evaluation_run_id}, "
             f"{last.hypothesis_name}) as the last fire."]
+    return []
+
+
+def _bounded_fire_drift(
+    conn: sqlite3.Connection, correction: Any, cited: Any,
+) -> list[str]:
+    """Kind 3's ranking claim, re-derived through A's ONE definition (D108
+    B3).
+
+    A kind-3 row claims the cited row IS the bounded watch fire the
+    entry-night resolver reads at the fill session. The reader re-runs THAT
+    call -- ``resolve_entry_night(..., with_fire=True)`` at the session the
+    row FROZE (``entry_fill_session_date``, the authorization's fill
+    session), never today's fills -- and never re-spells the bound
+    (`L-B2`, `L-FOLLOW-6`). A different fire is drift naming it; no fire,
+    or a degrade note, is UNVERIFIABLE, never clean.
+    """
+    from swing.trades.origin import resolve_entry_night
+
+    session = str(correction.entry_fill_session_date)
+    night = resolve_entry_night(
+        conn, ticker=str(cited.candidate.ticker), entry_date=session,
+        with_fire=True)
+    if night.fire is None:
+        note = f" ({night.degrade_note})" if night.degrade_note else ""
+        return [
+            f"{CITATION_ANCHOR_UNVERIFIABLE}: the entry-night resolver re-run "
+            f"today for correction {correction.provenance_correction_id} at "
+            f"its fill session {session} reads arm {night.arm} and no "
+            f"bounded watch fire{note}, so whether candidate "
+            f"{correction.cited_candidate_id} is still that fire cannot be "
+            "decided."]
+    row = night.fire.row
+    if row.candidate_id != int(correction.cited_candidate_id):
+        return [
+            f"{CITATION_DRIFT}: correction "
+            f"{correction.provenance_correction_id} cited candidate "
+            f"{correction.cited_candidate_id} as the bounded watch fire the "
+            f"entry-night resolver reads at the fill session {session}, and "
+            f"the resolver re-run today names candidate {row.candidate_id} "
+            f"(evaluation run {row.evaluation_run_id}, action session "
+            f"{row.action_session_date}, {night.fire.keys.hypothesis_name}) "
+            "as that fire."]
     return []
 
 
@@ -5078,9 +5136,10 @@ def _fill_anchor_drift(
             (correction.cited_recommendation_action_session_date,
              "the cited recommendation's action session"),
         ):
-            # A kind-2 row has NO recommendation anchor (NULL). `str(None)`
-            # is 'None', which sorts AFTER every ISO date, so comparing it
-            # would report a false INVALIDATION on every kind-2 identity move.
+            # A kind-2 or kind-3 row has NO recommendation anchor (NULL).
+            # `str(None)` is 'None', which sorts AFTER every ISO date, so
+            # comparing it would report a false INVALIDATION on every such
+            # identity move.
             if column is None:
                 continue
             if str(column) > new_session:
@@ -5196,10 +5255,12 @@ def _read_provenance_corrections_inner(
     reports: list[ProvenanceCorrectionReport] = []
     for correction in list_provenance_corrections(conn, trade_id=trade_id):
         lines: list[str] = []
-        # KIND 2 CITES NO RECOMMENDATION (0042's presence CHECK), so there is
-        # nothing to compare; reading the NULL snapshot would crash the
-        # reader on every kind-2 row.
-        if correction.correction_kind == PROVENANCE_CORRECTION_KIND_FILL_UNSET:
+        # KINDS 2 AND 3 CITE NO RECOMMENDATION (the presence CHECK, 0042 and
+        # 0043; its Python twin is the set below), so there is nothing to
+        # compare; reading the NULL snapshot would crash the reader on every
+        # such row.
+        if (correction.correction_kind
+                not in PROVENANCE_KINDS_CITING_NO_RECOMMENDATION):
             lines.extend(_snapshot_drift(
                 "daily_recommendations",
                 json.loads(correction.cited_recommendation_snapshot_json),

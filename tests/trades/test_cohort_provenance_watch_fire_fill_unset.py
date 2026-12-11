@@ -1167,3 +1167,205 @@ def test_the_prefix_keeps_the_refusal_class_and_passes_other_errors() -> None:
     with pytest.raises(RuntimeError) as other:
         cpc._with_detected_kind(detection, boom)
     assert str(other.value) == "boom"
+
+
+# ---------------------------------------------------------------------------
+# D108 B3 -- the READER on a kind-3 row (R-D1..R-D3, C-10, C-15, C-16, C-18)
+# ---------------------------------------------------------------------------
+# Kind 3's ranking claim is the entry-night resolver's: the cited row IS the
+# bounded watch fire ``resolve_entry_night(..., with_fire=True)`` reads at
+# the FROZEN fill session (the row's ``entry_fill_session_date``, written from
+# the authorization's fill session). The reader re-runs that ONE call; it
+# never re-spells the bound (`L-B2`, `L-FOLLOW-6`).
+def _read_31(conn: sqlite3.Connection):
+    (report,) = cpc.read_provenance_corrections(conn, trade_id=TRADE_31)
+    assert report.correction.correction_kind == KIND3
+    return report
+
+
+def _spy_resolver(monkeypatch) -> list:
+    import swing.trades.origin as origin
+
+    calls: list = []
+    real = origin.resolve_entry_night
+
+    def spy(*args, **kwargs):
+        calls.append((args[1:], kwargs))
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(origin, "resolve_entry_night", spy)
+    return calls
+
+
+def test_r_d1_a_kind_3_row_reads_clean_and_the_resolver_was_re_run(
+        tmp_path, monkeypatch) -> None:
+    """R-D1: S1, then read -- no drift lines, AND the reader re-ran the
+    resolver ONCE, at the frozen fill session, with the fire asked for (the
+    caller-side obligation; a reader that skipped kind 3's ranking would also
+    read clean)."""
+    conn = _w0_31(tmp_path)
+    _apply(conn)
+    calls = _spy_resolver(monkeypatch)
+    report = _read_31(conn)
+    assert report.drift_lines == ()
+    assert calls == [((), {"ticker": MGNI, "entry_date": D, "with_fire": True})]
+    conn.close()
+
+
+def test_r_d1_the_reader_reads_the_frozen_fill_session_not_todays_fill(
+        tmp_path, monkeypatch) -> None:
+    """The session is the one the correction FROZE: the fill moved to D+1
+    after the apply is the anchor check's finding (CITATION ANCHOR DRIFT),
+    and the fire re-derivation still reads D."""
+    conn = _w0_31(tmp_path)
+    _apply(conn)
+    conn.execute("UPDATE fills SET fill_datetime = ? WHERE fill_id = 62",
+                 (f"{D_PLUS_1}T16:00:00",))
+    conn.commit()
+    calls = _spy_resolver(monkeypatch)
+    report = _read_31(conn)
+    assert calls == [((), {"ticker": MGNI, "entry_date": D, "with_fire": True})]
+    assert any(line.startswith(cpc.CITATION_ANCHOR_DRIFT)
+               for line in report.drift_lines), report.drift_lines
+    assert not any("entry-night resolver" in line
+                   for line in report.drift_lines), report.drift_lines
+    conn.close()
+
+
+def test_r_d2_a_newer_narrow_fire_inside_the_bound_is_citation_drift(
+        tmp_path) -> None:
+    """R-D2: S1, then a NEWER narrow fire planted inside the bound (a second
+    session-D run, created the evening before like every nightly run, its
+    MGNI row the H2 fire's criteria). The resolver now names THAT row, so the
+    citation is no longer the fire -- reported naming the new one."""
+    conn = _w0_31(tmp_path)
+    _apply(conn)
+    add_run(conn, 220, D, run_ts="2026-12-09T19:00:00",
+            finished="2026-12-09T19:05:00", pipeline_id=240)
+    new_fire = add_row(conn, 220, "watch")
+    conn.commit()
+    night = resolve_entry_night(conn, ticker=MGNI, entry_date=D, with_fire=True)
+    assert (night.arm, night.fire.row.candidate_id) == ("watch", new_fire)
+    report = _read_31(conn)
+    assert report.drift_lines == (
+        f"{cpc.CITATION_DRIFT}: correction "
+        f"{report.correction.provenance_correction_id} cited candidate "
+        f"{MGNI_FIRE_ID} as the bounded watch fire the entry-night resolver "
+        f"reads at the fill session {D}, and the resolver re-run today names "
+        f"candidate {new_fire} (evaluation run 220, action session {D}, "
+        f"{night.fire.keys.hypothesis_name}) as that fire.",)
+    conn.close()
+
+
+def test_r_d3_the_fires_pipeline_row_made_non_complete_is_unverifiable(
+        tmp_path) -> None:
+    """R-D3: S1, then the fire's pipeline row (run 232) made non-complete.
+    No complete run is at or before D any more, so the resolver reads no
+    fire (arm ``off``, no note): the claim cannot be decided, which is
+    UNVERIFIABLE -- never clean, never drift."""
+    conn = _w0_31(tmp_path)
+    _apply(conn)
+    conn.execute("UPDATE pipeline_runs SET state = 'failed' WHERE id = 232")
+    conn.commit()
+    night = resolve_entry_night(conn, ticker=MGNI, entry_date=D, with_fire=True)
+    assert (night.arm, night.fire, night.degrade_note) == ("off", None, None)
+    report = _read_31(conn)
+    cid = report.correction.provenance_correction_id
+    assert (
+        f"{cpc.CITATION_ANCHOR_UNVERIFIABLE}: the entry-night resolver re-run "
+        f"today for correction {cid} at its fill session {D} reads arm off "
+        f"and no bounded watch fire, so whether candidate {MGNI_FIRE_ID} is "
+        "still that fire cannot be decided."
+    ) in report.drift_lines, report.drift_lines
+    assert not any(line.startswith(f"{cpc.CITATION_DRIFT}: correction ")
+                   for line in report.drift_lines)
+    conn.close()
+
+
+def test_r_d3_a_degrade_note_is_unverifiable_and_quotes_it(tmp_path) -> None:
+    """R-D3's other branch: a NEWER session-D run with no complete pipeline
+    row (R11's shape, on D) makes the walk refuse; the resolver turns that
+    into its degrade note, and the reader quotes it."""
+    conn = _w0_31(tmp_path)
+    _apply(conn)
+    add_run(conn, 220, D, run_ts="2026-12-09T19:00:00", complete=False)
+    add_row(conn, 220, "skip")
+    conn.commit()
+    night = resolve_entry_night(conn, ticker=MGNI, entry_date=D, with_fire=True)
+    assert night.fire is None and night.degrade_note
+    report = _read_31(conn)
+    cid = report.correction.provenance_correction_id
+    assert report.drift_lines == (
+        f"{cpc.CITATION_ANCHOR_UNVERIFIABLE}: the entry-night resolver re-run "
+        f"today for correction {cid} at its fill session {D} reads arm "
+        f"{night.arm} and no bounded watch fire ({night.degrade_note}), so "
+        f"whether candidate {MGNI_FIRE_ID} is still that fire cannot be "
+        "decided.",)
+    conn.close()
+
+
+def test_the_readers_bucket_and_origin_expectation_is_the_by_kind_maps(
+        tmp_path, monkeypatch) -> None:
+    """C-15: the expectation is read off ``PROVENANCE_CITED_BUCKET_BY_KIND``
+    and ``PROVENANCE_APPLIED_ORIGIN_BY_KIND``, never a kind-1-vs-else
+    branch kind 3 fell into by luck. Pinned by substitution: kind 3's
+    entries swapped for kind 1's turn the SAME row into bucket and origin
+    drift; the real maps read clean (R-D1)."""
+    conn = _w0_31(tmp_path)
+    _apply(conn)
+    monkeypatch.setattr(cpc, "PROVENANCE_CITED_BUCKET_BY_KIND", {
+        **cpc.PROVENANCE_CITED_BUCKET_BY_KIND, KIND3: "aplus"})
+    monkeypatch.setattr(cpc, "PROVENANCE_APPLIED_ORIGIN_BY_KIND", {
+        **cpc.PROVENANCE_APPLIED_ORIGIN_BY_KIND, KIND3: "pipeline_aplus"})
+    report = _read_31(conn)
+    assert report.drift_lines == (
+        f"{cpc.CITATION_DRIFT}: the origin RE-DERIVED from candidate "
+        f"{MGNI_FIRE_ID} today is None, but this correction wrote "
+        "'pipeline_watch_manual'.",
+        f"{cpc.CITATION_DRIFT}: candidates.bucket was 'aplus' at correction "
+        "time and is 'watch' now.")
+    conn.close()
+
+
+def test_the_readers_recommendation_dispatch_is_the_no_recommendation_set(
+        tmp_path, monkeypatch) -> None:
+    """C-18: whether a row's recommendation snapshot is compared is read off
+    ``PROVENANCE_KINDS_CITING_NO_RECOMMENDATION``. Pinned by substitution:
+    with kind 3 removed from the set the reader reaches for kind 3's NULL
+    snapshot (and fails on it); with the real set it never does."""
+    conn = _w0_31(tmp_path)
+    _apply(conn)
+    monkeypatch.setattr(cpc, "PROVENANCE_KINDS_CITING_NO_RECOMMENDATION",
+                        frozenset({KIND2}))
+    with pytest.raises(TypeError):
+        cpc.read_provenance_corrections(conn, trade_id=TRADE_31)
+    assert not conn.in_transaction
+    conn.close()
+
+
+def test_c10_the_once_per_trade_refusal_names_kind_3s_citation(
+        tmp_path) -> None:
+    """C-10: ``_existing_correction_refusal`` names kind 3's citation in its
+    OWN words (three-way), not kind 2's by luck. Kind 3's own apply, and the
+    detecting entry point with U3's E1 prefix composed in front."""
+    conn = _w0_31(tmp_path)
+    first = _apply(conn)
+    cid = first.correction_id
+    body = (
+        f"trade 31 already has provenance correction {cid} (correction_kind "
+        f"{KIND3}, admission tier last_fire), which cites the bounded watch "
+        f"fire candidate {MGNI_FIRE_ID} (read by the entry-night resolver at "
+        f"the fill session {D}) and no daily_recommendations row -- not the "
+        f"watch fire candidate {MGNI_SKIP_ID} ({KIND3}). V1 records "
+        "provenance ONCE per trade and there is no supersession path: "
+        "re-deciding provenance is a different authority question. "
+        "Nothing was written.")
+    with pytest.raises(CohortProvenanceCorrectionError) as own:
+        _apply(conn, cited=MGNI_SKIP_ID)
+    assert str(own.value) == body
+    with pytest.raises(CohortProvenanceCorrectionError) as detected:
+        _detect_apply(conn, cited=MGNI_SKIP_ID)
+    assert str(detected.value) == (
+        f"correction kind {KIND3} (already applied): {body}")
+    assert _row_count(conn) == 1
+    conn.close()
