@@ -2411,6 +2411,16 @@ def _authorize(
         latch=latch)
 
 
+def _same_candidate_id(asked: Any, stored: Any) -> bool:
+    """E21: the request's candidate equals the stored row's, compared as
+    INTEGERS. A value that is not an int (a ``bool`` included, though it
+    subclasses ``int``) takes the unequal branch, whatever it would compare
+    equal to."""
+    return (isinstance(asked, int) and not isinstance(asked, bool)
+            and isinstance(stored, int) and not isinstance(stored, bool)
+            and asked == stored)
+
+
 def _existing_correction_refusal(
     existing: Any, *, trade_id: int, asked: str, asked_candidate_id: Any,
 ) -> str:
@@ -2421,7 +2431,9 @@ def _existing_correction_refusal(
     and the operator is told which one he already has and what it cites --
     each kind's citation in its own words (D108 B3). Against a stored kind-3
     row the tail names the candidate the request cites and no kind beside it
-    (`L-CHARC-U4` A); kinds 1 and 2 keep the caller's ``asked`` words."""
+    (`L-CHARC-U4` A); kinds 1 and 2 keep the caller's ``asked`` words. When
+    the request cites the SAME candidate the stored row cites, for every
+    stored kind, the tail says so instead (E21, `L-CHARC-U6`)."""
     kind = existing.correction_kind
     tail = f"not {asked}"
     if kind == PROVENANCE_CORRECTION_KIND_FILL_UNSET:
@@ -2441,6 +2453,10 @@ def _existing_correction_refusal(
                 "cites")
     else:  # pragma: no cover -- the model's kind validator and the CHECK
         cites = f"candidate {existing.cited_candidate_id}"
+    if _same_candidate_id(asked_candidate_id, existing.cited_candidate_id):
+        # E21 (`L-CHARC-U6`), every stored kind: a request citing the very
+        # candidate the stored row cites is not told "not <that candidate>".
+        tail = "the same candidate this request cites"
     return (
         f"trade {trade_id} already has provenance correction "
         f"{existing.provenance_correction_id} (correction_kind "

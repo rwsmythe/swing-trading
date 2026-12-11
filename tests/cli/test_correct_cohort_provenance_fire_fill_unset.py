@@ -418,8 +418,10 @@ def test_item1_the_two_id_mode_against_a_stored_kind_3_row_refuses_whole(
         tmp_path, monkeypatch) -> None:
     """Kind 1's caller (`--cited-candidate` + `--cited-recommendation`) on
     trade 31 AFTER its kind-3 correction: the whole refusal, measured. The
-    tail names the candidate the request cites and drops kind 1's
-    "/ row R" (`L-CHARC-U4` A, E10 as ruled)."""
+    request cites the SAME candidate the stored row cites, so the tail says
+    so (E21, `L-CHARC-U6`, superseding the "/ row R" acceptance of
+    `L-CHARC-U5` item 1); before E21 it read "-- not candidate 21926, which
+    this request cites", false on its face."""
     runner, cfg, db = _setup(tmp_path, monkeypatch)
     _seed_31(db)
     applied = runner.invoke(main, _fire(cfg, "--reason", REASON))
@@ -434,12 +436,13 @@ def test_item1_the_two_id_mode_against_a_stored_kind_3_row_refuses_whole(
         "Error: trade 31 already has provenance correction 1 (correction_kind "
         f"{KIND3}, admission tier last_fire), which cites the bounded watch "
         f"fire candidate {MGNI_FIRE_ID} (read by the entry-night resolver at "
-        f"the fill session {D}) and no daily_recommendations row -- not "
-        f"candidate {MGNI_FIRE_ID}, which this request cites. V1 records "
+        f"the fill session {D}) and no daily_recommendations row -- the "
+        "same candidate this request cites. V1 records "
         "provenance ONCE per trade and there is no supersession path: "
         "re-deciding provenance is a different authority question. Nothing "
         "was written.\n")
     assert "/ row 7" not in r.output
+    assert " -- not " not in r.output
     _ascii(r.output)
     assert _rows(db) == [(KIND3, "last_fire", MGNI_FIRE_ID)]
 

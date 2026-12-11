@@ -1126,7 +1126,9 @@ def test_a_stored_kind_1_row_is_refused_once_per_trade_not_as_neither_shape(
     it is refused with the once-per-trade text, the stored row named, behind
     the stored kind's prefix. Before the ruling this read "detected kind
     none (<shape>): ..." (kind 1's applied shape is neither admitted
-    shape)."""
+    shape). The request cites the SAME candidate the stored row cites, so
+    the tail says so (E21, `L-CHARC-U6`); before E21 it read "-- not the
+    watch fire candidate <the same id>", false on its face."""
     root = tmp_path / "cadl"
     root.mkdir()
     conn = ensure_schema(root / "swing.db", backup_dir=root / "bak")
@@ -1142,8 +1144,8 @@ def test_a_stored_kind_1_row_is_refused_once_per_trade_not_as_neither_shape(
         f"{applied.correction_id} (correction_kind fill_unset_provenance, "
         f"admission tier {stored.admission_tier}), which cites candidate "
         f"{ids['candidate_id']} and daily_recommendations row "
-        f"{ids['daily_recommendation_id']} -- not the watch fire candidate "
-        f"{ids['candidate_id']}. V1 records provenance ONCE per trade and "
+        f"{ids['daily_recommendation_id']} -- the same candidate this "
+        "request cites. V1 records provenance ONCE per trade and "
         "there is no supersession path: re-deciding provenance is a "
         "different authority question. Nothing was written.")
     for entry in (cpc.correct_fire_provenance, cpc.preview_fire_correction):
