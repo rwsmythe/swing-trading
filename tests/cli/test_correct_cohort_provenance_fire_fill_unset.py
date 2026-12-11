@@ -413,6 +413,36 @@ def test_e17_c_an_interrupt_from_the_registry_read_propagates_over_a_durable_row
 # `_kind3_current_registry_label`, before the containment sees anything.
 
 
+# --- Codex R1-2 (declined, pinned): a contained close failure after a durable apply
+def test_r1_2_a_close_failure_after_a_durable_apply_keeps_the_report_first_on_stdout(
+        tmp_path, monkeypatch) -> None:
+    """Reviewer A R1-2 read the COMBINED stream: on a durable apply whose
+    connection close then fails, `_close_after_writes` prints its 22-F
+    "WARN: the write IS recorded; ..." line BEFORE the report. That line is
+    written with `prefer_err=True` (stderr), as on every durable root, so
+    the REPORT's first line -- stdout's -- is still the detected kind
+    (`L-F12` = D). Measured here on the two streams separately."""
+    from tests._22f_proxies import FailingVerbsConn, patch_conn_opener
+
+    runner, cfg, db = _setup(tmp_path, monkeypatch)
+    _seed_31(db)
+    built = patch_conn_opener(
+        monkeypatch, "swing.data.db.connect",
+        lambda real: FailingVerbsConn(real, fail_close=True))
+    r = runner.invoke(main, _fire(cfg, "--reason", REASON))
+    assert sum(p.calls["close"] for p in built) >= 1
+    assert r.exit_code == 0, (r.output, repr(r.exception))
+    out = r.stdout.splitlines()
+    assert out[0] == LINE_31
+    assert out[1] == "provenance correction 1 applied to trade 31."
+    assert "WARN: the write IS recorded" not in r.stdout
+    assert r.stderr.startswith("WARN: the write IS recorded")
+    # what R1-2 saw: the COMBINED stream interleaves stderr's WARN first
+    assert r.output.startswith("WARN: the write IS recorded")
+    _ascii(r.output)
+    assert _rows(db) == [(KIND3, "last_fire", MGNI_FIRE_ID)]
+
+
 # --- L-CHARC-U5 item 1: the two-id mode against a stored kind-3 row -------------
 def test_item1_the_two_id_mode_against_a_stored_kind_3_row_refuses_whole(
         tmp_path, monkeypatch) -> None:
