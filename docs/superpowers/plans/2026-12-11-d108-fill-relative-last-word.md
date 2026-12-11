@@ -763,7 +763,7 @@ the 22-A latch suites, the kind-2 and D102 suites, and
 | S9b aplus stop with an older watch fire (R9 world, filled D+1; RD test 2, B's half) | apply citing the D-1 fire | refused (a) | refused (no fire: the walk stops on the aplus row) |
 | S10 applied origin is never `keys.trade_origin` (`L-C2` pin, B) | S1 | n/a | applied origin `pipeline_watch_manual` != `pipeline_aplus` |
 | S11 SELECT-first after apply | replay S1 with the same id, `reason=None` | n/a | the existing id; detected kind printed from the stored row (kind 3), not re-detected as kind 2 |
-| S12 kind 2 unchanged | correction 3's world | admitted as kind 2 | admitted as kind 2, every column byte-equal to the pre-arc result |
+| S12 kind 2 unchanged | correction 3's world | admitted as kind 2 | admitted as kind 2; `derivation_rule_version` is the ONE expected difference (the stamped head moved to `2026-12-11.1` in A1, CHARC 20261211T084532Z item 2), every other column byte-equal to the pre-arc result |
 | S13 neither shape | `pipeline_aplus`; `manual_off_pipeline` with a label | refused (a) | refused naming the shape found and both admitted shapes |
 | S14 D106 shape | `pipeline_watch_hyp_recs` + label + after-fill candidate | refused (a) | refused (not kind 3's pre-state; kind 2 refuses the origin) |
 | S15 kind-2 (a) text moved | the pinned kind-2 test | old text | new text names `watch_fire_fill_unset` for the unset shape |
@@ -868,9 +868,11 @@ or a ruling cites branch SHAs).
 (`L-CHARC-C3`) the running `swing web` is STOPPED (port verified free, no straggler
 `swing.cli web` process) and RESTARTED from the main checkout on A's merged code; a server
 started before the merge would witness the old form. `swing web` has no commit readout (read:
-no git/sha surface under `swing/web/`), so the witness records `git rev-parse HEAD` of the
-checkout the server was started from, at restart, and that the served form's source carries
-`name="decision_entry_date"`, which only A's code emits. Then open the
+no git/sha surface under `swing/web/`), so the witness records (CHARC 20261211T084532Z item 3)
+the checkout's HEAD (`git rev-parse HEAD`) at the restart, that the server process started
+after the merge, and that `name="decision_entry_date"` is in the served page source: that
+field exists only in A's template, so its presence is the positive proof the merged form is
+being served. Then open the
 entry form for a ticker whose newest night is skip and whose night before fired, or type a
 backdated entry date for such a session and submit once to see the date-changed 400 with the
 recomputed offer (the stated cost, section 6 item 5); the night is offered. If a section-7
