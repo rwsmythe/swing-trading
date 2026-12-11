@@ -87,7 +87,7 @@
         <div><label>Ticker</label>
           <span>{{ vm.ticker }}</span></div>
         <div><label>Entry date</label>
-          <input type="date" name="entry_date" value="{{ vm.entry_date }}" required><input type="hidden" name="decision_entry_date" value="{{ vm.decision_entry_date }}"></div>
+          <input type="date" name="entry_date" value="{{ vm.entry_date }}" required><input type="hidden" name="decision_entry_date" value="{{ vm.decision_entry_date }}"><input type="hidden" name="decision_entry_arm" value="{{ vm.decision_arm }}"></div>
         <div><label>Entry price</label>
           <input type="number" step="0.01" min="0" name="entry_price"
                  value="{{ '%.2f' | format(vm.entry_price) }}" required></div>

@@ -56,7 +56,7 @@ from swing.trades.latched_origin import (
     ENVELOPE_REFUSED,
     canonical_envelope_identity,
 )
-from swing.trades.origin import EntryPath
+from swing.trades.origin import ENTRY_NIGHT_ARMS, EntryPath
 from swing.trades.stop_adjust import (
     StopAdjustRationale,
     StopAdjustRequest,
@@ -506,6 +506,13 @@ _DECISION_DATE_CHANGED_TEXT = (
     "The entry date changed from {built} to {submitted} after this form was "
     "built. The decision nights are recomputed for {submitted} below; review "
     "the night and submit again.")
+# D108 Branch G, condition 2 (CHARC 20261211T111920Z): a posted arm claim
+# outside ENTRY_NIGHT_ARMS -- a value no rendered form carries. The
+# posted value is not echoed. ASCII.
+_DECISION_ENTRY_ARM_INVALID_TEXT = (
+    "Trade entry rejected: the form's decision-night arm claim is not one "
+    "of " + ", ".join(sorted(ENTRY_NIGHT_ARMS)) + "."
+    + _DECISION_ANCHOR_SUFFIX)
 
 
 def _in_sqlite_int_range(value: int) -> bool:
@@ -1042,6 +1049,13 @@ def entry_post(
     # tell a changed date. Round-trips through the soft-warn form_values
     # and every recovery form (each is built for the submitted date).
     decision_entry_date: str = Form(""),
+    # D108 Branch G (CHARC 20261211T111920Z): the ARM of the read the form
+    # was built on, beside ``decision_entry_date`` with the same lifecycle: a
+    # CLAIM, never authority. Honoured only when ``decision_entry_date`` is
+    # present and equals the submitted date (condition 1); a value outside
+    # ``ENTRY_NIGHT_ARMS`` is a 400 here (condition 2). Round-trips through
+    # the soft-warn form_values; every recovery form carries its own read's.
+    decision_entry_arm: str = Form(""),
 ):
     cfg = apply_overrides(request.app.state.cfg)
     cache = request.app.state.price_cache
@@ -2130,6 +2144,26 @@ def entry_post(
             submitted_decision_candidate_id=None,
         )
 
+    # D108 Branch G (CHARC 20261211T111920Z). RD ruled that an arm change
+    # refuses the PREMISE THE FORM WAS BUILT ON; that premise is the GET-time
+    # read, and only the posted claim carries it. The date-changed verdict
+    # above is computed first and is unchanged.
+    #   CONDITION 2: a claim outside ENTRY_NIGHT_ARMS is refused HERE (the
+    #   hidden-anchor ladder's rule for an invalid value shape), never handed
+    #   to `EntryRequest`, whose `__post_init__` would raise from inside the
+    #   service. The recovery form carries its own read's arm.
+    #   CONDITION 1: the claim is a statement about ONE entry date; it is
+    #   honoured only when `decision_entry_date` is present and equals the
+    #   submitted date. Otherwise (absent, an older tab, or a changed date the
+    #   verdict did not refuse) the arm of this request's own read is passed,
+    #   as before G. The service's arm stays authoritative: a claim that
+    #   differs from it refuses (`record_entry`), it never writes.
+    _arm_claim = decision_entry_arm.strip()
+    if _arm_claim and _arm_claim not in ENTRY_NIGHT_ARMS:
+        return _reject_decision_anchor(_DECISION_ENTRY_ARM_INVALID_TEXT)
+    _arm_claim_bound = bool(_arm_claim) and bool(_built_date) and (
+        not _date_changed)
+
     req = EntryRequest(
         ticker=ticker.upper(),
         entry_date=entry_date,
@@ -2159,14 +2193,18 @@ def entry_post(
             else (hypothesis_label or None)),
         candidate_id=None,
         decision_night=decision_verdict,
-        # D108 round 1 (RD Branch R; CHARC 20261211T104209Z items 2-3): the
-        # ARM of this request's read, on EVERY arm (`off` included) -- the
-        # night the ladder or the date check read; when neither ran, it is
-        # read on the WRITE connection just before `record_entry` (below), so
-        # this path opens no connection of its own (22-A3's one-connection
-        # write premise). `record_entry` refuses on the ordinary path when
-        # the night its write reads is on another arm.
-        entry_night_arm=None if _route_night is None else _route_night.arm,
+        # D108 round 1 (RD Branch R; CHARC 20261211T104209Z items 2-3) and
+        # Branch G (CHARC 20261211T111920Z): the FORM's claim when it is bound
+        # to the submitted date (condition 1, above); else the ARM of this
+        # request's read, on EVERY arm (`off` included) -- the night the
+        # ladder or the date check read; when neither ran, it is read on the
+        # WRITE connection just before `record_entry` (below), so this path
+        # opens no connection of its own (22-A3's one-connection write
+        # premise). `record_entry` refuses on the ordinary path when the
+        # night its write reads is on another arm.
+        entry_night_arm=(
+            _arm_claim if _arm_claim_bound
+            else None if _route_night is None else _route_night.arm),
         # D86 T4.3 (form C): a refused anchor refuses the LABEL in
         # `record_entry` (honest-unset keys); the ENTRY is written.
         anchor_refused_by_authority=anchor_refused_by_authority,
@@ -2564,6 +2602,10 @@ def entry_post(
                     # VERBATIM, so the force=true resubmit reads the same
                     # date-changed verdict (here: none, the dates agreed).
                     "decision_entry_date": decision_entry_date,
+                    # D108 Branch G: the arm claim round-trips VERBATIM
+                    # beside its date, so the force=true resubmit binds the
+                    # same claim to the same date.
+                    "decision_entry_arm": decision_entry_arm,
                     "open_count": actual_open,
                     "soft_warn": cfg.position_limits.soft_warn_open,
                     "hard_cap": cfg.position_limits.hard_cap_open,

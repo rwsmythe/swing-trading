@@ -356,7 +356,9 @@ report the measured list.
   None on the `resting_fire` arm.
 - Template (`partials/trade_entry_form.html.j2`), and nothing at `:98`:
   - `<input type="hidden" name="decision_entry_date" value="{{ vm.decision_entry_date }}">`
-    beside the date field;
+    and, Branch G (CHARC 2026-12-11T11:19:20Z), `<input type="hidden"
+    name="decision_entry_arm" value="{{ vm.decision_arm }}">` (the arm of the read the form
+    was built on), both on the date input's own line (`:90`), so `:98` stays `:98`;
   - on `resting_fire` the chooser renders TWO choices: `<option value="none" selected>no
     decision night (off-pipeline)</option>` and the fire (`session (eval N, watch): label`),
     plus one ASCII why-line: "The last word for {D} (eval {N}, session {S}) does not carry
@@ -411,14 +413,28 @@ report the measured list.
   ladder runs as today (rung (d) refuses the non-integer choice). Naming the fire goes
   through the ladder unchanged. The pre-arc anchor-absent (off-pipeline) path is unchanged.
 - The decision re-derivation (`:2002`) passes `entry_date=entry_date`.
-- **The arm claim (round 1):** the request carries `entry_night_arm` = the arm of THIS
-  request's read, on EVERY arm (`off` included): the ladder's `night_out` when the ladder ran,
-  else the date check's `entry_form_night_anchors(...).night`, else ONE `resolve_entry_night`
-  read for the submitted date ON THE WRITE CONNECTION, inside 22-A3's guard, immediately before
-  `record_entry` (the path opens no connection of its own: 22-A3's one-connection premise). Its
-  refusal is the existing `_reject_decision_anchor` 400 ("no longer offered"), the recovery
-  form built for the submitted date (LK6).
-- Tests: W1-W14 (with W4b), D1-D9, AR1-AR7.
+- **The arm claim (round 1; Branch G, CHARC 2026-12-11T11:19:20Z):** new
+  `decision_entry_arm: str = Form("")`, beside `decision_entry_date` with the same lifecycle
+  (a claim, never authority; round-trips through the soft-warn `form_values`; every recovery
+  form carries the arm of the read IT was built on). After the date-changed verdict (computed
+  first, unchanged):
+  - CONDITION 2: a stripped claim outside `ENTRY_NIGHT_ARMS` is the `_reject_decision_anchor`
+    400 at the route (`_DECISION_ENTRY_ARM_INVALID_TEXT`, ASCII, the posted value not echoed),
+    nothing written, never handed to `EntryRequest`;
+  - CONDITION 1: the request carries `entry_night_arm` = the posted claim ONLY when
+    `decision_entry_date` is present and equals the submitted `entry_date`; otherwise the arm
+    of THIS request's read, on EVERY arm (`off` included): the ladder's `night_out` when the
+    ladder ran, else the date check's `entry_form_night_anchors(...).night`, else ONE
+    `resolve_entry_night` read for the submitted date ON THE WRITE CONNECTION, inside 22-A3's
+    guard, immediately before `record_entry` (the path opens no connection of its own: 22-A3's
+    one-connection premise);
+  - the service's arm stays authoritative: a claim that differs from it refuses, it never
+    writes. Its refusal is the existing `_reject_decision_anchor` 400 ("no longer offered"),
+    the recovery form built for the submitted date (LK6).
+- **No write precedes the reservation on the write connection:** the fallback read is
+  SELECT-only under default isolation, so no transaction is open when `record_entry` takes
+  `BEGIN IMMEDIATE` (CHARC's condition on deviation 18).
+- Tests: W1-W14 (with W4b), D1-D9, AR1-AR7, G1-G9.
 
 ### A7 -- the CLI (`swing/cli.py`, `trade_entry_cmd`)
 - Exactly ONE night read per invocation: `list_decision_nights(conn, ticker=,
@@ -755,6 +771,15 @@ correction 3's shape. **W7** = section 7: session D `watch` with the narrow fire
 | AR6 / AR7 the route claims the arm it read, `off` included | POST | W0 on D (watch); D skip only (off) | no claim | claims `watch` / `off`; records as today, no arm log |
 | AC1 the CLI refuses an arm change | CLI | W0, `--entry-date` D+1, a same-session `watch` run planted | exit 0, `[('pipeline_watch_manual', 22295, None)]` | exit 1, ASCII "Nothing was recorded", no trade |
 | AC2 the CLI, same arm | CLI | W0, D+1, no race | (C5's row) | `[('manual_off_pipeline', None, None)]` |
+| G1 an off form open across a same-session `watch` run (Branch G) | GET, run lands, POST | D skip only, entry D | 200, `('pipeline_watch_manual', 2, None, None)` (2 = the planted row) | 400, nothing written; recovery form built for D carries `decision_entry_arm` = `watch` |
+| G2 the same window, arm unchanged | GET, `skip` run lands, POST | D skip only, entry D | the same row, claim `off` | `('manual_off_pipeline', None, None, None)`, claim `off`, not refused |
+| G3 a tampered (valid, wrong) claim only refuses | POST | W0 at D (`off`, `resting_fire`); D skip only (`watch`, `aplus`) | records the service's row | 400, nothing written |
+| G4 condition 1: a claim not bound to the submitted date is not used | POST, claim `watch` | D4's world; built for D+1, entry D; and no `decision_entry_date` | records off | records off, the route's own arm `off` passed (a G honouring the claim whatever the date refuses) |
+| G5 condition 2: a claim outside `ENTRY_NIGHT_ARMS` | POST `bogus`, `WATCH` | D skip only | 200, records off | 400 at the route, nothing written, `record_entry` never called; recovery form carries `off` |
+| G6 a FUTURE-dated form across the nightly (CHARC 2026-12-11T11:26:52Z) | refused POST for D+1 typed on D, nightly for D+1 lands (`watch`), POST of the recovery form | D skip only, today D | 200, `('pipeline_watch_manual', 2, None, None)`, entry date D+1 | 400, nothing written; recovery form built for D+1 carries `watch` |
+| G7 every GET form carries its arm | GET | W0 at D, D+1, 12-05 | no field | `watch`, `resting_fire`, `off` |
+| G8 every recovery form carries its own read's arm | missing-field 400, rerender-with-error | W0, built for D+1, entry D | no field | `watch` (D's), not the posted claim |
+| G9 the claim round-trips the soft-warn confirm | POST over the cap, the confirm resubmit | W0 at D | no field | the confirm form carries `watch`; the resubmit records D's keys |
 
 ### 5.6 Locks and instrument (A)
 | id | pin | pre-fix | post-fix |
@@ -870,6 +895,15 @@ the 22-A latch suites, the kind-2 and D102 suites, and
     arm the same-arm case is closed: the origin depends on membership (1.8), so a named fire
     that is no longer the offered fire is refused (E5). Live: 0 complete runs started on or
     after their own action session since 2026-07-01 (item 4).
+14. **A future entry date is accepted (CHARC 2026-12-11T11:26:52Z; the guard BANKED, not in
+    A):** a future entry date is accepted and resolves against whatever complete run exists at
+    or before it at typing time, so a future-dated entry is keyed to a night that may not be
+    its last word once that session arrives. Nothing on the entry path refuses a future date
+    (`_entry_date_to_iso` / `_normalize_trade_event_date_to_iso` and `validate_for_operation`
+    check shape and required fields only; the date input has no `max`; 1.2 has no cap at
+    today), and a recovery form is built for the submitted date. A form left open across the
+    session's own nightly is refused by Branch G (G6). Whether an auto-fill can date a form
+    after the HST day (an ET pre-market fill) is NOT VERIFIED.
 
 ---
 
