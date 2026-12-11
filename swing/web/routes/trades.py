@@ -893,16 +893,15 @@ def entry_form(
     # Phase 13 T2.SB6c Codex R2 MAJOR #1 closure — explicit hyp-rec-
     # emitted ``?pipeline_run_id_at_form_render=<id>`` query param so
     # the form-render binds to the pipeline_run the operator SAW on the
-    # expanded card. Without this anchor, a fresh pipeline run completing
-    # between expanded-card render and form GET would silently rebind to
-    # the new run's highest-composite PE (reintroducing operator-intent
-    # drift through a new race path). When the explicit run id is present
-    # and matches the PE row's pipeline_run_id, the form pins to that
-    # operator-witnessed run. Validation failure (run mismatch, PE
-    # missing, ticker mismatch) falls back to the legacy
-    # latest_completed_pipeline_run() highest-composite path. When only
-    # an explicit PE id arrives WITHOUT this run anchor, behavior is
-    # unchanged (validation against latest_completed_pipeline_run); this
+    # expanded card. D108: the form reads the ENTRY DATE's night
+    # (`entry_form_night_anchors`), so the explicit PE is accepted only
+    # when its pipeline_run_id is that night's run AND, when this anchor
+    # is present, the anchor is that same run -- a card rendered off a
+    # different run than the entry date's night attaches nothing from it.
+    # Any validation failure (run mismatch, PE missing, ticker mismatch)
+    # falls back to the form night's highest-composite PE for the ticker,
+    # or none. When only an explicit PE id arrives WITHOUT this run
+    # anchor, it is validated against the form night's run alone; this
     # preserves backwards-compat for any external integration that links
     # without the run anchor.
     pipeline_run_id_at_form_render: int | None = Query(None),

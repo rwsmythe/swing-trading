@@ -849,7 +849,8 @@ def build_entry_form_vm(
     # fires from watchlist rows by construction); preserving the 0.0
     # fallback there is the conservative choice. Hyp-recs origin gets the
     # candidate-row fallback so off-watchlist hyp-recs Enter sees useful
-    # values from the latest evaluation.
+    # values from the entry date's night (the form night's candidate row,
+    # D108; `entry_form_night_anchors`).
     if coerced_origin == "hyp-recs":
         if wl_entry is not None and wl_entry.initial_stop_target:
             initial_stop = wl_entry.initial_stop_target

@@ -42,3 +42,18 @@ def test_g2_the_latch_module_says_what_the_ordinary_chain_reads_today():
     # The two log texts (the undecodable envelope; the absent envelope) now
     # name the ordinary chain's night; each phrase sits inside one literal.
     assert source.count("candidate (the entry date's night)") == 2
+
+
+def test_ss_the_entry_form_texts_name_the_entry_dates_night():
+    """Reviewer A round 1 self-sweep (SS-1, SS-2; #31): two comments on the
+    entry form still described a "latest" read the form no longer makes. The
+    GET route said a failed explicit-PE validation fell back to
+    `latest_completed_pipeline_run()` (no longer called there); the view model
+    said the hyp-recs stop fallback came "from the latest evaluation" (it is
+    the form night's candidate row). PRE-FIX both phrases are present."""
+    routes = (_REPO / "swing/web/routes/trades.py").read_text(encoding="utf-8")
+    vm = (_REPO / "swing/web/view_models/trades.py").read_text(
+        encoding="utf-8")
+    assert "latest_completed_pipeline_run" not in routes
+    assert "values from the latest evaluation" not in vm
+    assert "values from the entry date's night" in vm
