@@ -60,10 +60,15 @@ from swing.data.models import (
     PROVENANCE_ADMISSION_TIER_LAST_WORD,
     PROVENANCE_ADMISSION_TIER_LATCH,
     PROVENANCE_ADMISSION_TIER_LATCH_TIER2,
+    PROVENANCE_APPLIED_ORIGIN_BY_KIND,
+    PROVENANCE_CITED_BUCKET_BY_KIND,
     PROVENANCE_CORRECTED_FIELDS,
+    PROVENANCE_CORRECTED_FIELDS_BY_KIND,
     PROVENANCE_CORRECTION_APPLIED_BY,
     PROVENANCE_CORRECTION_KIND_FILL_UNSET,
     PROVENANCE_CORRECTION_KIND_WATCH_FIRE,
+    PROVENANCE_CORRECTION_KIND_WATCH_FIRE_FILL_UNSET,
+    PROVENANCE_KINDS_CITING_NO_RECOMMENDATION,
     PROVENANCE_WATCH_FIRE_CORRECTED_FIELDS,
     PROVENANCE_WATCH_FIRE_ENTRY_INTENT,
     PROVENANCE_WATCH_FIRE_ORIGIN,
@@ -107,11 +112,16 @@ __all__ = [
     "CohortProvenanceCorrectionError",
     "CohortProvenanceCorrectionPreview",
     "CohortProvenanceCorrectionResult",
+    "FireCorrectionDetection",
     "ProvenanceCorrectionReport",
     "WATCH_FIRE_BUCKET",
     "correct_cohort_provenance",
+    "correct_fire_provenance",
+    "correct_watch_fire_fill_unset",
     "correct_watch_fire_label",
     "preview_cohort_provenance_correction",
+    "preview_fire_correction",
+    "preview_watch_fire_fill_unset",
     "preview_watch_fire_label",
     "read_provenance_corrections",
 ]
@@ -363,6 +373,24 @@ DERIVATION_RULE_DEPENDENCIES: tuple[tuple[str, str], ...] = (
     # And the two values this surface itself writes.
     ("constant", "swing.metrics.funnel:APLUS_TRADE_ORIGIN"),
     ("constant", "swing.trades.cohort_provenance_correction:APLUS_BUCKET"),
+    # D108 B (`L-CHARC-B0F1`, branch (i)) -- THE THIRD ROOT. Kind 3
+    # (`watch_fire_fill_unset`) cites the fire the ENTRY-NIGHT RESOLVER
+    # selects at the fill session, and is admitted or refused by the ARM the
+    # resolver reads (aplus and off refuse; watch and resting_fire admit);
+    # kind 3 writes the head version. So the resolver and the members of its
+    # closure that decide the night, the arm, the fire and its bound are in
+    # the pin, checked by a THIRD closure root
+    # (`tests/trades/test_cohort_provenance_watch_fire_fill_unset.py`).
+    # The entry-date parser is a member because the date it returns IS the
+    # key the night is read on (`_require_session_date`'s precedent: a
+    # parser that decides the key the selection reads is in the pin).
+    ("function", "swing.trades.origin:resolve_entry_night"),
+    ("function", "swing.trades.origin:_bounded_watch_fire"),
+    ("function", "swing.trades.origin:_complete_runs_at_or_before"),
+    ("function", "swing.trades.origin:_ticker_rows_in"),
+    ("constant", "swing.trades.origin:_PIPELINE_BUCKETS"),
+    ("function", "swing.trades.entry:_entry_date_to_iso"),
+    ("function", "swing.trades.exit:_normalize_trade_event_date_to_iso"),
 )
 
 
@@ -483,6 +511,21 @@ DERIVATION_RULE_HISTORY: tuple[tuple[str, str], ...] = (
     # never edited; the three live rows keep their own versions.
     ("2026-12-11.1",
      "07eb54188c23fd92ad8986a09374cbf82dfa87e1a9309ffddcb5cefdaf5e3f61"),
+    # D108 B (`L-CHARC-B0F1`, branch (i)): the THIRD closure root. Kind 3
+    # (`watch_fire_fill_unset`) cites the fire the entry-night resolver
+    # selects at the fill session and is admitted or refused by the arm it
+    # reads, so `swing.trades.origin:resolve_entry_night` and the members of
+    # its closure that decide the night, the arm, the fire and its bound
+    # (`_bounded_watch_fire`, `_complete_runs_at_or_before`,
+    # `_ticker_rows_in`, `_PIPELINE_BUCKETS`) and the date it is read on
+    # (`entry._entry_date_to_iso`, `exit._normalize_trade_event_date_to_iso`)
+    # joined the manifest. WHY: kind 3 writes the head version, and a
+    # version that did not hash the resolver would stamp a rule over the
+    # wrong code. No code changed: kinds 1 and 2 are behaviour-identical
+    # (their two closures are unchanged, measured). Appended, never edited;
+    # correction rows 1-3 keep their own versions.
+    ("2026-12-11.2",
+     "b493cd7d30855417c03598787e1d426d64819298ea41527a56974cd79593130a"),
 )
 DERIVATION_RULE_VERSION: str = DERIVATION_RULE_HISTORY[-1][0]
 DERIVATION_RULE_SOURCE_SHA256: str = DERIVATION_RULE_HISTORY[-1][1]
@@ -1086,8 +1129,11 @@ def _assert_last_word_before_the_fill(
             "later and also pre-dates the fill. Citing an earlier record when "
             "a later one exists is the citation-shopping this guard refuses -- "
             "including when the later record is a `skip` or `watch` row, in "
-            "which case the trade is UNCORRECTABLE through this surface and "
-            "the case belongs to RD."
+            "which case no `aplus` citation can pass it. The "
+            "watch_fire_fill_unset kind (--cite-fire-candidate) admits an "
+            "UNSET, hypothesis_test_by_design trade whose bounded fire is a "
+            "`watch` row, and nothing wider; any other such case belongs to "
+            "RD."
         )
 
 
@@ -1886,8 +1932,9 @@ class CohortProvenanceCorrectionPreview:
     ticker: str
     state: str
     cited_candidate_id: int
-    # NONE on a kind-2 (watch_fire_relabel) preview: that kind cites no
-    # recommendation (migration 0042's presence CHECK).
+    # NONE on a kind-2 (watch_fire_relabel) or kind-3 (watch_fire_fill_unset)
+    # preview: those kinds cite no recommendation (the presence CHECK, 0042
+    # for kind 2 and 0043 for kind 3).
     cited_daily_recommendation_id: int | None
     cited_evaluation_run_id: int
     cited_pipeline_run_id: int
@@ -1924,6 +1971,10 @@ class CohortProvenanceCorrectionPreview:
     tier2_note: str | None = None
     # sg-label (migration 0042): which correction KIND this preview is for.
     correction_kind: str = PROVENANCE_CORRECTION_KIND_FILL_UNSET
+    # D108 B2 (`L-F12` = D): what ``--cite-fire-candidate`` DETECTED. Set by
+    # the detecting entry point (``preview_fire_correction``) only; None from
+    # every kind's own function.
+    detection: FireCorrectionDetection | None = None
 
 
 def _reason_or_refuse(reason: Any) -> str:
@@ -2309,7 +2360,8 @@ def _authorize(
         raise _refuse(_existing_correction_refusal(
             existing, trade_id=trade_id,
             asked=(f"candidate {cited_candidate_id} / row "
-                   f"{cited_recommendation_id}")))
+                   f"{cited_recommendation_id}"),
+            asked_candidate_id=cited_candidate_id))
 
     # THE UNSET-STATE VERDICT PRECEDES THE REASON INSTRUCTION (Codex R3 Minor
     # 7). It is TERMINAL and true whatever payload arrives, while "supply a
@@ -2359,26 +2411,57 @@ def _authorize(
         latch=latch)
 
 
+def _same_candidate_id(asked: Any, stored: Any) -> bool:
+    """E21: the request's candidate equals the stored row's, compared as
+    INTEGERS. A value that is not an int (a ``bool`` included, though it
+    subclasses ``int``) takes the unequal branch, whatever it would compare
+    equal to."""
+    return (isinstance(asked, int) and not isinstance(asked, bool)
+            and isinstance(stored, int) and not isinstance(stored, bool)
+            and asked == stored)
+
+
 def _existing_correction_refusal(
-    existing: Any, *, trade_id: int, asked: str,
+    existing: Any, *, trade_id: int, asked: str, asked_candidate_id: Any,
 ) -> str:
     """The once-per-trade refusal, naming the existing row by KIND.
 
-    Both kinds share ``ux_provenance_corrections_trade``, so a trade carries
-    at most one correction of either kind, and the operator is told which
-    one he already has and what it cites."""
-    if existing.correction_kind == PROVENANCE_CORRECTION_KIND_FILL_UNSET:
+    All three kinds share ``ux_provenance_corrections_trade`` (one index on
+    ``trade_id``), so a trade carries at most one correction of any kind,
+    and the operator is told which one he already has and what it cites --
+    each kind's citation in its own words (D108 B3). Against a stored kind-3
+    row the tail names the candidate the request cites and no kind beside it
+    (`L-CHARC-U4` A); kinds 1 and 2 keep the caller's ``asked`` words. When
+    the request cites the SAME candidate the stored row cites, for every
+    stored kind, the tail says so instead (E21, `L-CHARC-U6`)."""
+    kind = existing.correction_kind
+    tail = f"not {asked}"
+    if kind == PROVENANCE_CORRECTION_KIND_FILL_UNSET:
         cites = (f"candidate {existing.cited_candidate_id} and "
                  "daily_recommendations row "
                  f"{existing.cited_daily_recommendation_id}")
-    else:
+    elif kind == PROVENANCE_CORRECTION_KIND_WATCH_FIRE:
         cites = (f"candidate {existing.cited_candidate_id} and no "
                  "daily_recommendations row")
+    elif kind == PROVENANCE_CORRECTION_KIND_WATCH_FIRE_FILL_UNSET:
+        cites = (f"the bounded watch fire candidate "
+                 f"{existing.cited_candidate_id} (read by the entry-night "
+                 "resolver at the fill session "
+                 f"{existing.entry_fill_session_date}) and no "
+                 "daily_recommendations row")
+        tail = (f"not candidate {asked_candidate_id}, which this request "
+                "cites")
+    else:  # pragma: no cover -- the model's kind validator and the CHECK
+        cites = f"candidate {existing.cited_candidate_id}"
+    if _same_candidate_id(asked_candidate_id, existing.cited_candidate_id):
+        # E21 (`L-CHARC-U6`), every stored kind: a request citing the very
+        # candidate the stored row cites is not told "not <that candidate>".
+        tail = "the same candidate this request cites"
     return (
         f"trade {trade_id} already has provenance correction "
         f"{existing.provenance_correction_id} (correction_kind "
         f"{existing.correction_kind}, admission tier "
-        f"{existing.admission_tier}), which cites {cites} -- not {asked}. "
+        f"{existing.admission_tier}), which cites {cites} -- {tail}. "
         "V1 records provenance ONCE per trade and there is no supersession "
         "path: re-deciding provenance is a different authority question."
     )
@@ -2897,9 +2980,9 @@ def _preview_from_existing(
         ticker=str(trade.ticker),
         state=str(trade.state),
         cited_candidate_id=int(existing.cited_candidate_id),
-        # NULL on a kind-2 row (0042's presence CHECK), read as NULL rather
-        # than coerced: `str(None)` would print a recommendation date the
-        # ledger does not contain.
+        # NULL on a kind-2 or kind-3 row (the presence CHECK, 0042 and
+        # 0043), read as NULL rather than coerced: `str(None)` would print a
+        # recommendation date the ledger does not contain.
         cited_daily_recommendation_id=(
             None if existing.cited_daily_recommendation_id is None
             else int(existing.cited_daily_recommendation_id)),
@@ -2946,7 +3029,8 @@ class CohortProvenanceCorrectionResult:
     trade_id: int
     already_applied: bool
     cited_candidate_id: int
-    # NONE on a kind-2 (watch_fire_relabel) result -- no recommendation cited.
+    # NONE on a kind-2 (watch_fire_relabel) or kind-3 (watch_fire_fill_unset)
+    # result -- those kinds cite no recommendation.
     cited_daily_recommendation_id: int | None
     pre_values: dict[str, Any]
     applied_values: dict[str, Any]
@@ -2962,6 +3046,9 @@ class CohortProvenanceCorrectionResult:
     tier2_interval_prose: str | None = None
     tier2_note: str | None = None
     correction_kind: str = PROVENANCE_CORRECTION_KIND_FILL_UNSET
+    # D108 B2 (`L-F12` = D): set by ``correct_fire_provenance`` only; None
+    # from every kind's own function.
+    detection: FireCorrectionDetection | None = None
 
 
 def _compose_reason(
@@ -3548,7 +3635,8 @@ def _gate_watch_fire_eligibility(trade: Any) -> None:
             f"{trade.trade_origin!r}, not {PROVENANCE_WATCH_FIRE_ORIGIN!r}. "
             "The watch-fire relabel corrects the batch-night stamp of a "
             "watch-manual entry; a manual_off_pipeline trade with unset keys "
-            "is the fill_unset_provenance kind's shape, and a "
+            "is the watch_fire_fill_unset kind's shape (and the "
+            "fill_unset_provenance kind's for an aplus record), and a "
             "pipeline_watch_hyp_recs trade took its label from the night's "
             "own recommendation.")
     if getattr(trade, "entry_intent", None) != PROVENANCE_WATCH_FIRE_ENTRY_INTENT:
@@ -3621,7 +3709,8 @@ def _authorize_watch_fire(
             return _WatchFireAuthorized(trade=trade, already_applied=existing)
         raise _refuse(_existing_correction_refusal(
             existing, trade_id=trade_id,
-            asked=f"the watch fire candidate {fire_candidate_id}"))
+            asked=f"the watch fire candidate {fire_candidate_id}",
+            asked_candidate_id=fire_candidate_id))
 
     # Step 3 -- eligibility, (a)-(d) then (e).
     _gate_watch_fire_eligibility(trade)
@@ -3955,6 +4044,652 @@ def _correct_watch_fire_label_inner(
 
 
 # ---------------------------------------------------------------------------
+# D108 B2 -- KIND 3, ``watch_fire_fill_unset`` (`L-F10` = K3; tier
+# ``last_fire``, `L-F13`).
+#
+# An UNSET, by-design trade whose fill's entry night carries a bounded watch
+# fire is repaired to what package A's entry path records for a fill whose
+# fire the operator named: the fire's AS-OF label, the fire's candidate and
+# the watch-manual origin (`L-B2`). WHICH fire, and whether the arm admits
+# one at all, is A's ONE definition -- ``resolve_entry_night`` with
+# ``with_fire=True`` at the fill session -- and is never re-spelled here
+# (`L-FOLLOW-6`). The resolver is the derivation pin's THIRD closure root
+# (`L-CHARC-B0F1`), so the version this kind stamps hashes the code that
+# selects its citation. Kinds 1 and 2 are untouched by this block.
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class _WatchFireFillUnsetAuthorized:
+    trade: Any
+    already_applied: Any = None       # ProvenanceCorrection | None
+    entry_fill: _EntryFill | None = None
+    fill_session: str | None = None
+    fire: Any = None                  # CitedCandidate
+    candidate_anchor: str | None = None
+    run_ts_raw: str | None = None
+    run_ts_utc: str | None = None
+    arm: str | None = None
+    keys: _FireKeys | None = None
+
+
+def _authorize_watch_fire_fill_unset(
+    conn: sqlite3.Connection,
+    *,
+    trade_id: int,
+    fire_candidate_id: Any,
+    reason: Any,
+    cfg: Any = None,
+) -> _WatchFireFillUnsetAuthorized:
+    """Every kind-3 check, in plan B2's step order.
+
+    SELECT-first idempotency precedes eligibility and ``--reason``, as on
+    kinds 1 and 2: a replay with ``reason=None`` returns the existing id,
+    although the applied trade then looks like kind 2's shape. It WRITES,
+    as ``_authorize`` does: the latch rung persists the subject fill's
+    envelope reading (PERSIST-CANONICAL). The apply owns ``BEGIN
+    IMMEDIATE``; the dry run unwinds through a SAVEPOINT.
+    """
+    from swing.data.repos.provenance_corrections import get_correction_for_trade
+    from swing.recommendations.hypothesis_prefill import WATCH_FIRE_WINDOW_ROWS
+    from swing.trades.origin import resolve_entry_night
+
+    kind = PROVENANCE_CORRECTION_KIND_WATCH_FIRE_FILL_UNSET
+    # Step 1 -- the trade, and the cited id (kind 2's checks).
+    trade = _load_trade_or_refuse(conn, trade_id)
+    if isinstance(fire_candidate_id, bool) or not isinstance(
+            fire_candidate_id, int):
+        raise _refuse(
+            f"fire_candidate_id must be an int row id; got "
+            f"{fire_candidate_id!r}. The cited fire is the idempotency KEY, "
+            "so it is required even on a replay.")
+    if not (-(2 ** 63) <= fire_candidate_id < 2 ** 63):
+        raise _refuse(
+            f"fire_candidate_id {fire_candidate_id} is outside SQLite's "
+            "signed 64-bit INTEGER range, so it names no candidates row.")
+
+    # Step 2 -- SELECT-first.
+    existing = get_correction_for_trade(conn, trade_id)
+    if existing is not None:
+        if (existing.correction_kind == kind
+                and int(existing.cited_candidate_id) == fire_candidate_id):
+            return _WatchFireFillUnsetAuthorized(
+                trade=trade, already_applied=existing)
+        raise _refuse(_existing_correction_refusal(
+            existing, trade_id=trade_id,
+            asked=f"the watch fire candidate {fire_candidate_id} ({kind})",
+            asked_candidate_id=fire_candidate_id))
+
+    # Step 3 -- eligibility: the unset pre-state (kind 1's gate), RD's
+    # by-design gate (`L-RD-F3` (iv)), and the fill session EQUAL to
+    # `trades.entry_date` (`L-F5` sub-ruling).
+    _gate_on_unset_state(trade)
+    if getattr(trade, "entry_intent", None) != PROVENANCE_WATCH_FIRE_ENTRY_INTENT:
+        raise _refuse(
+            f"trade {trade_id}'s entry_intent is {trade.entry_intent!r}, not "
+            f"{PROVENANCE_WATCH_FIRE_ENTRY_INTENT!r}. {kind} repairs a "
+            "by-design trade only: a standard-intent trade stays H5 practice "
+            "even with a hypothesis fire on its entry night (RD's gate).")
+    entry_fill = resolve_authoritative_entry_fill(conn, trade_id)
+    fill_session = _require_session_date(
+        entry_fill.session_date,
+        what=f"the authoritative entry fill (fill {entry_fill.fill_id})'s "
+             "session date").isoformat()
+    if fill_session != str(trade.entry_date):
+        raise _refuse(
+            f"trade {trade_id}'s authoritative entry fill (fill "
+            f"{entry_fill.fill_id}) is in session {fill_session}, but "
+            f"trades.entry_date is {trade.entry_date!r}. {kind} reads the "
+            "entry night at the fill's session, and the two must agree "
+            "before that night can be the one the entry path keys on.")
+
+    # Step 4.
+    _reason_or_refuse(reason)
+
+    # Step 5 -- a latched fill's keys are the latch ladder's.
+    latch = _resolve_latch_citation(
+        conn, cfg, trade=trade, trade_id=trade_id, entry_fill=entry_fill,
+        tier2=None)
+    if latch is not None:
+        raise _refuse(
+            f"trade {trade_id}'s entry fill resolves to the accepted latch "
+            f"order {latch.broker_order_id} (link {latch.link_id}, fire "
+            f"candidate {latch.fire_candidate_id}). {kind} never repairs a "
+            "latched fill: its keys are the latch ladder's, through the "
+            "fill_unset_provenance kind's latch tier.")
+
+    # Step 6 -- anchor the cited row (kind 2's texts, naming THIS kind).
+    ticker = str(trade.ticker)
+    bucket = PROVENANCE_CITED_BUCKET_BY_KIND[kind]
+    fire = fetch_candidate_by_id(conn, fire_candidate_id)
+    if fire is None:
+        raise _refuse(f"candidate {fire_candidate_id} not found.")
+    if str(fire.candidate.ticker) != ticker:
+        raise _refuse(
+            f"candidate {fire_candidate_id} is {fire.candidate.ticker!r} but "
+            f"trade {trade_id} is {ticker!r}.")
+    if str(fire.candidate.bucket) != bucket:
+        raise _refuse(
+            f"candidate {fire_candidate_id} is bucket "
+            f"{fire.candidate.bucket!r}, not {bucket!r}. {kind} cites a WATCH "
+            "fire; an aplus record is the fill_unset_provenance kind's "
+            "citation.")
+    run = get_evaluation_run_by_id(conn, fire.evaluation_run_id)
+    if run is None:  # pragma: no cover -- candidates FK RESTRICT
+        raise _refuse(
+            f"candidate {fire_candidate_id} names evaluation run "
+            f"{fire.evaluation_run_id}, which does not exist.")
+    candidate_anchor = _require_session_date(
+        run.action_session_date,
+        what=f"evaluation run {run.id}'s action_session_date").isoformat()
+    run_ts_parsed = _require_naive_datetime(
+        run.run_ts, what=f"evaluation run {run.id}'s run_ts")
+    if candidate_anchor > fill_session:
+        raise _refuse(
+            f"the cited fire's evaluation_runs.action_session_date "
+            f"({candidate_anchor}) POST-DATES the authoritative entry fill's "
+            f"session ({fill_session}), so the framework wrote that record "
+            "AFTER the trade was already filled.")
+
+    # Step 7 -- the entry night at the fill session, through A's resolver.
+    night = resolve_entry_night(
+        conn, ticker=ticker, entry_date=fill_session, with_fire=True)
+    if night.arm == "aplus":
+        raise _refuse(
+            f"the entry night at the fill session {fill_session} (evaluation "
+            f"run {night.last_word.evaluation_run_id}) carries {ticker} as "
+            f"aplus (candidate {night.ticker_row.candidate_id}): an A+ "
+            "record is the fill_unset_provenance kind's shape, not a watch "
+            "fire's.")
+    if night.fire is None:
+        if night.degrade_note:
+            raise _refuse(
+                f"the entry-night resolver could not read {ticker}'s bounded "
+                f"watch fire at the fill session {fill_session} (arm "
+                f"{night.arm}): {night.degrade_note}")
+        raise _refuse(
+            f"no bounded watch fire at or before the fill session "
+            f"{fill_session} (arm {night.arm}): the entry-night resolver "
+            f"finds no {ticker} window row with exactly one narrow match on "
+            f"a watch row whose run is among the {WATCH_FIRE_WINDOW_ROWS} "
+            "newest complete runs at or before that session.")
+    derived = night.fire.row
+    if derived.candidate_id != fire_candidate_id:
+        raise _refuse(
+            f"cited {fire_candidate_id}; the derived fire is "
+            f"{derived.candidate_id} (evaluation run "
+            f"{derived.evaluation_run_id}, action session "
+            f"{derived.action_session_date}, "
+            f"{night.fire.keys.hypothesis_name}). The fire is DERIVED by the "
+            "entry-night resolver and the cited id only CONFIRMS it; "
+            "closest-wins never applies.")
+    return _WatchFireFillUnsetAuthorized(
+        trade=trade, entry_fill=entry_fill, fill_session=fill_session,
+        fire=fire, candidate_anchor=candidate_anchor,
+        run_ts_raw=str(run.run_ts).strip(),
+        run_ts_utc=_to_utc_naive(run_ts_parsed).isoformat(),
+        arm=night.arm, keys=night.fire.keys)
+
+
+def _watch_fire_fill_unset_values(
+    auth: _WatchFireFillUnsetAuthorized,
+) -> tuple[dict, dict]:
+    """The pre and applied envelopes: all three keys on both sides. The
+    applied origin is the watch-manual CONSTANT, never ``keys.trade_origin``
+    (`L-C2`): the derivation returns ``pipeline_aplus`` for every fire."""
+    trade = auth.trade
+    pre = {
+        "trades.hypothesis_label": trade.hypothesis_label,
+        "trades.candidate_id": trade.candidate_id,
+        "trades.trade_origin": trade.trade_origin,
+    }
+    applied = {
+        "trades.hypothesis_label": auth.keys.hypothesis_label,
+        "trades.candidate_id": int(auth.fire.candidate_id),
+        "trades.trade_origin": PROVENANCE_WATCH_FIRE_ORIGIN,
+    }
+    return pre, applied
+
+
+def _compose_watch_fire_fill_unset_reason(
+    operator_reason: str, auth: _WatchFireFillUnsetAuthorized,
+) -> str:
+    """The operator's reason plus the clause only the server can write."""
+    from swing.recommendations.hypothesis_prefill import WATCH_FIRE_WINDOW_ROWS
+
+    keys = auth.keys
+    parts = [
+        operator_reason.strip(),
+        f"[server-derived: watch-fire fill "
+        f"({PROVENANCE_CORRECTION_KIND_WATCH_FIRE_FILL_UNSET}). Cohort keys "
+        f"taken from candidates row {auth.fire.candidate_id} (evaluation run "
+        f"{auth.fire.evaluation_run_id}, action session "
+        f"{auth.candidate_anchor}, bucket {auth.fire.candidate.bucket}), "
+        "DERIVED by the entry-night resolver at the entry fill "
+        f"{auth.entry_fill.fill_id}'s session {auth.fill_session}: arm "
+        f"{auth.arm}, the ticker's last narrow-rule fire among its "
+        f"{WATCH_FIRE_WINDOW_ROWS} newest rows, its run among the "
+        f"{WATCH_FIRE_WINDOW_ROWS} newest complete runs at or before that "
+        "session. No daily_recommendations row is cited. Hypothesis "
+        f"{keys.hypothesis_id} ({keys.hypothesis_name}) was 'active' over "
+        f"[{auth.run_ts_utc}, {keys.status_window_upper_utc}] UTC per "
+        f"status-history row {keys.status_interval.history_id}. Label "
+        "written verbatim from the framework's own builder (derivation rule "
+        f"{DERIVATION_RULE_VERSION}): {keys.hypothesis_label!r}; "
+        f"trade_origin moved from {auth.trade.trade_origin} to "
+        f"{PROVENANCE_WATCH_FIRE_ORIGIN}.]",
+    ]
+    note = _na_note_for(auth.fire.candidate, keys.hypothesis_label)
+    if note:
+        parts.append(f"[{note}]")
+    return " ".join(parts)
+
+
+def _watch_fire_fill_unset_preview(auth: _WatchFireFillUnsetAuthorized) -> (
+        CohortProvenanceCorrectionPreview):
+    keys = auth.keys
+    pre, applied = _watch_fire_fill_unset_values(auth)
+    return CohortProvenanceCorrectionPreview(
+        trade_id=int(auth.trade.id),
+        ticker=str(auth.trade.ticker),
+        state=str(auth.trade.state),
+        cited_candidate_id=int(auth.fire.candidate_id),
+        cited_daily_recommendation_id=None,
+        cited_evaluation_run_id=int(auth.fire.evaluation_run_id),
+        cited_pipeline_run_id=keys.pipeline_run_id,
+        cited_hypothesis_id=keys.hypothesis_id,
+        cited_hypothesis_name=keys.hypothesis_name,
+        cited_hypothesis_status_history_id=keys.status_interval.history_id,
+        entry_fill_id=auth.entry_fill.fill_id,
+        entry_fill_session_date=auth.fill_session,
+        candidate_action_session_date=auth.candidate_anchor,
+        recommendation_action_session_date=None,
+        run_ts_raw=auth.run_ts_raw,
+        run_ts_utc=auth.run_ts_utc,
+        pipeline_finished_ts_raw=keys.pipeline_finished_ts_raw,
+        status_window_upper_utc=keys.status_window_upper_utc,
+        derivation_rule_version=DERIVATION_RULE_VERSION,
+        pre_values=pre,
+        post_values=applied,
+        na_criterion_suffix_note=_na_note_for(
+            auth.fire.candidate, keys.hypothesis_label),
+        admission_tier=PROVENANCE_ADMISSION_TIER_LAST_FIRE,
+        correction_kind=PROVENANCE_CORRECTION_KIND_WATCH_FIRE_FILL_UNSET,
+    )
+
+
+def preview_watch_fire_fill_unset(
+    conn: sqlite3.Connection,
+    *,
+    trade_id: int,
+    fire_candidate_id: int,
+    reason: str | None = None,
+    cfg: Any = None,
+) -> CohortProvenanceCorrectionPreview:
+    """``--dry-run`` for kind 3: the SAME authorization the apply runs, under
+    the SAME unconditionally-unwound SAVEPOINT kinds 1 and 2 use
+    (``_within_preview_savepoint``). Net-zero, not write-free: the latch
+    rung persists an envelope reading, and the savepoint unwinds it."""
+    def _work() -> Any:
+        auth = _authorize_watch_fire_fill_unset(
+            conn, trade_id=trade_id, fire_candidate_id=fire_candidate_id,
+            reason=reason, cfg=cfg)
+        if auth.already_applied is not None:
+            return _preview_from_existing(auth.trade, auth.already_applied)
+        return _watch_fire_fill_unset_preview(auth)
+
+    return _within_preview_savepoint(conn, _work)
+
+
+def correct_watch_fire_fill_unset(
+    conn: sqlite3.Connection,
+    *,
+    trade_id: int,
+    fire_candidate_id: int,
+    reason: str | None = None,
+    cfg: Any = None,
+) -> CohortProvenanceCorrectionResult:
+    """Outer: REJECTS a caller-held transaction, then owns ``BEGIN
+    IMMEDIATE`` / COMMIT / ROLLBACK through ``_within_write_transaction``,
+    the kind-1 and kind-2 machinery. No sandbox short-circuit and no
+    ``applied_at`` parameter, for kind 1's reasons."""
+    if conn.in_transaction:
+        raise CallerHeldTransactionError(
+            "correct_watch_fire_fill_unset must be called with no open "
+            "transaction; compose via _correct_watch_fire_fill_unset_inner "
+            "inside an existing tx. Nothing was written."
+        )
+    return _within_write_transaction(
+        conn, lambda: _correct_watch_fire_fill_unset_inner(
+            conn, trade_id=trade_id, fire_candidate_id=fire_candidate_id,
+            reason=reason, cfg=cfg))
+
+
+def _correct_watch_fire_fill_unset_inner(
+    conn: sqlite3.Connection,
+    *,
+    trade_id: int,
+    fire_candidate_id: int,
+    reason: str | None = None,
+    cfg: Any = None,
+) -> CohortProvenanceCorrectionResult:
+    """Never commits; every callee is repo-level. The trade is UPDATEd
+    BEFORE the audit row is INSERTed: 0043's citation trigger reads the
+    trade's applied values (label, candidate AND origin) at INSERT time, so
+    the row DESCRIBES the write of its own transaction."""
+    from swing.data.repos.provenance_corrections import (
+        insert_provenance_correction,
+    )
+    from swing.data.repos.trades import update_cohort_provenance
+    from swing.trades.reconciliation_auto_correct import (
+        _maybe_get_active_risk_policy_id,
+    )
+
+    kind = PROVENANCE_CORRECTION_KIND_WATCH_FIRE_FILL_UNSET
+    applied_at = _APPLIED_AT_CLOCK()
+    auth = _authorize_watch_fire_fill_unset(
+        conn, trade_id=trade_id, fire_candidate_id=fire_candidate_id,
+        reason=reason, cfg=cfg)
+    follow_up = f"swing journal provenance-corrections {trade_id}"
+    if auth.already_applied is not None:
+        existing = auth.already_applied
+        return CohortProvenanceCorrectionResult(
+            correction_id=int(existing.provenance_correction_id),
+            trade_id=trade_id,
+            already_applied=True,
+            cited_candidate_id=int(existing.cited_candidate_id),
+            cited_daily_recommendation_id=None,
+            pre_values=json.loads(existing.pre_value_json),
+            applied_values=json.loads(existing.applied_value_json),
+            correction_reason=str(existing.correction_reason),
+            follow_up_command=follow_up,
+            admission_tier=str(existing.admission_tier),
+            correction_kind=str(existing.correction_kind),
+        )
+
+    keys = auth.keys
+    pre_values, applied_values = _watch_fire_fill_unset_values(auth)
+    # The existing repo writer, unchanged; it accepts any TRADE_ORIGINS.
+    update_cohort_provenance(
+        conn,
+        trade_id=trade_id,
+        hypothesis_label=keys.hypothesis_label,
+        candidate_id=int(auth.fire.candidate_id),
+        trade_origin=PROVENANCE_WATCH_FIRE_ORIGIN,
+    )
+    stored_reason = _compose_watch_fire_fill_unset_reason(str(reason), auth)
+    correction_id = insert_provenance_correction(
+        conn,
+        ProvenanceCorrection(
+            provenance_correction_id=None,
+            trade_id=trade_id,
+            entry_fill_id=auth.entry_fill.fill_id,
+            entry_fill_id_at_correction=auth.entry_fill.fill_id,
+            entry_fill_snapshot_json=json.dumps(
+                auth.entry_fill.snapshot(), sort_keys=True),
+            cited_candidate_id=int(auth.fire.candidate_id),
+            cited_daily_recommendation_id=None,
+            cited_evaluation_run_id=int(auth.fire.evaluation_run_id),
+            cited_hypothesis_id=keys.hypothesis_id,
+            cited_hypothesis_status_history_id=(
+                keys.status_interval.history_id),
+            cited_hypothesis_status_at_record=keys.status_interval.status,
+            cited_pipeline_finished_ts_raw=keys.pipeline_finished_ts_raw,
+            cited_run_ts_utc=auth.run_ts_utc,
+            cited_status_window_upper_utc=keys.status_window_upper_utc,
+            cited_pipeline_run_id=keys.pipeline_run_id,
+            cited_pipeline_run_snapshot_json=json.dumps(
+                keys.pipeline_snapshot, sort_keys=True),
+            cited_hypothesis_status_recorded_at=(
+                keys.status_interval.recorded_at_raw),
+            cited_hypothesis_status_effective_from=(
+                keys.status_interval.effective_from_raw),
+            cited_hypothesis_status_effective_to=(
+                keys.status_interval.effective_to_raw),
+            cited_candidate_snapshot_json=json.dumps(
+                candidate_provenance_snapshot(auth.fire), sort_keys=True),
+            cited_hypothesis_name_at_correction=keys.hypothesis_name,
+            cited_candidate_action_session_date=auth.candidate_anchor,
+            cited_recommendation_action_session_date=None,
+            entry_fill_session_date=auth.fill_session,
+            cited_run_ts_raw=auth.run_ts_raw,
+            cited_recommendation_snapshot_json=None,
+            derivation_rule_version=DERIVATION_RULE_VERSION,
+            pre_value_json=json.dumps(pre_values, sort_keys=True),
+            applied_value_json=json.dumps(applied_values, sort_keys=True),
+            corrected_fields_json=json.dumps(
+                list(PROVENANCE_CORRECTED_FIELDS_BY_KIND[kind])),
+            applied_at=applied_at,
+            applied_by=PROVENANCE_CORRECTION_APPLIED_BY,
+            correction_reason=stored_reason,
+            risk_policy_id_at_correction=_maybe_get_active_risk_policy_id(conn),
+            admission_tier=PROVENANCE_ADMISSION_TIER_LAST_FIRE,
+            correction_kind=kind,
+        ),
+    )
+    return CohortProvenanceCorrectionResult(
+        correction_id=correction_id,
+        trade_id=trade_id,
+        already_applied=False,
+        cited_candidate_id=int(auth.fire.candidate_id),
+        cited_daily_recommendation_id=None,
+        pre_values=pre_values,
+        applied_values=applied_values,
+        correction_reason=stored_reason,
+        follow_up_command=follow_up,
+        admission_tier=PROVENANCE_ADMISSION_TIER_LAST_FIRE,
+        correction_kind=kind,
+    )
+
+
+# ---------------------------------------------------------------------------
+# D108 B2 -- KIND DETECTION (`L-F12` = D). ONE flag, ``--cite-fire-candidate``,
+# for TWO kinds, and the kind is DETECTED from the trade, never chosen. The
+# existing correction is read FIRST: a stored kind-2 or kind-3 row is
+# answered by ITS kind's own idempotency or refusal, so a replay after a
+# kind-3 apply returns the stored row although the applied trade now has
+# kind 2's shape. Otherwise the shape decides: all three cohort keys unset ->
+# kind 3; origin ``pipeline_watch_manual`` -> kind 2; anything else is
+# refused naming the shape found and the two shapes the flag admits. Behind
+# the detection each kind's OWN entry point runs unchanged; detection adds
+# the line the CLI prints first and the prefix every later refusal carries.
+# ---------------------------------------------------------------------------
+
+_FIRE_CORRECTION_KINDS = frozenset({
+    PROVENANCE_CORRECTION_KIND_WATCH_FIRE,
+    PROVENANCE_CORRECTION_KIND_WATCH_FIRE_FILL_UNSET,
+})
+
+
+def _fire_shape(
+    trade_id: int, trade_origin: str, *, label_set: bool, candidate_set: bool,
+) -> str:
+    """The shape detection reads, as the operator is shown it."""
+    return (f"trade {trade_id}: origin {trade_origin}, "
+            f"label {'set' if label_set else 'unset'}, "
+            f"candidate {'set' if candidate_set else 'unset'}")
+
+
+@dataclass(frozen=True)
+class FireCorrectionDetection:
+    """What ``--cite-fire-candidate`` detected, read INSIDE the transaction
+    the kind's ladder then runs in (the dry run's savepoint, the apply's
+    ``BEGIN IMMEDIATE``), so the kind detected is the kind the ladder sees.
+
+    ``stored_correction_id`` is set when a stored row answered the request:
+    then the STORED kind is the kind, whatever the trade's shape.
+    ``first_line`` is the line the CLI prints first; ``refusal_prefix``
+    heads every refusal raised after detection."""
+
+    trade_id: int
+    correction_kind: str
+    trade_origin: str
+    label_set: bool
+    candidate_set: bool
+    stored_correction_id: int | None = None
+
+    @property
+    def already_applied(self) -> bool:
+        return self.stored_correction_id is not None
+
+    @property
+    def shape(self) -> str:
+        return _fire_shape(self.trade_id, self.trade_origin,
+                           label_set=self.label_set,
+                           candidate_set=self.candidate_set)
+
+    @property
+    def first_line(self) -> str:
+        if self.already_applied:
+            return f"correction kind: {self.correction_kind} (already applied)"
+        return f"detected kind: {self.correction_kind} ({self.shape})"
+
+    @property
+    def refusal_prefix(self) -> str:
+        if self.already_applied:
+            return f"correction kind {self.correction_kind} (already applied): "
+        return f"detected kind {self.correction_kind} ({self.shape}): "
+
+
+def _detect_fire_correction(
+    conn: sqlite3.Connection, *, trade_id: int, fire_candidate_id: Any,
+) -> FireCorrectionDetection:
+    """Plan B2's detection: the trade, then its existing correction, then
+    the shape. A missing trade is refused before anything is detected (no
+    prefix); a shape neither kind admits is refused HERE, naming it.
+
+    The existing-correction read comes first for EVERY kind (`L-CHARC-U3`
+    item 4): a stored kind-2 or kind-3 row is answered by its own kind's
+    idempotency or refusal; a stored KIND-1 row is refused HERE with the
+    once-per-trade text, naming it, behind the stored kind's prefix -- the
+    reason nothing can be applied is that V1 admits ONE correction per
+    trade, not that the trade's shape is neither kind's."""
+    from swing.data.repos.provenance_corrections import get_correction_for_trade
+
+    trade = _load_trade_or_refuse(conn, trade_id)
+    tid = int(trade.id)
+    origin = str(trade.trade_origin)
+    label_set = trade.hypothesis_label is not None
+    candidate_set = trade.candidate_id is not None
+    existing = get_correction_for_trade(conn, trade_id)
+    if existing is not None:
+        stored = FireCorrectionDetection(
+            trade_id=tid, correction_kind=str(existing.correction_kind),
+            trade_origin=origin, label_set=label_set,
+            candidate_set=candidate_set,
+            stored_correction_id=int(existing.provenance_correction_id))
+        if existing.correction_kind in _FIRE_CORRECTION_KINDS:
+            return stored
+        raise _refuse(stored.refusal_prefix + _existing_correction_refusal(
+            existing, trade_id=tid,
+            asked=f"the watch fire candidate {fire_candidate_id}",
+            asked_candidate_id=fire_candidate_id))
+    if origin == UNSET_TRADE_ORIGIN and not label_set and not candidate_set:
+        kind = PROVENANCE_CORRECTION_KIND_WATCH_FIRE_FILL_UNSET
+    elif origin == PROVENANCE_WATCH_FIRE_ORIGIN:
+        kind = PROVENANCE_CORRECTION_KIND_WATCH_FIRE
+    else:
+        shape = _fire_shape(tid, origin, label_set=label_set,
+                            candidate_set=candidate_set)
+        raise _refuse(
+            f"detected kind none ({shape}): --cite-fire-candidate admits two "
+            f"shapes only -- origin {PROVENANCE_WATCH_FIRE_ORIGIN} (the "
+            f"{PROVENANCE_CORRECTION_KIND_WATCH_FIRE} kind) and origin "
+            f"{UNSET_TRADE_ORIGIN} with hypothesis_label and candidate_id "
+            "both unset (the "
+            f"{PROVENANCE_CORRECTION_KIND_WATCH_FIRE_FILL_UNSET} kind) -- and "
+            "this trade is neither.")
+    return FireCorrectionDetection(
+        trade_id=tid, correction_kind=kind, trade_origin=origin,
+        label_set=label_set, candidate_set=candidate_set)
+
+
+def _with_detected_kind(detection: FireCorrectionDetection, call: Any) -> Any:
+    """Run one kind's own entry point. A refusal it raises is re-raised with
+    the detected kind as its prefix, its class kept (``NoFireInWindowError``
+    stays that class) and the original chained; anything that is not a
+    refusal passes untouched."""
+    try:
+        return call()
+    except CohortProvenanceCorrectionError as exc:
+        raise type(exc)(f"{detection.refusal_prefix}{exc}") from exc
+
+
+def preview_fire_correction(
+    conn: sqlite3.Connection,
+    *,
+    trade_id: int,
+    fire_candidate_id: int,
+    reason: str | None = None,
+    cfg: Any = None,
+) -> CohortProvenanceCorrectionPreview:
+    """``--dry-run`` for ``--cite-fire-candidate``: detection and the detected
+    kind's OWN dry run (``preview_watch_fire_label`` /
+    ``preview_watch_fire_fill_unset``, whose savepoint nests inside this one)
+    under ONE unconditionally-unwound savepoint, so both read one snapshot."""
+    def _work() -> Any:
+        detection = _detect_fire_correction(
+            conn, trade_id=trade_id, fire_candidate_id=fire_candidate_id)
+        if detection.correction_kind == PROVENANCE_CORRECTION_KIND_WATCH_FIRE:
+            kind_preview = preview_watch_fire_label
+        else:
+            kind_preview = preview_watch_fire_fill_unset
+        outcome = _with_detected_kind(detection, lambda: kind_preview(
+            conn, trade_id=trade_id, fire_candidate_id=fire_candidate_id,
+            reason=reason, cfg=cfg))
+        return replace(outcome, detection=detection)
+
+    return _within_preview_savepoint(conn, _work)
+
+
+def correct_fire_provenance(
+    conn: sqlite3.Connection,
+    *,
+    trade_id: int,
+    fire_candidate_id: int,
+    reason: str | None = None,
+    cfg: Any = None,
+) -> CohortProvenanceCorrectionResult:
+    """Outer: REJECTS a caller-held transaction, then owns ``BEGIN
+    IMMEDIATE`` / COMMIT / ROLLBACK through ``_within_write_transaction``, so
+    the detection and the detected kind's apply run in ONE write
+    transaction."""
+    if conn.in_transaction:
+        raise CallerHeldTransactionError(
+            "correct_fire_provenance must be called with no open "
+            "transaction; compose via _correct_fire_provenance_inner inside "
+            "an existing tx. Nothing was written."
+        )
+    return _within_write_transaction(
+        conn, lambda: _correct_fire_provenance_inner(
+            conn, trade_id=trade_id, fire_candidate_id=fire_candidate_id,
+            reason=reason, cfg=cfg))
+
+
+def _correct_fire_provenance_inner(
+    conn: sqlite3.Connection,
+    *,
+    trade_id: int,
+    fire_candidate_id: int,
+    reason: str | None = None,
+    cfg: Any = None,
+) -> CohortProvenanceCorrectionResult:
+    """Never commits: the detection, then the detected kind's own inner
+    apply (``_correct_watch_fire_label_inner`` /
+    ``_correct_watch_fire_fill_unset_inner``), unchanged."""
+    detection = _detect_fire_correction(
+        conn, trade_id=trade_id, fire_candidate_id=fire_candidate_id)
+    if detection.correction_kind == PROVENANCE_CORRECTION_KIND_WATCH_FIRE:
+        kind_inner = _correct_watch_fire_label_inner
+    else:
+        kind_inner = _correct_watch_fire_fill_unset_inner
+    outcome = _with_detected_kind(detection, lambda: kind_inner(
+        conn, trade_id=trade_id, fire_candidate_id=fire_candidate_id,
+        reason=reason, cfg=cfg))
+    return replace(outcome, detection=detection)
+
+
+# ---------------------------------------------------------------------------
 # The READ surface -- and its drift reporting.
 #
 # Without it the audit table has no supported reader, and "verify against the
@@ -4130,7 +4865,6 @@ def _derivation_input_drift(
         fetch_candidate_by_id,
         get_evaluation_run_by_id,
     )
-    from swing.metrics.funnel import APLUS_TRADE_ORIGIN
     from swing.recommendations.hypothesis import _descriptive_label
     from swing.trades.entry import canonicalize_hypothesis_label
 
@@ -4193,15 +4927,16 @@ def _derivation_input_drift(
         # so an audit row citing an A+ candidate with the correct label and
         # `trade_origin='pipeline_watch_manual'` reported CLEAN.
         #
-        # KIND-DISPATCHED (sg-label T1.7): a kind-1 row cites an `aplus`
-        # record and writes `pipeline_aplus`; a kind-2 row cites a `watch`
-        # fire and leaves the trade's own `pipeline_watch_manual` in place.
-        # Each kind is held to ITS expectation, never the other's.
-        if correction.correction_kind == PROVENANCE_CORRECTION_KIND_FILL_UNSET:
-            expected_bucket, bucket_origin = APLUS_BUCKET, APLUS_TRADE_ORIGIN
-        else:
-            expected_bucket = WATCH_FIRE_BUCKET
-            bucket_origin = PROVENANCE_WATCH_FIRE_ORIGIN
+        # KIND-DISPATCHED (sg-label T1.7; D108 B3 by the by-kind maps, the
+        # CHECKs' Python twins): a kind-1 row cites an `aplus` record and
+        # writes `pipeline_aplus`; kinds 2 and 3 cite a `watch` fire and
+        # carry `pipeline_watch_manual` (kind 2 leaves the trade's own in
+        # place, kind 3 writes it). Each kind is held to ITS expectation,
+        # read off its map entry -- never another kind's arm by default.
+        expected_bucket = PROVENANCE_CITED_BUCKET_BY_KIND[
+            correction.correction_kind]
+        bucket_origin = PROVENANCE_APPLIED_ORIGIN_BY_KIND[
+            correction.correction_kind]
         expected_origin = (
             bucket_origin if str(cited.candidate.bucket) == expected_bucket
             else None)
@@ -4217,6 +4952,9 @@ def _derivation_input_drift(
                 f"at correction time and is {cited.candidate.bucket!r} now.")
         if correction.correction_kind == PROVENANCE_CORRECTION_KIND_WATCH_FIRE:
             lines.extend(_last_fire_drift(conn, correction, cited))
+        elif (correction.correction_kind
+              == PROVENANCE_CORRECTION_KIND_WATCH_FIRE_FILL_UNSET):
+            lines.extend(_bounded_fire_drift(conn, correction, cited))
         # CANDIDATE OWNERSHIP (Codex R3 Major 3). The audit's candidate and
         # evaluation-run FKs are INDEPENDENT, so moving the cited candidate to
         # a different run left its label and bucket unchanged and the reader
@@ -4294,6 +5032,49 @@ def _last_fire_drift(
             f"before the fill, and the walk re-derived today names candidate "
             f"{last.candidate_id} (evaluation run {last.evaluation_run_id}, "
             f"{last.hypothesis_name}) as the last fire."]
+    return []
+
+
+def _bounded_fire_drift(
+    conn: sqlite3.Connection, correction: Any, cited: Any,
+) -> list[str]:
+    """Kind 3's ranking claim, re-derived through A's ONE definition (D108
+    B3).
+
+    A kind-3 row claims the cited row IS the bounded watch fire the
+    entry-night resolver reads at the fill session. The reader re-runs THAT
+    call -- ``resolve_entry_night(..., with_fire=True)`` at the session the
+    row FROZE (``entry_fill_session_date``, the authorization's fill
+    session), never today's fills -- and never re-spells the bound
+    (`L-B2`, `L-FOLLOW-6`). A different fire is drift naming it; no fire,
+    or a degrade note, is UNVERIFIABLE, never clean.
+    """
+    from swing.trades.origin import resolve_entry_night
+
+    session = str(correction.entry_fill_session_date)
+    night = resolve_entry_night(
+        conn, ticker=str(cited.candidate.ticker), entry_date=session,
+        with_fire=True)
+    if night.fire is None:
+        note = f" ({night.degrade_note})" if night.degrade_note else ""
+        return [
+            f"{CITATION_ANCHOR_UNVERIFIABLE}: the entry-night resolver re-run "
+            f"today for correction {correction.provenance_correction_id} at "
+            f"its fill session {session} reads arm {night.arm} and no "
+            f"bounded watch fire{note}, so whether candidate "
+            f"{correction.cited_candidate_id} is still that fire cannot be "
+            "decided."]
+    row = night.fire.row
+    if row.candidate_id != int(correction.cited_candidate_id):
+        return [
+            f"{CITATION_DRIFT}: correction "
+            f"{correction.provenance_correction_id} cited candidate "
+            f"{correction.cited_candidate_id} as the bounded watch fire the "
+            f"entry-night resolver reads at the fill session {session}, and "
+            f"the resolver re-run today names candidate {row.candidate_id} "
+            f"(evaluation run {row.evaluation_run_id}, action session "
+            f"{row.action_session_date}, {night.fire.keys.hypothesis_name}) "
+            "as that fire."]
     return []
 
 
@@ -4393,9 +5174,10 @@ def _fill_anchor_drift(
             (correction.cited_recommendation_action_session_date,
              "the cited recommendation's action session"),
         ):
-            # A kind-2 row has NO recommendation anchor (NULL). `str(None)`
-            # is 'None', which sorts AFTER every ISO date, so comparing it
-            # would report a false INVALIDATION on every kind-2 identity move.
+            # A kind-2 or kind-3 row has NO recommendation anchor (NULL).
+            # `str(None)` is 'None', which sorts AFTER every ISO date, so
+            # comparing it would report a false INVALIDATION on every such
+            # identity move.
             if column is None:
                 continue
             if str(column) > new_session:
@@ -4511,10 +5293,12 @@ def _read_provenance_corrections_inner(
     reports: list[ProvenanceCorrectionReport] = []
     for correction in list_provenance_corrections(conn, trade_id=trade_id):
         lines: list[str] = []
-        # KIND 2 CITES NO RECOMMENDATION (0042's presence CHECK), so there is
-        # nothing to compare; reading the NULL snapshot would crash the
-        # reader on every kind-2 row.
-        if correction.correction_kind == PROVENANCE_CORRECTION_KIND_FILL_UNSET:
+        # KINDS 2 AND 3 CITE NO RECOMMENDATION (the presence CHECK, 0042 and
+        # 0043; its Python twin is the set below), so there is nothing to
+        # compare; reading the NULL snapshot would crash the reader on every
+        # such row.
+        if (correction.correction_kind
+                not in PROVENANCE_KINDS_CITING_NO_RECOMMENDATION):
             lines.extend(_snapshot_drift(
                 "daily_recommendations",
                 json.loads(correction.cited_recommendation_snapshot_json),

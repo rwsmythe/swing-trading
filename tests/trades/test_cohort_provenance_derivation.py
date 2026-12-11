@@ -679,6 +679,51 @@ DERIVATION_CLOSURE_EXCLUSIONS: dict[str, str] = {
     "swing.trades.cohort_provenance_correction:is_trading_session":
         "the same function as swing.evaluation.dates:is_trading_session, "
         "which IS manifested.",
+    # D108 B (`L-CHARC-B0F1`): the THIRD root, `swing.trades.origin:
+    # resolve_entry_night` (its check lives in
+    # test_cohort_provenance_watch_fire_fill_unset.py). What decides the
+    # night, the arm, the fire and its bound, and the date the night is read
+    # on, is MANIFESTED; what follows only carries values or words refusals.
+    "swing.trades.origin:_note":
+        "turns a walk refusal into the resolver's degrade_note TEXT (drops "
+        "the terminal sentence); it can change a note's wording and never a "
+        "written value -- a note always comes with no fire, and kind 3 "
+        "refuses a night with no fire.",
+    "swing.trades.origin:EntryNight":
+        "frozen dataclass container resolve_entry_night returns; carries the "
+        "arm, the fire and the note and computes none of them. Its "
+        "__post_init__ only refuses an arm outside ENTRY_NIGHT_ARMS, and its "
+        "form_night property serves the entry form, never kind 3.",
+    "swing.trades.origin:EntryFire":
+        "frozen dataclass container for the bounded fire: its NightRow and "
+        "its _FireKeys (which IS manifested); carries values, computes none.",
+    "swing.trades.origin:NightRow":
+        "frozen dataclass container for one ticker row in a complete run; "
+        "carries values, computes none.",
+    "swing.trades.origin:LastWord":
+        "frozen dataclass container for a complete evaluation run and its "
+        "owning pipeline row; carries values, computes none.",
+    "swing.trades.exit:_tz_aware_error":
+        "builds the date parser's refusal ValueError for an offset-bearing "
+        "date; it can change refusal TEXT and never the parsed date.",
+    "swing.trades.exit:_non_canonical_date_error":
+        "builds the date parser's refusal ValueError for a non-canonical "
+        "date; it can change refusal TEXT and never the parsed date.",
+    "swing.trades.entry:EntryInputDomainError":
+        "the exception TYPE the entry-date parser raises (a ValueError the "
+        "resolver turns into an off arm with a note); carries no derivation "
+        "logic.",
+    "swing.data.repos.candidates:Candidate":
+        "the same container as swing.recommendations.hypothesis:Candidate "
+        "(excluded above), reached through the candidates repo module by the "
+        "third root.",
+    "swing.data.repos.candidates:CitedCandidate":
+        "frozen dataclass container for a candidates row with its id and "
+        "run, built by fetch_candidate_by_id (which IS manifested); carries "
+        "values, computes none.",
+    "swing.data.repos.candidates:CriterionResult":
+        "frozen dataclass container for one candidate_criteria row, built by "
+        "the manifested reader; carries values, computes none.",
 }
 
 _DERIVATION_ROOT = "swing.trades.cohort_provenance_correction:_derive"
@@ -691,10 +736,16 @@ def _derivation_closure(root: str = _DERIVATION_ROOT) -> set[str]:
     branches a particular fixture happened to take, which is precisely how an
     unexercised predicate stays invisible.
 
-    Resolution covers the three shapes this codebase actually uses -- a
-    module-level name, an attribute on an imported module, and the
+    Resolution covers the shapes this codebase actually uses -- a
+    module-level name, an attribute on an imported module, the
     function-local `from swing.x import y` that this service uses throughout
-    to avoid import cycles.
+    to avoid import cycles, and (D108 B, `L-CHARC-B0F1`) a MODULE bound by a
+    function-local import and used through its alias: the entry-night
+    resolver's `from swing.trades import cohort_provenance_correction as cpc`
+    then `cpc._derive_last_fire(...)`. Without that last shape the third
+    root's walk stopped AT the module and never saw the selection it calls
+    (measured 2026-12-11: 20 members without it, 80 with it; the `_derive`
+    and `_derive_watch_fire` closures are unchanged by it, 54 and 62).
     """
     import ast
     import importlib
@@ -728,7 +779,30 @@ def _derivation_closure(root: str = _DERIVATION_ROOT) -> set[str]:
         except OSError:  # pragma: no cover
             continue
         mod = importlib.import_module(mod_name)
-        for node in ast.walk(ast.parse(src)):
+        tree = ast.parse(src)
+        # Modules bound by a FUNCTION-LOCAL import (`from pkg import mod as
+        # m`, `import pkg.mod as m`): a local binding shadows a module-level
+        # name, so it is consulted first when an attribute's base is a name.
+        local_modules: dict[str, types.ModuleType] = {}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and node.module:
+                for alias in node.names:
+                    try:
+                        target = getattr(
+                            importlib.import_module(node.module), alias.name)
+                    except (ImportError, AttributeError):  # pragma: no cover
+                        continue
+                    if isinstance(target, types.ModuleType):
+                        local_modules[alias.asname or alias.name] = target
+            elif isinstance(node, ast.Import):
+                for alias in node.names:
+                    if alias.asname:
+                        try:
+                            local_modules[alias.asname] = (
+                                importlib.import_module(alias.name))
+                        except ImportError:  # pragma: no cover
+                            continue
+        for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom) and node.module:
                 for alias in node.names:
                     try:
@@ -746,7 +820,9 @@ def _derivation_closure(root: str = _DERIVATION_ROOT) -> set[str]:
                     stack.append(f"{mod_name}:{node.id}")
             elif isinstance(node, ast.Attribute) and isinstance(
                     node.value, ast.Name):
-                base = getattr(mod, node.value.id, None)
+                base = local_modules.get(node.value.id)
+                if base is None:
+                    base = getattr(mod, node.value.id, None)
                 if (isinstance(base, types.ModuleType)
                         and is_swing(base, base.__name__)
                         and hasattr(base, node.attr)):
@@ -838,13 +914,19 @@ def test_every_exclusion_carries_a_reason() -> None:
 def test_no_exclusion_is_stale() -> None:
     """An exclusion for something no longer reachable is dead weight that
     makes the list look more considered than it is."""
-    # sg-label T1.6: TWO roots -- `_derive` (kind 1) and `_derive_watch_fire`
-    # (kind 2, its own closure check in test_cohort_provenance_watch_fire.py)
-    # share this exclusion list, so an exclusion is live if EITHER reaches it.
-    closure = _derivation_closure() | _derivation_closure(
-        "swing.trades.cohort_provenance_correction:_derive_watch_fire")
+    # THREE roots share this exclusion list -- `_derive` (kind 1),
+    # `_derive_watch_fire` (kind 2, sg-label T1.6; its check in
+    # test_cohort_provenance_watch_fire.py) and, since D108 B
+    # (`L-CHARC-B0F1`), `swing.trades.origin:resolve_entry_night` (kind 3;
+    # its check in test_cohort_provenance_watch_fire_fill_unset.py) -- so an
+    # exclusion is live if ANY of them reaches it.
+    closure = (
+        _derivation_closure()
+        | _derivation_closure(
+            "swing.trades.cohort_provenance_correction:_derive_watch_fire")
+        | _derivation_closure("swing.trades.origin:resolve_entry_night"))
     stale = sorted(set(DERIVATION_CLOSURE_EXCLUSIONS) - closure)
-    assert not stale, f"exclusions reachable from neither root: {stale}"
+    assert not stale, f"exclusions reachable from none of the roots: {stale}"
 
 
 def test_no_spec_is_both_manifested_and_excluded() -> None:

@@ -155,8 +155,13 @@ def test_1a_the_dry_run_shows_the_same_values_and_writes_nothing(
 # 1n -- refusals, each with its counterfactual
 # ---------------------------------------------------------------------------
 @pytest.mark.parametrize("case,fragments", [
+    # S15 (D108 B2, U3): an unset trade is now the watch_fire_fill_unset
+    # kind's shape, and the fill_unset_provenance kind's for an aplus record.
     ({"trade_origin": "manual_off_pipeline"},
-     ("eligibility (a)", "manual_off_pipeline", "pipeline_watch_manual")),
+     ("eligibility (a)", "manual_off_pipeline", "pipeline_watch_manual",
+      "a manual_off_pipeline trade with unset keys is the "
+      "watch_fire_fill_unset kind's shape (and the fill_unset_provenance "
+      "kind's for an aplus record)")),
     ({"entry_intent": "standard"},
      ("eligibility (b)", "'standard'", "fixes the LABEL, never the INTENT",
       "H5 practice")),
@@ -175,6 +180,30 @@ def test_1n_eligibility_refusals(tmp_path, case, fragments) -> None:
         assert fragment in str(exc.value), (fragment, str(exc.value))
     assert _row_count(conn) == 0
     assert _trade_keys(conn) == before
+    conn.close()
+
+
+def test_1n_eligibility_e_quotes_the_last_word_guards_sentence(
+        tmp_path) -> None:
+    """Eligibility (e) quotes kind 1's last-word guard, so FLAG-2's sentence
+    (`L-CHARC-B0F1`, D108 U3) reaches kind 2's message too: ONE sentence in
+    two messages, true in both -- a set, watch-manual trade is not the
+    watch_fire_fill_unset kind's shape, so "any other such case belongs to
+    RD" holds for it, as "UNCORRECTABLE through this surface" did."""
+    from tests.trades.test_cohort_provenance_last_word import (
+        SUPERSEDED_SENTENCE,
+    )
+
+    conn = _sg(tmp_path, candidate_id=SG_OLDER_CANDIDATE_ID)
+    with pytest.raises(CohortProvenanceCorrectionError) as exc:
+        correct_watch_fire_label(
+            conn, trade_id=SG_TRADE_ID, fire_candidate_id=SG_FIRE_CANDIDATE_ID,
+            reason=REASON)
+    message = str(exc.value)
+    assert message.startswith("eligibility (e): ")
+    assert message.endswith(SUPERSEDED_SENTENCE), message
+    assert "UNCORRECTABLE" not in message
+    assert _row_count(conn) == 0
     conn.close()
 
 

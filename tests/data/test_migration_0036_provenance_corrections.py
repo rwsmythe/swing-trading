@@ -82,11 +82,11 @@ def conn(tmp_path: Path) -> sqlite3.Connection:
 
 
 def test_expected_schema_version_is_head() -> None:
-    assert EXPECTED_SCHEMA_VERSION == 42
+    assert EXPECTED_SCHEMA_VERSION == 43
 
 
 def test_migration_applies_and_stamps_version_head(conn) -> None:
-    assert _current_version(conn) == 42
+    assert _current_version(conn) == 43
 
 
 def test_table_and_both_indexes_exist_read_from_sqlite_master(conn) -> None:
@@ -204,7 +204,7 @@ def test_rerunning_the_migration_is_a_clean_no_op(conn) -> None:
     ).fetchone()[0]
     run_migrations(conn)
     run_migrations(conn)
-    assert _current_version(conn) == 42
+    assert _current_version(conn) == 43
     after = conn.execute(
         "SELECT sql FROM sqlite_master WHERE name='provenance_corrections'",
     ).fetchone()[0]

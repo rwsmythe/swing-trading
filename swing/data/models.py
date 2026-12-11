@@ -3075,7 +3075,9 @@ PROVENANCE_ADMISSION_TIER_LATCH = "latch_ladder"
 PROVENANCE_ADMISSION_TIER_LATCH_TIER2 = "latch_ladder_tier2"
 # FOUR-VALUED from the SG label arc (D104, migration 0042): ``last_fire`` admits
 # the second correction KIND, a watch-origin fire relabel whose cited fire is
-# DERIVED as the last narrow-rule fire before the fill (CHARC F2 = B).
+# DERIVED as the last narrow-rule fire before the fill (CHARC F2 = B). D108
+# (migration 0043) reuses it for the third kind (CHARC F13); the tier enum
+# does not grow.
 PROVENANCE_ADMISSION_TIER_LAST_FIRE = "last_fire"
 PROVENANCE_ADMISSION_TIERS = frozenset(
     {PROVENANCE_ADMISSION_TIER_LAST_WORD, PROVENANCE_ADMISSION_TIER_LATCH,
@@ -3084,14 +3086,19 @@ PROVENANCE_ADMISSION_TIERS = frozenset(
 
 # D104 (migration 0042): the correction KIND (CHARC F1 = A). Kind 1 is the
 # Demand-C fill of UNSET provenance; kind 2 relabels a watch-origin trade to
-# the fire it was entered off. The SQL halves are the table's
-# `correction_kind IN (...)` CHECK, the kind-CASE CHECKs, the coupling CHECK
-# and the citation trigger's kind literals; test 1m compares them (#11).
+# the fire it was entered off. D108 (migration 0043, CHARC F10 = K3): kind 3
+# fills the UNSET provenance of a by-design trade from its bounded watch fire.
+# The SQL halves are the table's `correction_kind IN (...)` CHECK, the
+# kind-CASE CHECKs, the coupling CHECK and the citation trigger's kind
+# literals; test 1m (0042 module) compares them, and 0043's M8 matrix runs the
+# value CHECKs and this module's validator over one probe set (#11).
 PROVENANCE_CORRECTION_KIND_FILL_UNSET = "fill_unset_provenance"
 PROVENANCE_CORRECTION_KIND_WATCH_FIRE = "watch_fire_relabel"
+PROVENANCE_CORRECTION_KIND_WATCH_FIRE_FILL_UNSET = "watch_fire_fill_unset"
 PROVENANCE_CORRECTION_KINDS = frozenset(
     {PROVENANCE_CORRECTION_KIND_FILL_UNSET,
-     PROVENANCE_CORRECTION_KIND_WATCH_FIRE}
+     PROVENANCE_CORRECTION_KIND_WATCH_FIRE,
+     PROVENANCE_CORRECTION_KIND_WATCH_FIRE_FILL_UNSET}
 )
 # The coupling CHECK's Python twin: which tiers admit which kind.
 PROVENANCE_ADMISSION_TIERS_BY_KIND: dict[str, frozenset[str]] = {
@@ -3100,26 +3107,87 @@ PROVENANCE_ADMISSION_TIERS_BY_KIND: dict[str, frozenset[str]] = {
          PROVENANCE_ADMISSION_TIER_LATCH_TIER2}),
     PROVENANCE_CORRECTION_KIND_WATCH_FIRE: frozenset(
         {PROVENANCE_ADMISSION_TIER_LAST_FIRE}),
+    PROVENANCE_CORRECTION_KIND_WATCH_FIRE_FILL_UNSET: frozenset(
+        {PROVENANCE_ADMISSION_TIER_LAST_FIRE}),
 }
 # Kind 2 corrects TWO fields: the origin is unchanged by a fire relabel (F4 = A).
 PROVENANCE_WATCH_FIRE_CORRECTED_FIELDS: tuple[str, ...] = (
     "trades.hypothesis_label",
     "trades.candidate_id",
 )
-# Kind 2's origin, both sides of the envelope, and the trade's (the trigger's
-# edit-2 literal; brief: pipeline_watch_manual only).
+# The watch-manual origin: kind 2's on both sides of the envelope, kind 3's
+# APPLIED origin (never ``derive_cohort_keys_for_fire``'s ``trade_origin``,
+# CHARC C2), and the trade's (the trigger's edit-2 literal).
 PROVENANCE_WATCH_FIRE_ORIGIN = "pipeline_watch_manual"
-# RD's F5 gate (CHARC-ruled): kind 2 is admissible only for a trade whose
-# entry intent, recorded at the lock pre-outcome, is ALREADY by-design. The
-# trigger's edit-2 literal is its SQL side; test 1m compares the two.
+# RD's F5 gate (CHARC-ruled): kinds 2 and 3 are admissible only for a trade
+# whose entry intent, recorded at the lock pre-outcome, is ALREADY by-design
+# (RD F3 (iv) keeps the gate for kind 3). The trigger's edit-2 literal is its
+# SQL side; test 1m compares the two.
 PROVENANCE_WATCH_FIRE_ENTRY_INTENT = "hypothesis_test_by_design"
 if PROVENANCE_WATCH_FIRE_ENTRY_INTENT not in ENTRY_INTENTS_ASSERTABLE:
     raise AssertionError(
         "PROVENANCE_WATCH_FIRE_ENTRY_INTENT must be an assertable entry intent")
 
-# The seventh citation column (0039).  NULL on every ``last_word`` and
-# ``latch_ladder`` row; present -- a closed, versioned JSON blob the citation
-# trigger binds -- on every ``latch_ladder_tier2`` row.
+# D108 (migration 0043): the per-kind shape, one map per CHECK family, so the
+# validator dispatches by KIND rather than by a two-way `watch_fire` boolean
+# (a third kind falling into kind 1's arm by default was the census's finding).
+# Each map's SQL twin is named beside it; test 1m compares them all.
+# The corrected-fields CHECK's twin: kind 1 and kind 3 write all three keys.
+PROVENANCE_CORRECTED_FIELDS_BY_KIND: dict[str, tuple[str, ...]] = {
+    PROVENANCE_CORRECTION_KIND_FILL_UNSET: PROVENANCE_CORRECTED_FIELDS,
+    PROVENANCE_CORRECTION_KIND_WATCH_FIRE: PROVENANCE_WATCH_FIRE_CORRECTED_FIELDS,
+    PROVENANCE_CORRECTION_KIND_WATCH_FIRE_FILL_UNSET: PROVENANCE_CORRECTED_FIELDS,
+}
+# The candidate-snapshot CHECK's (and the trigger's edit-1) bucket by kind.
+PROVENANCE_CITED_BUCKET_BY_KIND: dict[str, str] = {
+    PROVENANCE_CORRECTION_KIND_FILL_UNSET: "aplus",
+    PROVENANCE_CORRECTION_KIND_WATCH_FIRE: "watch",
+    PROVENANCE_CORRECTION_KIND_WATCH_FIRE_FILL_UNSET: "watch",
+}
+# The recommendation-presence CHECK's twin: the kinds whose three
+# recommendation columns are all NULL (a watch fire writes no
+# daily_recommendations row); every other kind carries all three.
+PROVENANCE_KINDS_CITING_NO_RECOMMENDATION: frozenset[str] = frozenset(
+    {PROVENANCE_CORRECTION_KIND_WATCH_FIRE,
+     PROVENANCE_CORRECTION_KIND_WATCH_FIRE_FILL_UNSET})
+# The applied-value CHECK's origin literal by kind.
+PROVENANCE_APPLIED_ORIGIN_BY_KIND: dict[str, str] = {
+    PROVENANCE_CORRECTION_KIND_FILL_UNSET: "pipeline_aplus",
+    PROVENANCE_CORRECTION_KIND_WATCH_FIRE: PROVENANCE_WATCH_FIRE_ORIGIN,
+    PROVENANCE_CORRECTION_KIND_WATCH_FIRE_FILL_UNSET: PROVENANCE_WATCH_FIRE_ORIGIN,
+}
+# The pre-value CHECK's shape by kind: UNSET (origin 'manual_off_pipeline',
+# label and candidate null) or the labelled watch-manual pre-state (origin
+# 'pipeline_watch_manual', a non-empty label, an integer candidate that is
+# NOT the cited one).
+PROVENANCE_PRE_STATE_UNSET = "unset"
+PROVENANCE_PRE_STATE_WATCH_MANUAL_LABELLED = "watch_manual_labelled"
+PROVENANCE_PRE_STATE_BY_KIND: dict[str, str] = {
+    PROVENANCE_CORRECTION_KIND_FILL_UNSET: PROVENANCE_PRE_STATE_UNSET,
+    PROVENANCE_CORRECTION_KIND_WATCH_FIRE:
+        PROVENANCE_PRE_STATE_WATCH_MANUAL_LABELLED,
+    PROVENANCE_CORRECTION_KIND_WATCH_FIRE_FILL_UNSET: PROVENANCE_PRE_STATE_UNSET,
+}
+# Every by-kind map covers EXACTLY the kind set: a kind added without its
+# entries fails at import, never as a KeyError inside a validator.
+for _by_kind in (PROVENANCE_ADMISSION_TIERS_BY_KIND,
+                 PROVENANCE_CORRECTED_FIELDS_BY_KIND,
+                 PROVENANCE_CITED_BUCKET_BY_KIND,
+                 PROVENANCE_APPLIED_ORIGIN_BY_KIND,
+                 PROVENANCE_PRE_STATE_BY_KIND):
+    if set(_by_kind) != PROVENANCE_CORRECTION_KINDS:
+        raise AssertionError(
+            "a provenance by-kind map must cover exactly "
+            f"{sorted(PROVENANCE_CORRECTION_KINDS)}; got {sorted(_by_kind)}")
+if not PROVENANCE_KINDS_CITING_NO_RECOMMENDATION <= PROVENANCE_CORRECTION_KINDS:
+    raise AssertionError(
+        "PROVENANCE_KINDS_CITING_NO_RECOMMENDATION names an unknown kind")
+del _by_kind
+
+# The seventh citation column (0039).  NULL on every ``last_word``,
+# ``latch_ladder`` and ``last_fire`` row (kinds 2 and 3, 0042 and 0043);
+# present -- a closed, versioned JSON blob the citation trigger binds -- on
+# every ``latch_ladder_tier2`` row.
 PROVENANCE_TIER2_EVIDENCE_FIELD = "cited_frozen_value_evidence_json"
 
 # The five citation columns 0037 adds to ``provenance_corrections``.  The
@@ -3277,9 +3345,29 @@ def _require_value_envelope(
         raise ValueError(
             f"{name} is missing {sorted(missing)}; it must carry all three "
             "cohort keys, because the correction writes all three together")
-    if kind == PROVENANCE_CORRECTION_KIND_WATCH_FIRE:
-        # D104 (0042): the kind-2 envelope rules, the table CHECKs' twin.
+    if kind not in PROVENANCE_CORRECTION_KINDS:
+        raise ValueError(
+            f"correction_kind {kind!r} is not one of "
+            f"{sorted(PROVENANCE_CORRECTION_KINDS)}")
+    # D108 (0043): the arm is chosen by KIND through the by-kind maps -- the
+    # PRE side by the kind's pre-state, the APPLIED side by its origin -- so a
+    # new kind takes the arm its CHECKs name, never kind 1's by default.
+    if unset:
+        watch_arm = (PROVENANCE_PRE_STATE_BY_KIND[kind]
+                     == PROVENANCE_PRE_STATE_WATCH_MANUAL_LABELLED)
+    else:
+        watch_arm = (PROVENANCE_APPLIED_ORIGIN_BY_KIND[kind]
+                     == PROVENANCE_WATCH_FIRE_ORIGIN)
+    if watch_arm:
+        # D104 (0042): the watch-manual envelope rules, the table CHECKs'
+        # twin -- kind 2 on both sides, and kind 3's APPLIED side (0043:
+        # kind 3's applied arm is kind 2's predicate).
         if env["trades.trade_origin"] != PROVENANCE_WATCH_FIRE_ORIGIN:
+            if kind != PROVENANCE_CORRECTION_KIND_WATCH_FIRE:
+                raise ValueError(
+                    f"{name}['trades.trade_origin'] is "
+                    f"{env['trades.trade_origin']!r}; a {kind} correction "
+                    f"applies the {PROVENANCE_WATCH_FIRE_ORIGIN!r} origin")
             raise ValueError(
                 f"{name}['trades.trade_origin'] is "
                 f"{env['trades.trade_origin']!r}; a watch-fire relabel keeps "
@@ -3306,6 +3394,7 @@ def _require_value_envelope(
                 f"candidate {required_candidate_id}")
         return
     if unset:
+        # The UNSET pre-state: kind 1's arm, and kind 3's (0043).
         if env["trades.trade_origin"] != "manual_off_pipeline":
             raise ValueError(
                 f"{name}['trades.trade_origin'] is "
@@ -3439,7 +3528,9 @@ class ProvenanceCorrection:
     entry_fill_id_at_correction: int
     entry_fill_snapshot_json: str
     cited_candidate_id: int
-    # NULL on a kind-2 (watch_fire_relabel) row ONLY (0042, F3 = A).
+    # NULL on a kind-2 (watch_fire_relabel, 0042, F3 = A) or kind-3
+    # (watch_fire_fill_unset, 0043) row ONLY: the kinds citing no
+    # recommendation.
     cited_daily_recommendation_id: int | None
     cited_evaluation_run_id: int
     cited_hypothesis_id: int
@@ -3491,8 +3582,10 @@ class ProvenanceCorrection:
             raise ValueError(
                 f"correction_kind {self.correction_kind!r} is not one of "
                 f"{sorted(PROVENANCE_CORRECTION_KINDS)}")
-        watch_fire = (
-            self.correction_kind == PROVENANCE_CORRECTION_KIND_WATCH_FIRE)
+        # D108 (0043): the kind dispatches through the by-kind maps (the
+        # CHECK families' twins), never a two-way boolean.
+        cites_no_recommendation = (
+            self.correction_kind in PROVENANCE_KINDS_CITING_NO_RECOMMENDATION)
         rec_triple = {
             "cited_daily_recommendation_id":
                 self.cited_daily_recommendation_id,
@@ -3501,12 +3594,12 @@ class ProvenanceCorrection:
             "cited_recommendation_snapshot_json":
                 self.cited_recommendation_snapshot_json,
         }
-        if watch_fire:
+        if cites_no_recommendation:
             present = sorted(k for k, v in rec_triple.items() if v is not None)
             if present:
                 raise ValueError(
-                    f"a watch_fire_relabel row cites no recommendation; it "
-                    f"carries {present}")
+                    f"a {self.correction_kind} row cites no recommendation; "
+                    f"it carries {present}")
         else:
             absent = sorted(k for k, v in rec_triple.items() if v is None)
             if absent:
@@ -3630,7 +3723,8 @@ class ProvenanceCorrection:
         # citations AND the seventh NULL; latch_ladder -> the five present and
         # the seventh NULL; latch_ladder_tier2 -> all six present.
         seventh = getattr(self, PROVENANCE_TIER2_EVIDENCE_FIELD)
-        # last_fire (kind 2) carries no latch citation, exactly as last_word.
+        # last_fire (kinds 2 and 3) carries no latch citation, exactly as
+        # last_word.
         if self.admission_tier in (PROVENANCE_ADMISSION_TIER_LAST_WORD,
                                    PROVENANCE_ADMISSION_TIER_LAST_FIRE):
             present = sorted(k for k, v in cited.items() if v is not None)
@@ -3689,8 +3783,8 @@ class ProvenanceCorrection:
         # SUBSET rule accepted a row claiming ONE corrected field while the
         # service always writes all three, so the audit row could assert a
         # partial cohort assignment that cannot have happened.
-        expected_fields = (PROVENANCE_WATCH_FIRE_CORRECTED_FIELDS if watch_fire
-                           else PROVENANCE_CORRECTED_FIELDS)
+        expected_fields = PROVENANCE_CORRECTED_FIELDS_BY_KIND[
+            self.correction_kind]
         if list(fields) != list(expected_fields):
             raise ValueError(
                 f"corrected_fields_json must be exactly "
@@ -3703,9 +3797,9 @@ class ProvenanceCorrection:
             "pre_value_json", self.pre_value_json, unset=True,
             required_candidate_id=self.cited_candidate_id,
             kind=self.correction_kind)
-        if not watch_fire:
+        if not cites_no_recommendation:
             self._validate_recommendation_snapshot()
-        self._validate_remaining_snapshots(watch_fire=watch_fire)
+        self._validate_remaining_snapshots()
 
     def _validate_recommendation_snapshot(self) -> None:
         rec = _provenance_snapshot_dict(
@@ -3730,7 +3824,7 @@ class ProvenanceCorrection:
                     self.cited_recommendation_action_session_date,
             })
 
-    def _validate_remaining_snapshots(self, *, watch_fire: bool) -> None:
+    def _validate_remaining_snapshots(self) -> None:
         pipe = _provenance_snapshot_dict(
             "cited_pipeline_run_snapshot_json",
             self.cited_pipeline_run_snapshot_json)
@@ -3752,7 +3846,7 @@ class ProvenanceCorrection:
                 "id": self.cited_candidate_id,
                 "evaluation_run_id": self.cited_evaluation_run_id,
                 # the cited bucket by kind: the snapshot CHECK's twin
-                "bucket": "watch" if watch_fire else "aplus",
+                "bucket": PROVENANCE_CITED_BUCKET_BY_KIND[self.correction_kind],
             })
         if not isinstance(cand.get("criteria"), list):
             raise ValueError(

@@ -123,7 +123,14 @@ log = logging.getLogger(__name__)
 #   append-only-update triggers rebuilt. The RENAME is bracketed by PRAGMA
 #   legacy_alter_table (0040's idiom: trg_eia_audit_trail names the table).
 #   Atomic BEGIN/COMMIT.
-EXPECTED_SCHEMA_VERSION = 42
+# v43 (D108 package B, migration 0043): the provenance_corrections REBUILD
+#   in 0042's form -- a THIRD correction kind (`watch_fire_fill_unset`, the
+#   fill of UNSET provenance on a by-design trade from its bounded watch fire,
+#   admitted by the existing `last_fire` tier); the kind-1 and kind-2 arms
+#   verbatim; the citation trigger rebuilt with the kind-3 arms and a fourth
+#   tier disjunct; every row copied with its own kind. The RENAME is
+#   bracketed by PRAGMA legacy_alter_table, as 0042's. Atomic BEGIN/COMMIT.
+EXPECTED_SCHEMA_VERSION = 43
 _MIGRATIONS_DIR = Path(__file__).parent / "migrations"
 
 DEFAULT_BUSY_TIMEOUT_MS = 30000
@@ -515,6 +522,14 @@ PHASE22_SG_LABEL_PRE_MIGRATION_EXPECTED_TABLES: set[str] = set(
     PHASE22_ARC_I_PRE_MIGRATION_EXPECTED_TABLES
 )
 
+# D108 package B (migration 0043) pre-migration expected-table set: the v42
+# table set. 0042 created NO new table name (its rebuild's scratch table was
+# RENAMEd back to provenance_corrections), so v42's set is v41's. A FLOOR, not
+# a manifest: the check is missing-only.
+PHASE22_D108_PRE_MIGRATION_EXPECTED_TABLES: set[str] = set(
+    PHASE22_SG_LABEL_PRE_MIGRATION_EXPECTED_TABLES
+)
+
 
 class SchemaVersionMismatchError(RuntimeError):
     """Raised when the DB schema version doesn't match what the code expects."""
@@ -863,6 +878,8 @@ _PRE_MIGRATION_BACKUP_GATES: tuple[BackupGateSpec, ...] = (
                    "_phase22_arc_i_backup_gate", "pre-22-I"),
     BackupGateSpec(41, "sg-label", PHASE22_SG_LABEL_PRE_MIGRATION_EXPECTED_TABLES,
                    "_sg_label_backup_gate", "pre-sg-label"),
+    BackupGateSpec(42, "d108", PHASE22_D108_PRE_MIGRATION_EXPECTED_TABLES,
+                   "_d108_backup_gate", "pre-d108"),
 )
 _GATE_BY_PRE_VERSION: dict[int, BackupGateSpec] = {
     s.pre_version: s for s in _PRE_MIGRATION_BACKUP_GATES
@@ -1061,6 +1078,7 @@ _phase22_arc_a2_backup_gate = _bind_gate_wrapper(38)
 _phase22_arc_b_backup_gate = _bind_gate_wrapper(39)
 _phase22_arc_i_backup_gate = _bind_gate_wrapper(40)
 _sg_label_backup_gate = _bind_gate_wrapper(41)
+_d108_backup_gate = _bind_gate_wrapper(42)
 
 
 def run_migrations(

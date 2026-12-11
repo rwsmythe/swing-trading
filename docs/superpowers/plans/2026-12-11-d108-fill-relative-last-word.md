@@ -231,33 +231,20 @@ A is one commit set (one merge); `_latest_complete_evaluation_run_id` is deleted
 after every caller has moved.
 
 ### A0 -- live-shape read (no code; brief section 4)
-Plain `sqlite3`, `mode=ro`, never swing's `connect`. Confirm brief section 0 field for field.
-Walk every trade through 1.6/1.8 at its `entry_date` and list the trades whose recorded keys
-differ from what the resolver yields (state the method; a D102-named in-window night is not a
-difference). Report the list; change none. The packet's count under F1-R before the absence
-change was 5 (T3, T21, T23, T25, T31); with the absence change, re-derive T23 (eval 138 has no
-CADL row -> now the resting arm is consulted; its last fire is the aplus 12341 -> off) and
-report the measured list.
+Done (package A merged). The task text: the A exec ledger, section "Plan detail moved out of the plan at B's U8", item 1.
 
 ### A1 -- the resolver (`swing/trades/origin.py`)
 - Add `ENTRY_NIGHT_ARMS`, `LastWord`, `NightRow` (candidate_id, evaluation_run_id,
   pipeline_run_id, bucket, action_session_date, data_asof_date), `EntryFire` (row, keys),
   `EntryNight`, `_complete_runs_at_or_before`, `_bounded_watch_fire`, `resolve_entry_night`,
   per section 1.
-- `cohort_provenance_correction.py`: add `NoFireInWindowError` and raise it at the walk's
-  final refusal (text unchanged); nothing else in kind 2 moves.
-- Lazy imports only (`entry`, `cohort_provenance_correction`, `hypothesis_prefill` for the
-  constant) -- no module-top import cycle.
+- `NoFireInWindowError` and the lazy imports: the A exec ledger, section "Plan detail moved out of the plan at B's U8", item 8.
 - Tests: R1-R15 (with R8a, R8b).
 
 ### A2 -- the origin (`swing/trades/origin.py`)
 - `resolve_trade_origin` and `derive_trade_origin` per 1.8; module docstring rewritten to
   say what the code does now.
-- Update the tests that call `derive_trade_origin`: `grep -rln "derive_trade_origin(" tests/`
-  = 4 files (`tests/trades/test_origin.py`, `tests/trades/test_22a_task9_entry_wiring.py`,
-  `tests/trades/test_cohort_provenance_derivation.py`,
-  `tests/web/test_routes/test_22a_task10_entry_route_ext2.py`); the race stub in the second
-  is L3's (it patches by NAME). A grep bounds this from below; the full suite finds the rest.
+- The test updates (`derive_trade_origin` callers): the A exec ledger, section "Plan detail moved out of the plan at B's U8", item 2.
 - Tests: O1-O4.
 
 ### A3 -- the offer (`swing/recommendations/hypothesis_prefill.py`)
@@ -268,19 +255,7 @@ report the measured list.
 - Labels: on `aplus`/`watch` arms, `label_for_candidate` per offered row, unchanged (current
   registry, one memoized progress read); on `resting_fire`, the fire's as-of label
   `fire.keys.hypothesis_label` and NO progress read (`L-RD-F3` (v) = (a)).
-- Delete `lookup_active_recommendation_label`. Move its tests onto `list_decision_nights` /
-  the surfaces that now call it, and give every `list_decision_nights` caller its required
-  `entry_date`: `grep -rln "list_decision_nights\b\|lookup_active_recommendation_label"
-  tests/` = 8 files (`tests/recommendations/test_hypothesis_prefill.py`,
-  `tests/recommendations/test_decision_nights.py`, `tests/trades/test_22a2_cohort_readers.py`
-  `:735-742`, `tests/web/test_routes/test_decision_night_entry.py:512`,
-  `tests/web/test_view_models/test_22b_hypothesis_prefill_race.py:28`,
-  `tests/web/test_view_models/test_trade_entry_form_hypothesis.py`,
-  `tests/metrics/test_22b_cohort_read_race.py:322`, and the census below).
-- `tests/metrics/test_22b_r1_3_surfaces_census.py`: the governed name
-  `lookup_active_recommendation_label` leaves the roster; the moved caller lines of
-  `list_decision_nights` (VM, route, NEW: CLI) are re-classified with their dispositions
-  (GET degrades, POST refuses, CLI degrades on prefill / refuses on a named night).
+- The deletion of `lookup_active_recommendation_label`, its tests and the census: the A exec ledger, section "Plan detail moved out of the plan at B's U8", item 3.
 - Module and function docstrings rewritten (#31: say what the code does today).
 - Tests: P1-P4.
 
@@ -298,13 +273,7 @@ report the measured list.
   set, else stays None (`L-FOLLOW-1`). No run-keyed row read remains.
 - When `entry_night.degrade_note` is set and the ordinary chain writes `manual_off_pipeline`,
   log ONE warning naming the ticker, `D` and the note (`L-F8`).
-- The PE-anchor guard and `_ORIGIN_NIGHT_BUCKET` code are unchanged; their comments that name
-  "the latest evaluation run" (`:2176-2180`, `:556-558`, `:1318-1320`, `:2160`) are rewritten
-  to the entry date's night (#31); so are those naming `derive_trade_origin` as
-  `record_entry`'s call (`:1236-1241`, `:2371`) and the docstring of
-  `tests/trades/test_entry.py:255` ("record_entry calls derive_trade_origin"). Kind 1's
-  refusal text at `cohort_provenance_correction.py:1174` names `derive_trade_origin`'s
-  mapping, which still holds; it is NOT touched.
+- The comment and docstring rewrites (#31): the A exec ledger, section "Plan detail moved out of the plan at B's U8", item 4.
 - **The arm change (Reviewer A round 1; RD Branch R, CHARC's encoding):** `EntryRequest` gains
   `entry_night_arm: str | None = None`, checked against `ENTRY_NIGHT_ARMS`: the arm of the night
   the CALLER read, a claim; None = no claim, and such a caller is unchanged. In
@@ -313,11 +282,7 @@ report the measured list.
   `DecisionNightRefusedError(None)` on the ordinary path, nothing written, and is LOGGED on a
   latched or refused-anchor entry (LK7). The arm is NOT on `DecisionNightVerdict`, and the
   resting arm's "none" stays anchor-absent (`L-ENC-IC2`, `L-CHARC-C2`). Tests: AS1-AS6.
-- `DecisionNightRefusedError` and `DecisionNightVerdict` unchanged. The admitted-latch
-  branch of the D102 block (`:2298-2305`) today logs only a choice that DIFFERS from the
-  latch; it also logs a verdict that carries a `refusal` (the date-changed verdict reaches
-  a latched entry with no choice), so "logged, never refused" (LK7) holds on every
-  non-ordinary path.
+- The D102 latch-logging bullet (LK7): the A exec ledger, section "Plan detail moved out of the plan at B's U8", item 5.
 - Tests: E1-E6, L1-L4.
 
 ### A5 -- the form view model and template
@@ -340,14 +305,8 @@ report the measured list.
     night's pipeline run (and equals the posted run anchor when one is given); otherwise --
     and when none is given -- the highest-composite PE of that run for the ticker, or None.
   - The VM calls it once; the route calls it on a date change (A6).
-- On the `resting_fire` arm the form night is the last word, so: no PE is auto-attached (the
-  PE writer's pool is `aplus`+`watch`, `runner.py:2021` and `:2058-2060`; live 0 of 14,295 PE
-  rows on any other bucket, 0 PE rows without a candidate row in their run); classification,
-  sector, pivot and stop come from the last-word row when it exists, none when the ticker is
-  absent (`L-FOLLOW-4`).
-- Label and selection: the night whose `candidate_id` is `default_night.candidate_id` gives
-  `resolved_hypothesis_label` and `selected_decision_candidate_id`; with no default night both
-  are None (`L-FOLLOW-1`). The fallback call to the deleted latest-night lookup goes.
+- The `resting_fire` arm's anchors (`L-FOLLOW-4`): the A exec ledger, section "Plan detail moved out of the plan at B's U8", item 6.
+- Label and selection (`L-FOLLOW-1`): the A exec ledger, section "Plan detail moved out of the plan at B's U8", item 7.
 - `pipeline_finished_at` (the hyp-recs freshness display) reads the form night's pipeline row,
   not the latest one.
 - New VM fields (the form is a partial, not a base-layout VM): `decision_entry_date: str`
@@ -615,11 +574,20 @@ In the same commit:
   set/unset, candidate set/unset) and the two shapes this flag admits. Every refusal raised
   after detection is prefixed "detected kind <k> (trade N: origin X, label set|unset,
   candidate set|unset): ".
-- Kind 2's eligibility (a) text changes in the SAME commit as its pinned tests
-  (`tests/trades/test_cohort_provenance_watch_fire.py`): an unset trade is now
-  `watch_fire_fill_unset`'s shape (and `fill_unset_provenance`'s for an aplus record). No other
-  kind-2 byte changes; `derive_cohort_keys_for_fire` is UNCHANGED (`L-C2` choice).
-- Tests: S1-S16 (with S4a, S4b, S9b).
+- Kind 2's eligibility (a) text (an unset trade is now `watch_fire_fill_unset`'s shape, and
+  `fill_unset_provenance`'s for an aplus record) and kind 1's last-word sentence (FLAG-2: kind 3's
+  one shape, nothing wider; kind 2's (e) quotes it) change in ONE commit with their pinned tests.
+  No other kind-1/kind-2 code changes; `derive_cohort_keys_for_fire` is UNCHANGED (`L-C2` choice).
+- The derivation-rule pin (`L-CHARC-B0F1`, branch (i)): `swing.trades.origin:resolve_entry_night`
+  is its THIRD closure root, beside `_derive` and `_derive_watch_fire`. The members of its
+  closure that decide the night, the arm, the fire and its bound (`_bounded_watch_fire`,
+  `_complete_runs_at_or_before`, `_ticker_rows_in`, `_PIPELINE_BUCKETS`) and the date it is
+  read on (`entry._entry_date_to_iso`, `exit._normalize_trade_event_date_to_iso`) are
+  manifested, every other member is excluded with its reason, and ONE rule version is appended
+  in the commit that adds the root (`2026-12-11.2`). A consequence, not a limitation: from B on,
+  an edit to the entry path's resolver or to any of those members, including a docstring,
+  moves the derivation-rule digest and needs a version appended.
+- Tests: S1-S17 (with S4a, S4b, S9b).
 
 ### B3 -- the reader (`read_provenance_corrections` and its helpers)
 - `:4183` origin/bucket expectation and `:4500` recommendation-snapshot dispatch move to the
@@ -827,7 +795,7 @@ the 22-A latch suites, the kind-2 and D102 suites, and
 | M5 `BEFORE INSERT` barrier | `INSERT OR REPLACE` over row 3 | refused (v42) | refused (v43) |
 | M6 kinds 1 and 2 verbatim | the kind-1/kind-2 CASE arms and the kind-2 tier disjunct extracted from 0042 and 0043 | n/a | byte-equal |
 | M7 rows 1-3 carried | migrate a v42 copy holding rows 1-3 | n/a | every column byte-equal; kinds 1,1,2 |
-| M8 the drift test (THE comparator; test 1m extended) | TEXT: SQL kind IN-list, coupling, presence, bucket CASE, corrected-fields arms, and the applied-origin and pre-state literals per kind vs `PROVENANCE_CORRECTION_KINDS`, `_TIERS_BY_KIND`, `_KINDS_CITING_NO_RECOMMENDATION`, `_CITED_BUCKET_BY_KIND`, `_CORRECTED_FIELDS_BY_KIND`, `_APPLIED_ORIGIN_BY_KIND`, `_PRE_STATE_BY_KIND`. BEHAVIOUR: a probe matrix, per kind, of pre/applied envelopes (unset vs set pre-state; each origin; empty and whitespace-only label; integer vs text candidate; candidate == / != cited) run through BOTH 0043's table-only CREATE (no triggers, 0042 test 1j's `_table_only` form) and `ProvenanceCorrection.__post_init__`, asserting the same accept/refuse verdict row by row | 2 kinds agree (text only) | 3 kinds agree in text AND behaviour; each member grepped separately |
+| M8 the drift test (THE comparator; test 1m extended) | TEXT: SQL kind IN-list, coupling, presence, bucket CASE, corrected-fields arms, and the applied-origin and pre-state literals per kind vs `PROVENANCE_CORRECTION_KINDS`, `_TIERS_BY_KIND`, `_KINDS_CITING_NO_RECOMMENDATION`, `_CITED_BUCKET_BY_KIND`, `_CORRECTED_FIELDS_BY_KIND`, `_APPLIED_ORIGIN_BY_KIND`, `_PRE_STATE_BY_KIND`. BEHAVIOUR: a probe matrix, per kind, of pre/applied envelopes (unset vs set pre-state; each origin; empty and whitespace-only label; integer vs text candidate; candidate == / != cited) run through BOTH 0043's table-only CREATE (no triggers, 0042 test 1j's `_table_only` form) and `ProvenanceCorrection.__post_init__`, asserting the same accept/refuse verdict row by row except kind 1's two pinned cells, each held to its direction and reason (`L-CHARC-U1F1`) | 2 kinds agree (text only) | kinds 2 and 3 agree in text and behaviour; kind 1 agrees in text and in behaviour except the two pinned cells; each member grepped separately |
 | M9 manifest | `schema_manifest_head.tsv` diff | n/a | 3 changed line pairs, 0 deletions |
 | M10 backup gate | migrate v42 -> 43 | no gate | `swing-pre-d108-migration-<UTC>Z.db` written first; not written for v41 -> 42 alone |
 | M11 head version | `test_expected_schema_version_is_head` | 42 | 43 |
@@ -846,11 +814,12 @@ the 22-A latch suites, the kind-2 and D102 suites, and
 | S9b aplus stop with an older watch fire (R9 world, filled D+1; RD test 2, B's half) | apply citing the D-1 fire | refused (a) | refused (no fire: the walk stops on the aplus row) |
 | S10 applied origin is never `keys.trade_origin` (`L-C2` pin, B) | S1 | n/a | applied origin `pipeline_watch_manual` != `pipeline_aplus` |
 | S11 SELECT-first after apply | replay S1 with the same id, `reason=None` | n/a | the existing id; detected kind printed from the stored row (kind 3), not re-detected as kind 2 |
-| S12 kind 2 unchanged | correction 3's world | admitted as kind 2 | admitted as kind 2; `derivation_rule_version` is the ONE expected difference (the stamped head moved to `2026-12-11.1` in A1, CHARC 20261211T084532Z item 2), every other column byte-equal to the pre-arc result |
+| S12 kind 2 unchanged | correction 3's world | admitted as kind 2 | admitted as kind 2; `derivation_rule_version` is the ONE expected difference, its value B's head `2026-12-11.2` (`L-CHARC-B0F1` item 4); the reason's server clause carries that value as text and is compared with the token restored; every other column byte-equal to the pre-arc result (frozen by executing `5bc1e693`) |
 | S13 neither shape | `pipeline_aplus`; `manual_off_pipeline` with a label | refused (a) | refused naming the shape found and both admitted shapes |
 | S14 D106 shape | `pipeline_watch_hyp_recs` + label + after-fill candidate | refused (a) | refused (not kind 3's pre-state; kind 2 refuses the origin) |
 | S15 kind-2 (a) text moved | the pinned kind-2 test | old text | new text names `watch_fire_fill_unset` for the unset shape |
 | S16 degrade at B | R11 world filled D+1 | refused (a) | refused with the walk's text (A and B never diverge) |
+| S17 the third closure root (`L-CHARC-B0F1`) | the closure walk from `swing.trades.origin:resolve_entry_night` | no root there (the resolver in neither the manifest nor the exclusions) | every member manifested or excluded with its reason; the walk reaches the selection through the resolver's `cpc` alias; row 3 reads clean under B's head |
 | R-D1 reader clean | S1 then read | n/a | no drift lines |
 | R-D2 reader drift | S1, then a newer narrow fire planted inside the bound | n/a | `CITATION DRIFT` naming the new fire |
 | R-D3 reader unverifiable | S1, then the fire's pipeline row made non-complete | n/a | `CITATION ANCHOR UNVERIFIABLE` |
@@ -929,6 +898,39 @@ the 22-A latch suites, the kind-2 and D102 suites, and
     session's own nightly is refused by Branch G (G6). Whether an auto-fill can date a form
     after the HST day (an ET pre-market fill) is NOT VERIFIED.
 15. The form's arm claim (decision_entry_arm) protects an honest form against a night that changed under it. It is not a defence against a hand-edited hidden field. A claim altered to equal the arm the service reads at the write is not refused, and the entry then records exactly what a submission carrying no claim records: the night as the service reads it at the write. The claim is never authority: no altered claim can make the service write a value it would not itself derive.
+16. **A duplicated JSON key reads one way in SQL and another in Python (CHARC `L-CHARC-R1`
+    item 1; Reviewer A R1-1):** on an envelope carrying a key twice `json_valid` is 1, SQLite's
+    `json_extract` reads the FIRST value and Python's `json.loads` the LAST, so a row the
+    citation trigger admits can read otherwise in the model and the reader; 0042's kind-1 and
+    kind-2 arms read the same way, so the split is every kind's, not kind 3's. Unreachable
+    through the service: one repo writer (`repos/provenance_corrections.py:85`, a fixed column
+    list) and three callers (`cohort_provenance_correction.py:3345`, `:3982`, `:4421`), each
+    serialising every envelope with `json.dumps` of a dict, which cannot emit a duplicate key.
+    Reach: a raw INSERT on plain sqlite3 only. Reopens on a second writer of
+    `provenance_corrections`, any writer that does not serialise from a dict, or the D65 rider
+    (register D65 R2-1: a key-count belt for all kinds). No test pins the split.
+17. **The close warning can be stdout's first line (CHARC `L-CHARC-R2`; Reviewer A R2-1):** when
+    `conn.close()` fails after a durable fire-mode apply AND stderr writes raise while stdout
+    works, the 22-F sink falls back to stdout, so stdout's line 1 is "WARN: the write IS
+    recorded; ..." and line 2 the detected kind; exit 0, every line printed, the row durable
+    (measured, `u8/r2-1-probe.txt`). Accepted: only ORDER is lost, under two faults at once;
+    and the line that takes first place is the one that should -- the 22-F fallback exists so
+    the durable fact reaches the operator on whatever stream works. The first-line rule holds
+    on stdout whenever the warning has a working stderr or does not fire. Reopens on any
+    consumer that parses this command's first line, or a change to the 22-F sink's fallback.
+    No fix; pinned by `tests/cli/test_d108_b_lim17_close_warn_first_on_stdout.py`.
+18. **Two kind-3 service predicates have no trigger twin (CHARC `L-CHARC-B-B`; Reviewer B
+    B-1, B-2):** the citation trigger does not check that the cited candidate is
+    `resolve_entry_night`'s fire inside its five-run bound (B-1), nor that the frozen fill
+    session equals `trades.entry_date` (B-2; it checks the session only against the fill's
+    `fill_datetime`), so a raw INSERT the service would refuse can pass it. Accepted: the
+    trigger's predicates are a SUBSET of the service's by rule (the service is the authority;
+    the defect the rule prevents is a trigger STRICTER than the service); one repo writer
+    (`repos/provenance_corrections.py:85`) and three callers, the kind-3 caller refusing both
+    before the write (`cohort_provenance_correction.py:4138`, the resolver from `:4196`); SQL
+    cannot call the resolver, and a SQL copy of the bound would be a second definition to
+    drift. Reach: a raw INSERT on plain sqlite3 only. Reopens on a second writer of
+    `provenance_corrections`, or the D65 rider, which takes B-2's clause. No test pins the gap.
 
 ---
 

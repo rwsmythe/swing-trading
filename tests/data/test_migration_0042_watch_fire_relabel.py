@@ -47,6 +47,9 @@ MIG_DIR = REPO_ROOT / "swing" / "data" / "migrations"
 M0039 = MIG_DIR / "0039_provenance_corrections_tier2.sql"
 M0041 = MIG_DIR / "0041_replace_exposure_sweep.sql"
 M0042 = MIG_DIR / "0042_provenance_corrections_watch_fire_relabel.sql"
+# d108 (0043) rebuilt the table again and re-created every dependant; the
+# HEAD-scoped pins here read 0043, the 0042-scoped pins read 0042's own text.
+M0043 = MIG_DIR / "0043_provenance_corrections_watch_fire_fill_unset.sql"
 CITATION = "trg_provenance_corrections_citation_graph"
 APPEND_UPDATE = "trg_provenance_corrections_append_only_update"
 KIND2_SENTENCE = "For correction_kind watch_fire_relabel (0042)"
@@ -456,8 +459,12 @@ def test_1i_the_json_valid_guard_is_load_bearing(
         sql = _stored(conn, CITATION)
         guarded = (f"CASE WHEN json_valid(NEW.{column})\n"
                    f"                                    THEN json_extract(NEW.{column},")
-        assert sql.count(guarded) == 1
-        start = sql.index(guarded)
+        # d108 (0043): kind 3's arm carries the same guarded applied-label
+        # read, so the guard under test is located inside KIND 2's arm.
+        arm = sql.index("WHEN 'watch_fire_relabel' THEN COALESCE((")
+        arm_end = sql.index("), 0)", arm)
+        assert sql[arm:arm_end].count(guarded) == 1
+        start = sql.index(guarded, arm)
         end = sql.index(" END", start) + len(" END")
         original = sql[start:end]
         bare = original.replace(
@@ -585,8 +592,8 @@ def test_1k_the_live_shaped_kind_1_row_survives_byte_equal_and_twice_is_noop(
     assert seq == [(7,)]
 
 
-def test_1k_v42_is_head_and_the_header_names_the_gate_row() -> None:
-    assert EXPECTED_SCHEMA_VERSION == 42
+def test_1k_the_expected_version_is_head_and_the_header_names_the_gate_row() -> None:
+    assert EXPECTED_SCHEMA_VERSION == 43  # d108: HEAD-tracking, moved in place
     text = M0042.read_text(encoding="utf-8")
     flat = " ".join(text.replace("--", " ").split())
     assert ('BackupGateSpec(41, "sg-label", '
@@ -599,7 +606,29 @@ def test_1k_v42_is_head_and_the_header_names_the_gate_row() -> None:
 # ---------------------------------------------------------------------------
 # 1m -- DRIFT: the SQL and Python spellings of both families (mandatory)
 # ---------------------------------------------------------------------------
-def test_1m_drift_sql_and_python_agree_for_both_kinds(tmp_path: Path) -> None:
+def _kind_case_arms(table: str, opener: str) -> dict[str, str]:
+    """The kind CASE CHECK whose text starts at ``opener``, as {kind: arm}."""
+    start = table.index(opener)
+    end = table.index("\n           ELSE 0 END)", start)
+    parts = re.split(r"\n\s+WHEN '([a-z_]+)' THEN", table[start:end])[1:]
+    return dict(zip(parts[::2], parts[1::2], strict=True))
+
+
+def test_1m_drift_sql_and_python_agree_for_every_kind(tmp_path: Path) -> None:
+    # d108 (0043): EXTENDED IN PLACE to the three kinds (plan M8, THE
+    # comparator; its BEHAVIOUR half is 0043's matrix). Every per-kind SQL
+    # spelling is compared with its Python map, and each kind member is
+    # counted separately (#11: grep each member, not the tuple).
+    from swing.data.models import (
+        PROVENANCE_APPLIED_ORIGIN_BY_KIND,
+        PROVENANCE_CITED_BUCKET_BY_KIND,
+        PROVENANCE_CORRECTED_FIELDS_BY_KIND,
+        PROVENANCE_KINDS_CITING_NO_RECOMMENDATION,
+        PROVENANCE_PRE_STATE_BY_KIND,
+        PROVENANCE_PRE_STATE_UNSET,
+        PROVENANCE_PRE_STATE_WATCH_MANUAL_LABELLED,
+    )
+
     c = ensure_schema(tmp_path / "d.db")
     try:
         table = _strip_comments(_stored(c, "provenance_corrections"))
@@ -610,62 +639,130 @@ def test_1m_drift_sql_and_python_agree_for_both_kinds(tmp_path: Path) -> None:
     kinds = re.findall(r"correction_kind IN \(([^)]*)\)", table)
     assert len(kinds) == 1
     assert set(re.findall(r"'([^']+)'", kinds[0])) == PROVENANCE_CORRECTION_KINDS
+    assert len(PROVENANCE_CORRECTION_KINDS) == 3
     tiers = re.findall(r"CHECK \(admission_tier IN \(([^)]*)\)", table)
     assert len(tiers) == 1
     assert set(re.findall(r"'([^']+)'", tiers[0])) == PROVENANCE_ADMISSION_TIERS
     assert len(PROVENANCE_ADMISSION_TIERS) == 4
-    # the coupling CHECK, per kind
-    coupling = re.search(
-        r"CHECK \(\(correction_kind = '([a-z_]+)'\s+AND admission_tier IN "
-        r"\(([^)]*)\)\)\s+OR \(correction_kind = '([a-z_]+)'\s+"
-        r"AND admission_tier = '([a-z_]+)'\)\)", table)
-    assert coupling is not None
-    assert {coupling.group(1): set(re.findall(r"'([^']+)'", coupling.group(2))),
-            coupling.group(3): {coupling.group(4)}} == {
+    # the coupling CHECK, per kind (one OR-arm per kind)
+    assert table.count("CHECK ((correction_kind = ") == 1
+    coupling = table[table.index("CHECK ((correction_kind = "):]  # the LAST CHECK
+    arms = re.findall(
+        r"\(correction_kind = '([a-z_]+)'\s+AND admission_tier "
+        r"(?:IN \(([^)]*)\)|= '([a-z_]+)')", coupling)
+    got_tiers = {k: (set(re.findall(r"'([^']+)'", inlist)) if inlist
+                     else {single}) for k, inlist, single in arms}
+    assert len(arms) == len(PROVENANCE_CORRECTION_KINDS)
+    assert got_tiers == {
         k: set(v) for k, v in PROVENANCE_ADMISSION_TIERS_BY_KIND.items()}
     # the trigger's kind literals (edits 1, 2, 3) are exactly the Python set
-    blocks = [cit[m.end():cit.index(" END", m.end())]
-              for m in re.finditer(r"CASE NEW\.correction_kind", cit)]
-    assert len(blocks) == 2  # edit 1 and edit 2
-    for block in blocks:
-        assert set(re.findall(r"WHEN '([a-z_]+)'", block)) == (
-            PROVENANCE_CORRECTION_KINDS)
+    assert len(re.findall(r"CASE NEW\.correction_kind", cit)) == 2
+    bucket = re.search(r"ca\.bucket = CASE NEW\.correction_kind(.*?)END\)", cit,
+                       re.S)
+    assert bucket is not None
+    assert dict(re.findall(r"WHEN '([a-z_]+)'\s+THEN '([a-z]+)'",
+                           bucket.group(1))) == PROVENANCE_CITED_BUCKET_BY_KIND
+    rec = re.search(r"AND COALESCE\(CASE NEW\.correction_kind(.*?)"
+                    r"ELSE 0 END, 0\)", cit, re.S)
+    assert rec is not None
+    rec_parts = re.split(r"\n\s+WHEN '([a-z_]+)' THEN", rec.group(1))[1:]
+    rec_arms = dict(zip(rec_parts[::2], rec_parts[1::2], strict=True))
+    assert set(rec_arms) == PROVENANCE_CORRECTION_KINDS
+    no_rec = {k for k, arm in rec_arms.items()
+              if "NEW.cited_daily_recommendation_id IS NULL" in arm}
+    assert no_rec == PROVENANCE_KINDS_CITING_NO_RECOMMENDATION
     assert set(re.findall(r"NEW\.correction_kind = '([a-z_]+)'", cit)) == (
         PROVENANCE_CORRECTION_KINDS)
     assert "WHEN 'watch_fire_relabel'    THEN 'watch'" in cit
     tier_literals = set(re.findall(r"'(last_word|last_fire|latch_ladder\w*)'", cit))
     assert tier_literals == PROVENANCE_ADMISSION_TIERS
-    # the per-kind corrected-fields literals equal the two Python tuples
+    # the per-kind corrected-fields literals equal the by-kind Python map
     cf = re.findall(
         r"WHEN '([a-z_]+)' THEN\s+CASE WHEN json_valid\(corrected_fields_json\)"
         r" THEN COALESCE\(\s+json_array_length\(corrected_fields_json\) = (\d)"
         r"((?:\s+AND json_extract\(corrected_fields_json, '\$\[\d\]'\)\s+= '[^']+')+)",
         table)
     got = {k: tuple(re.findall(r"= '([^']+)'", body)) for k, n, body in cf}
-    assert got == {
-        PROVENANCE_CORRECTION_KIND_FILL_UNSET: tuple(PROVENANCE_CORRECTED_FIELDS),
-        PROVENANCE_CORRECTION_KIND_WATCH_FIRE:
-            tuple(PROVENANCE_WATCH_FIRE_CORRECTED_FIELDS),
-    }
+    assert got == {k: tuple(v) for k, v in PROVENANCE_CORRECTED_FIELDS_BY_KIND.items()}
     assert {k: int(n) for k, n, _ in cf} == {
-        PROVENANCE_CORRECTION_KIND_FILL_UNSET: len(PROVENANCE_CORRECTED_FIELDS),
-        PROVENANCE_CORRECTION_KIND_WATCH_FIRE:
-            len(PROVENANCE_WATCH_FIRE_CORRECTED_FIELDS),
-    }
-    # the kind-2 origin and intent literals (edit 2) equal their mirrors
+        k: len(v) for k, v in PROVENANCE_CORRECTED_FIELDS_BY_KIND.items()}
+    assert PROVENANCE_CORRECTED_FIELDS_BY_KIND[
+        PROVENANCE_CORRECTION_KIND_FILL_UNSET] == PROVENANCE_CORRECTED_FIELDS
+    assert PROVENANCE_CORRECTED_FIELDS_BY_KIND[
+        PROVENANCE_CORRECTION_KIND_WATCH_FIRE] == PROVENANCE_WATCH_FIRE_CORRECTED_FIELDS
+    # the applied-origin literal per kind equals the by-kind origin map
+    applied = _kind_case_arms(
+        table, "CASE correction_kind\n           WHEN 'fill_unset_provenance' THEN\n"
+        "           CASE WHEN json_valid(applied_value_json)")
+    assert {k: re.search(r"json_extract\(applied_value_json, "
+                         r"'\$\.\"trades\.trade_origin\"'\)\s+= '([a-z_]+)'",
+                         arm).group(1)
+            for k, arm in applied.items()} == PROVENANCE_APPLIED_ORIGIN_BY_KIND
+    # the pre-state per kind: the origin literal and the label / candidate
+    # JSON types the pre arm pins, classified, equal the by-kind state map
+    shapes = {("manual_off_pipeline", "null", "null"): PROVENANCE_PRE_STATE_UNSET,
+              (PROVENANCE_WATCH_FIRE_ORIGIN, "text", "integer"):
+                  PROVENANCE_PRE_STATE_WATCH_MANUAL_LABELLED}
+    pre = _kind_case_arms(
+        table, "CASE correction_kind\n           WHEN 'fill_unset_provenance' THEN\n"
+        "           CASE WHEN json_valid(pre_value_json)")
+
+    def _pre_shape(arm: str) -> str:
+        origin = re.search(r"json_extract\(pre_value_json, "
+                           r"'\$\.\"trades\.trade_origin\"'\)\s+= '([a-z_]+)'", arm)
+        label = re.search(r"json_type\(pre_value_json, "
+                          r"'\$\.\"trades\.hypothesis_label\"'\)\s+= '([a-z]+)'", arm)
+        cand = re.search(r"json_type\(pre_value_json, "
+                         r"'\$\.\"trades\.candidate_id\"'\)\s+= '([a-z]+)'", arm)
+        return shapes[(origin.group(1), label.group(1), cand.group(1))]
+
+    assert {k: _pre_shape(arm) for k, arm in pre.items()} == (
+        PROVENANCE_PRE_STATE_BY_KIND)
+    # the cited bucket per kind in the snapshot CHECK equals the bucket map
+    snap = _kind_case_arms(
+        table, "CASE correction_kind\n           WHEN 'fill_unset_provenance' THEN\n"
+        "           CASE WHEN json_valid(cited_candidate_snapshot_json)")
+    assert {k: re.search(r"'\$\.bucket'\)\s+= '([a-z]+)'", arm).group(1)
+            for k, arm in snap.items()} == PROVENANCE_CITED_BUCKET_BY_KIND
+    # the recommendation-presence CHECK per kind equals the no-rec set
+    presence = _kind_case_arms(
+        table, "CASE correction_kind\n           WHEN 'fill_unset_provenance' THEN\n"
+        "               cited_daily_recommendation_id IS NOT NULL")
+    assert {k for k, arm in presence.items()
+            if arm.count(" IS NULL") == 3} == PROVENANCE_KINDS_CITING_NO_RECOMMENDATION
+    assert {k for k, arm in presence.items()
+            if arm.count(" IS NOT NULL") == 3} == (
+        PROVENANCE_CORRECTION_KINDS - PROVENANCE_KINDS_CITING_NO_RECOMMENDATION)
+    # the watch-manual origin and intent literals (edit 2) equal their mirrors
     assert set(re.findall(r"t\.trade_origin = '([a-z_]+)'", cit)) == {
         PROVENANCE_WATCH_FIRE_ORIGIN}
     assert set(re.findall(r"t\.entry_intent = '([a-z_]+)'", cit)) == {
         PROVENANCE_WATCH_FIRE_ENTRY_INTENT}
     assert PROVENANCE_WATCH_FIRE_ENTRY_INTENT in ENTRY_INTENTS_ASSERTABLE
     assert f"'{PROVENANCE_WATCH_FIRE_ENTRY_INTENT}'" in trades
-    # the table's kind-2 origin literals (pre + applied) equal the mirror
-    assert table.count(f"= '{PROVENANCE_WATCH_FIRE_ORIGIN}'") == 2
+    # the table's watch-manual origin literals: every applied arm whose origin
+    # is it plus every pre arm whose state is the labelled watch-manual one
+    assert table.count(f"= '{PROVENANCE_WATCH_FIRE_ORIGIN}'") == (
+        sum(o == PROVENANCE_WATCH_FIRE_ORIGIN
+            for o in PROVENANCE_APPLIED_ORIGIN_BY_KIND.values())
+        + sum(s == PROVENANCE_PRE_STATE_WATCH_MANUAL_LABELLED
+              for s in PROVENANCE_PRE_STATE_BY_KIND.values()))
+    # EACH KIND MEMBER, grepped separately: in the table, the IN-list, the
+    # four value CASE CHECKs, the presence CHECK and the coupling CHECK (and
+    # the DEFAULT for kind 1); in the trigger, the bucket CASE, the
+    # recommendation CASE and one tier disjunct per kind (two for kind 1:
+    # last_word, and the latch tiers' shared body).
+    for kind in PROVENANCE_CORRECTION_KINDS:
+        kind_1 = kind == PROVENANCE_CORRECTION_KIND_FILL_UNSET
+        assert table.count(f"'{kind}'") == 7 + kind_1, kind  # + the DEFAULT
+        assert cit.count(f"'{kind}'") == 3 + kind_1, kind  # + a 2nd disjunct
 
 
-def test_1m_the_head_citation_and_update_triggers_live_in_0042() -> None:
-    assert head_create_statement(CITATION)[0] == M0042
-    assert head_create_statement(APPEND_UPDATE)[0] == M0042
+def test_1m_the_head_citation_and_update_triggers_live_in_their_last_rebuild() -> None:
+    # d108 (0043) re-creates both again: the HEAD twin moved to 0043, NAMED
+    # here so the move is visible.
+    assert head_create_statement(CITATION)[0] == M0043
+    assert head_create_statement(APPEND_UPDATE)[0] == M0043
 
 
 # ---------------------------------------------------------------------------

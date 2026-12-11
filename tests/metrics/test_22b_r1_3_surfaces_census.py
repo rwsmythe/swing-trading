@@ -178,6 +178,21 @@ _ONE_HOP_CALLERS: dict[str, list[tuple[str, str, str]]] = {
             "an unvalidated night)",
         ),
         (
+            "swing/cli.py",
+            "nights = hypothesis_prefill.list_decision_nights(",
+            "PREFILL_DEGRADED (CLI journal correct-cohort-provenance, D108 "
+            "B4 / `L-RD-F14`: the CURRENT-registry label printed beside a "
+            "kind-3 dry run's and apply's as-of label, read after the "
+            "savepoint is unwound / the apply has committed; a raced read "
+            "prints PREFILL_UNAVAILABLE_TEXT in the label's place and the "
+            "dry run / apply proceeds -- the label is display only, never "
+            "written; any other Exception out of the read (on the apply, out "
+            "of the stored-row read too) is contained by "
+            "_contained_registry_label and its class name takes the label's "
+            "place, so the report prints in full; an interrupt propagates "
+            "(E17, `L-CHARC-U5`))",
+        ),
+        (
             "swing/web/routes/trades.py",
             "server_nights = list_decision_nights(",
             "PREFILL_REFUSED (web entry POST, decision-anchor server-stamp: "
