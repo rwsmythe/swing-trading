@@ -440,7 +440,7 @@ classification counts task-bearing. The context-depth column is the ORCHESTRATOR
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | `gpt-6-luna` / `medium` -- equals `~/.codex/fast.config.toml` | 0 | present, 97,704 | `NEW_CRITICAL_MAJOR_FOUND` (anchored count 2, the CLI's final-message echo; the other token 0) | 0 / 3 / 1 | R1-01 TB (contested, fail-safe), R1-02 TB (contested, fail-safe), R1-03 TB, R1-04 INSTR | 4 new / 0 reopened | 472,262 (OVER the 400K cap; orchestrator-read via `cell_depth.py`; the loop re-dispatched to a fresh cell at round 2) | `~/swing-data/review-transcripts/d108-plan/codex-review-r1.txt`, 382,593 bytes |
 | 2, attempt 1 -- NOT COUNTED | `gpt-6-luna` / `medium` -- equals the profile file | 0 (two timestamp-prefixed `codex_models_manager` "failed to refresh available models: request timed out" lines; not line-initial) | present, 36,111 | `NO_NEW_CRITICAL_MAJOR` (anchored 2; the other 0) -- UNDER A FINAL MESSAGE SAYING THE REVIEW WAS NOT COMPLETED | -- | -- | -- | -- | `~/swing-data/review-transcripts/d108-plan/codex-review-r2-attempt1-disqualified.txt`, 117,596 bytes |
-| 2 | `gpt-6-luna` / `medium` -- equals `~/.codex/fast.config.toml` | 0 | present, 97,545 | `NEW_CRITICAL_MAJOR_FOUND` (anchored 2, the CLI echo; the other token 0) | 0 / 1 / 0 | R2-01 NOT TB: premise false by reading (rejected); residual INSTR | 1 new / 0 reopened | | `~/swing-data/review-transcripts/d108-plan/codex-review-r2.txt`, 332,525 bytes |
+| 2 | `gpt-6-luna` / `medium` -- equals `~/.codex/fast.config.toml` | 0 | present, 97,545 | `NEW_CRITICAL_MAJOR_FOUND` (anchored 2, the CLI echo; the other token 0) | 0 / 1 / 0 | R2-01 NOT TB: premise false by reading (rejected); residual INSTR | 1 new / 0 reopened | 238,772 (ok; orchestrator-read via `cell_depth.py`) | `~/swing-data/review-transcripts/d108-plan/codex-review-r2.txt`, 332,525 bytes |
 
 Round-2 attempt 1 (disqualified, by this cell): all five mechanical assertions passed, the
 process exited, exit 0 measured, 16 seconds of run time. It ran ZERO commands (`grep -c '^exec$'`
@@ -614,3 +614,71 @@ round 2 reviews them.
 Round 2 has ZERO task-bearing findings: by the plan-stage protocol rule 4 the loop STOPS here
 (the first round with zero task-bearing findings). Running spend, counted rounds: 97,704 +
 97,545 = 195,249 tokens; the uncounted disqualified attempt added 36,111 (231,360 burned).
+
+### The orchestrator's rulings at the round-2 gate (author: the ORCHESTRATOR, 2026-12-11; recorded by this cell)
+
+1. Depth for round 2: 238,772 (orchestrator-read, `cell_depth.py`, flag ok).
+2. Round-2 assertions verified by the orchestrator on disk: `gpt-6-luna` / `medium`, `^ERROR` 0,
+   footer 1, `NEW_CRITICAL_MAJOR_FOUND` anchored 2 / `NO_NEW_CRITICAL_MAJOR` 0.
+3. R2-01: "your classification STANDS -- premise false by reading. I grepped tests/ and scripts/
+   for _latest_complete_evaluation_run_id myself: exactly two hits,
+   tests/trades/test_entry_populates_candidate_backlinks.py:5 (module docstring) and
+   tests/web/test_routes/test_phase13_t2_sb6c_t_a_6c_4.py:1618 (docstring); no import. NOT
+   task-bearing; not contested. The loop STOPS at round 2 under rule 4. No round 3."
+4. Round-2 attempt 1: "your disqualification is UPHELD (the void-token rule CHARC ruled for B
+   applies to a binding A round: a verdict under a final message saying the review was not
+   completed does not count). Keep the transcript where it is; count it as uncounted spend."
+5. Run the uncounted self-sweep now over the whole plan (SS-N, residuals of the loop's own
+   fixes, including any other place the ledger or plan calls a docstring an import), then the
+   single `docs(plan):` commit of the converged plan, the final ledger, and the final copies.
+
+**Convergence:** the loop stopped at round 2 (rule 4: the first round with zero task-bearing
+findings). Counted rounds 2. Spend: counted 97,704 + 97,545 = 195,249 tokens; uncounted (the
+disqualified round-2 attempt 1) 36,111; total 231,360.
+
+### Self-sweep after the loop (uncounted; SS-N, no Codex, no effect on convergence)
+
+Read over the whole plan for residuals of the loop's own fixes (round 1's LK4/LK4b/L2/L2b/E5/
+limitation 13/M8/B1 maps/D1 and SS-1..SS-6; round 2's A8/1.9), each checked against the code.
+- **SS-7** (TASK-BEARING in kind; the residual of round 1's LK4b and of A4): A4 has
+  `record_entry` call `resolve_trade_origin` at both derivation points, but LK4b still said
+  `derive_trade_origin` is what `record_entry` calls, and L3's race stub patches
+  `entry_mod.derive_trade_origin` by NAME (`tests/trades/test_22a_task9_entry_wiring.py:1291`):
+  after A4 that stub would never run (`returned` empty -> `IndexError`, loud, not vacuous).
+  Fixed: LK4b names `resolve_trade_origin(..., entry_date=req.entry_date,
+  named_candidate_id=_named(req))` and its `[0]`; 1.8 states `derive_trade_origin`'s full
+  signature; A4 changes the module-top import (`entry.py:29`) and rewrites the comments that
+  name `derive_trade_origin` as `record_entry`'s call (`:1236-1241`, `:2371`) and the docstring
+  `tests/trades/test_entry.py:255`, leaving kind 1's refusal text at
+  `cohort_provenance_correction.py:1174` untouched; L3 names both race tests (`:1309`,
+  `:1347`), the new patch target and the tuple handling. Read while fixing: the racing run
+  `_commit_a_newer_empty_run` is session 2026-07-27 = `FILL_SESSION` (`:1260-1265`;
+  `tests/_latch_probe_world_22a.py:37`), already AT the entry date, so L3's old "moves to a
+  same-session run" was unneeded: the world stays as it is.
+- **SS-8** (TASK-BEARING in kind; the residual of round 1's E5 rewrite): E5's racing run
+  "carries a newer narrow fire"; a narrow fire is a WATCH row, so a racing run ranking ABOVE the
+  D+1 skip run makes the last word `watch`, the watch arm's origin ignores membership (1.8), the
+  bucket-only pairing passes, and the named D fire is WRITTEN -- E5's expected refusal would not
+  hold. Fixed: E5's racing run ranks BELOW the skip run by `run_ts` (started earlier, committed
+  later), so the arm stays `resting_fire` and the named D fire leaves the offer (moved fire, or
+  a same-session-gate degrade to `off`; both refuse); the above-ranking case is stated as
+  limitation 13's, and limitation 13 gains that sentence.
+- **SS-9** (INSTRUMENT): LK4 said the resolver "runs identically on both arms"; "arm" is the
+  `EntryNight` term, so it now reads "both sides of that comparison".
+- **SS-10** (INSTRUMENT): 1.8 said `_ORIGIN_NIGHT_BUCKET` "pairs `watch` with `watch` on all
+  three non-off rows"; the aplus row pairs `pipeline_aplus` with `aplus`. Reworded.
+- **SS-11** (INSTRUMENT; a count without its method): A2's test list named seven files "found
+  by `grep -rn "derive_trade_origin("`"; that grep returns FOUR (`test_origin.py`,
+  `test_22a_task9_entry_wiring.py`, `test_cohort_provenance_derivation.py`,
+  `test_22a_task10_entry_route_ext2.py`). The other three (`test_22a2_cohort_readers.py`,
+  `test_decision_night_entry.py`, `test_22b_r1_3_surfaces_census.py`) call the PREFILL functions
+  and moved to A3, whose list is now `grep -rln "list_decision_nights\b\|lookup_active_recommendation_label" tests/`
+  = 8 files (A3's list had 3). Census row 1 also says `record_entry`'s two calls become
+  `resolve_trade_origin`.
+- **SS-12** (the docstring-called-an-import class, orchestrator-directed): `grep -n "an
+  import\|imports \|import)\|docstring"` over the plan and this ledger, every hit read. The
+  only import claim left is plan 1.1's "`entry.py` imports `origin` at module top", true at
+  `entry.py:29`. The new A4 sentence states that import's change. No docstring is called an
+  import anywhere else; EN-1 (corrected at round 2) was the one instance.
+
+Plan after the sweep: 868 lines (cap ~1,000).
