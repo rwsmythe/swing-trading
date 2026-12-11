@@ -475,6 +475,14 @@ DERIVATION_RULE_HISTORY: tuple[tuple[str, str], ...] = (
     # the guard hashes SOURCE. Appended, never edited.
     ("2026-11-12.1",
      "b8a4e795a1c0ff643dfccde8e8b8cf7ab02d684c7d7f15590d2bad38b6187a5d"),
+    # D108 A1 (plan 1.5 step 5): `_derive_last_fire`'s FINAL refusal raises
+    # `NoFireInWindowError`, a subclass of the surface's refusal, with its
+    # text unchanged, so the entry path can tell "no fire" from an unreadable
+    # row. Kind 2 is byte-identical in behaviour (its callers catch the base
+    # class; the message is the same); the guard hashes SOURCE. Appended,
+    # never edited; the three live rows keep their own versions.
+    ("2026-12-11.1",
+     "07eb54188c23fd92ad8986a09374cbf82dfa87e1a9309ffddcb5cefdaf5e3f61"),
 )
 DERIVATION_RULE_VERSION: str = DERIVATION_RULE_HISTORY[-1][0]
 DERIVATION_RULE_SOURCE_SHA256: str = DERIVATION_RULE_HISTORY[-1][1]
