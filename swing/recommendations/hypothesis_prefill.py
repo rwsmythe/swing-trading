@@ -76,8 +76,9 @@ def label_for_candidate(cand, *, registry, progress) -> str | None:
 
     The governance tripwire
     (``tests/integration/test_include_baseline_inventory_guard.py``) pins
-    the opt-in call sites by AST census, so the per-night lister and the
-    latest-night lookup both reach THIS function instead of adding a site.
+    the opt-in call sites by AST census, so the per-night lister reaches
+    THIS function instead of adding a site (its other caller, the
+    latest-night lookup, was deleted by D108).
 
     ``progress`` is a zero-argument callable returning the progress
     summaries, called only when the matcher returned something -- so the

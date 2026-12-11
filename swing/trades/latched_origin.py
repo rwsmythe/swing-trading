@@ -1,10 +1,13 @@
 """22-A -- the order<->mandate LINK, and the provenance it authorizes.
 
-THE ROOT THIS ARC CLOSES.  ``derive_trade_origin`` resolves a fill's cohort
-keys from ``_latest_complete_evaluation_run_id`` -- the latest complete run,
-NOT the run the operator acted on.  A ticker that drops off the screen between
-recommendation and fill therefore derives ``manual_off_pipeline`` with NULL
-keys even when a broker-validated latch order for the mandate EXISTS.  The
+THE ROOT THIS ARC CLOSES.  The ordinary chain
+(``origin.resolve_trade_origin``) resolves a fill's cohort keys from the ENTRY
+DATE's night -- the newest complete run whose action session is at or before
+the fill (D108) -- NOT from the run the operator acted on.  A ticker that drops
+off the screen between recommendation and fill therefore derives
+``manual_off_pipeline`` with NULL keys (unless the operator names an in-window
+fire on the resting arm) even when a broker-validated latch order for the
+mandate EXISTS.  The
 operator's own words: *"when I enter position after my order fires with the
 ticker not in the decision table that day, there is no clear entry for me to
 choose to indicate what cohort it belongs to."*
@@ -845,7 +848,7 @@ def envelope_is_canonical(raw: str | None) -> bool:
             "22-A: the fill envelope could not be DECODED, so the authority "
             "cannot say what it names; the reading is REFUSED and the entry "
             "records with honest-unset cohort keys rather than with the "
-            "latest run's candidate")
+            "ordinary chain's candidate (the entry date's night)")
         return False
     if not isinstance(payload, dict) or not objects:
         return True
@@ -2681,10 +2684,10 @@ def mandate_alive_at(
 #   neither flag                 -> the ORDINARY path, byte-identical to main
 #
 # WHY SUPPRESSION RATHER THAN FALLBACK (S2.6.4).  For a ticker that is `aplus`
-# in today's LATEST run the ordinary chain would write `pipeline_aplus` plus
-# TODAY's candidate -- a DIFFERENT candidate from the mandate we know this fill
-# came from.  Silent-wrong, not honest-NULL, and exactly what RD's trade-25
-# standard forbids.
+# on the entry date's night (D108) the ordinary chain would write
+# `pipeline_aplus` plus that night's candidate -- a DIFFERENT candidate from
+# the mandate we know this fill came from.  Silent-wrong, not honest-NULL,
+# and exactly what RD's trade-25 standard forbids.
 # ---------------------------------------------------------------------------
 def resolve_latched_provenance(
     conn,
@@ -2727,8 +2730,9 @@ def resolve_latched_provenance(
             "envelope BY CONSTRUCTION, and its envelope is ABSENT (%r); no "
             "production writer produces that pair, so the envelope was "
             "stripped, tampered with or corrupted. The entry records with "
-            "honest-unset cohort keys rather than with the latest run's "
-            "candidate -- attributing it from a timing coincidence would be "
+            "honest-unset cohort keys rather than with the ordinary chain's "
+            "candidate (the entry date's night) -- attributing it from a "
+            "timing coincidence would be "
             "exactly the misattribution this surface exists to prevent. "
             "WARRANTS INVESTIGATION",
             req.ticker, getattr(req, "fill_origin", None), envelope)

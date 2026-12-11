@@ -1614,8 +1614,8 @@ def test_f3_codex_r1_major3_record_entry_candidate_id_via_pe_chain(
 ):
     """Codex R1 MAJOR #3 closure: when pattern_evaluation_id is non-NULL,
     candidate_id resolves via the PE row's pipeline_run_id →
-    pipeline_runs.evaluation_run_id chain (NOT via
-    _latest_complete_evaluation_run_id).
+    pipeline_runs.evaluation_run_id chain (NOT via the entry date's
+    ``default_night``, D108).
 
     Plant pipeline run #1 with PE + candidate for ticker T; complete a
     NEW pipeline run #2 with a different candidate for T; submit entry

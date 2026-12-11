@@ -33,20 +33,6 @@ class EntryPath(StrEnum):
     CLI_MANUAL = "cli_manual"
 
 
-def _latest_complete_evaluation_run_id(conn: sqlite3.Connection) -> int | None:
-    """Return the evaluation_run_id of the most-recent COMPLETE pipeline run.
-
-    Returns None when no pipeline run has reached state='complete' with a
-    non-NULL evaluation_run_id (legacy pre-0006 rows, or a fresh DB).
-    """
-    row = conn.execute(
-        "SELECT evaluation_run_id FROM pipeline_runs "
-        "WHERE state = 'complete' AND evaluation_run_id IS NOT NULL "
-        "ORDER BY finished_ts DESC, id DESC LIMIT 1"
-    ).fetchone()
-    return int(row[0]) if row and row[0] is not None else None
-
-
 # ---------------------------------------------------------------------------
 # D108 -- THE ENTRY NIGHT, relative to the FILL (plan section 1).
 #

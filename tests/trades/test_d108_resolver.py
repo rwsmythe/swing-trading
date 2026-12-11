@@ -4,9 +4,9 @@
 judged against: the newest COMPLETE run whose action session is at or before
 the entry date (brief section 1), never "the latest run at typing time".
 
-PRE-FIX (on `5bc1e693`): every reader called
-`origin._latest_complete_evaluation_run_id`, which returns the newest complete
-pipeline row by `finished_ts` whatever the entry date -- in W0 that is eval 219
+PRE-FIX (on `5bc1e693`): every reader called origin's latest-complete-run
+helper (deleted by D108 A8), which returned the newest complete pipeline row
+by `finished_ts` whatever the entry date -- in W0 that is eval 219
 (the D+1 skip run), so trade 31's entry offered nothing and recorded
 `manual_off_pipeline` with NULL keys. `resolve_entry_night` did not exist, so
 each test here was RED by `ImportError` before A1.
@@ -53,7 +53,7 @@ def _ids(rows) -> list[int]:
 
 # --- R1 ------------------------------------------------------------------
 def test_r1_the_last_word_is_the_run_at_or_before_the_entry_date(tmp_path):
-    # PRE-FIX: _latest_complete_evaluation_run_id -> 219 (the D+1 skip run).
+    # PRE-FIX: the latest-complete-run helper -> 219 (the D+1 skip run).
     conn = fresh_db(tmp_path)
     build_w0(conn)
     night = resolve_entry_night(conn, ticker=MGNI, entry_date=D)
