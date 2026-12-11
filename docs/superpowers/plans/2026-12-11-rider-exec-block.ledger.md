@@ -43,3 +43,9 @@ Over all 99 real Codex transcripts under `~/swing-data/review-transcripts/` (2,5
 - Suite on the cell's final head `d800136e`: 16576 passed, 13 skipped (`suite-final.txt`, read by tail).
 - Reviewer A, one counted round, `strong`: banner `model: gpt-6.1-sol`, `reasoning effort: high`; `^ERROR` 0; anchored `^tokens used` 1; the only line-initial verdict is `NO_NEW_CRITICAL_MAJOR` (lines 504, 511; the double print is the 0.152.1+ behaviour); `r1.exit` exit=0. Findings: none. `tokens used` 24,571. Converged.
 - Cell corpus re-measurement covered `.txt` under the evidence root, 81 files / 2,258 status lines, 0 rejected; agrees with the orchestrator's 99 / 2,555 / 0.
+
+### Reviewer B (orchestrator's, codex-auto-review form, required: item 2 is in `swing/`)
+
+- Run: `codex exec -p fast -c model_reasoning_effort=high -s read-only` in the rider worktree, prompt + `git diff -U12 39b19606..d800136e` on stdin (`~/swing-data/review-transcripts/rider-exec-block/reviewer-b/`: `b-prompt.md`, `b-diff.txt`, `run_b.sh`, `b-review.txt`, `b-exit.txt` exit=0 finished 2026-12-11T23:26:22Z, codex-cli 0.170.0).
+- Assertions: first banner `model: gpt-6-luna`, `sandbox: read-only`, `reasoning effort: high`; the LAST `^tokens used` footer 39,425 (line 1290) with no exec/codex marker after it; line-initial verdicts only `NO_NEW_CRITICAL_MAJOR` (1289, 1307); 4 exec blocks (repo reads: the zero-read rule is satisfied). The second banner (709, `gpt-6.1-sol`), the earlier footer (724, 36,182) and the one `^ERROR` line (721) are `tests/scripts/test_codex_cell.py`'s `BANNER` fixture printed inside an exec block while B read the test file: not this run's.
+- Claims (a)-(f) all MET with file:line; findings: none; the declared residual named as a re-find. **Clean.**
