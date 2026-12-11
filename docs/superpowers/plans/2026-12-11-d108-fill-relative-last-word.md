@@ -3,6 +3,9 @@
 **Brief:** `docs/phase22-d108-fill-relative-last-word-dispatch-brief.md` (sections 0-7; section 7 RULED IN).
 **Base:** `5bc1e693` (the rules were read on `main` at that SHA). Code anchors below were re-read at `5bc1e693`.
 **Ledger (rulings verbatim, reasoning, encoding notes, review rounds):** `docs/superpowers/plans/2026-12-11-d108-fill-relative-last-word.ledger.md`.
+**Plan-stage reviews (after the plan's commit; ledger section 8):** CHARC PASS with C-1..C-3,
+RD PASS with two required tests and C-1 ruled "no fire"; landed here by replacement
+(`L-RD-C1`, `L-CHARC-C2`, `L-CHARC-C3`, R8a/R8b, R9, S4a/S4b, S9b), no new counted round.
 **Premise census of record:** `~/swing-data/review-transcripts/d108-plan/round0-packet.md` (round 0, no Codex).
 
 This plan is a task ladder and a test roster. Every design question in it is ruled; the
@@ -99,9 +102,19 @@ now bounded by `D`).
 **1.5 The bounded fire** (`_bounded_watch_fire`, one function; `L-RD-F3`, `L-F5`,
 `L-FOLLOW-6`). For `(ticker, D)`:
 1. `last = cohort_provenance_correction._derive_last_fire(conn, ticker=, fill_session=D)`
-   (kind 2's walk, unchanged);
-2. the row's bucket must be `watch`, else no fire (an `aplus` last fire is OUT, `L-RD-F3`
-   (iii) = (a));
+   (kind 2's walk, unchanged and BUCKET-BLIND: it discards `list_candidates_for_ticker`'s
+   bucket and stops at the first window row with exactly one as-of narrow match);
+2. the row's bucket must be `watch`, else NO FIRE: the walk does not continue past a
+   non-watch stop (`L-RD-C1`). Read (CHARC C-1 (i); RD's premise confirmed):
+   `_as_of_narrow_matches` hands the matcher `fetch_candidate_by_id(...).candidate`, whose
+   `bucket` is the STORED `candidates.bucket` (`candidates.py:180-226`), with
+   `include_baseline` False (`cohort_provenance_correction.py:1731-1735`), so only the four
+   narrow rules run, each testing the bucket first (`hypothesis.py:252-298`, `:353-358`).
+   Per bucket: `aplus` CAN stop the walk (H1/H4) -> no fire (OUT, `L-RD-F3` (iii) = (a));
+   `watch` CAN (H2/H3) -> the fire; `skip`, `excluded`, `error` CANNOT, whatever criteria
+   they carry, so the walk passes them. The one non-watch stop is an aplus row. (A non-watch
+   row whose rungs 16-17 cannot be read still REFUSES the walk: step 5's degrade, not a
+   stop.);
 3. its evaluation run must be among the FIRST `WATCH_FIRE_WINDOW_ROWS` complete runs of
    1.2, else no fire (RD's bound; `L-ENC-IC4`);
 4. keys = `derive_cohort_keys_for_fire(..., gate=_same_session_creation_order_gate(((fire
@@ -230,7 +243,7 @@ report the measured list.
   final refusal (text unchanged); nothing else in kind 2 moves.
 - Lazy imports only (`entry`, `cohort_provenance_correction`, `hypothesis_prefill` for the
   constant) -- no module-top import cycle.
-- Tests: R1-R15.
+- Tests: R1-R15 (with R8a, R8b).
 
 ### A2 -- the origin (`swing/trades/origin.py`)
 - `resolve_trade_origin` and `derive_trade_origin` per 1.8; module docstring rewritten to
@@ -378,11 +391,13 @@ report the measured list.
     a sector row (a label is non-empty only with a default night, so the offer covers it).
 - The resting-arm "none" choice (`L-ENC-IC2`): when `decision_candidate_id.strip() == "none"`
   and `resolve_entry_night` for the submitted date is on `resting_fire`, the decision anchor is
-  treated as ABSENT (today's anchor-absent path: no verdict, the posted hidden label -- empty
-  on that arm -- stands). On any other arm the ladder runs as today (rung (d) refuses the
-  non-integer choice). Naming the fire goes through the ladder unchanged.
+  treated as ABSENT (no verdict) AND the route passes `hypothesis_label=None` to
+  `record_entry` whatever `hypothesis_label` was posted (`L-CHARC-C2`: empty by construction
+  at GET is not empty at POST; a stale or altered form can post one). On any other arm the
+  ladder runs as today (rung (d) refuses the non-integer choice). Naming the fire goes
+  through the ladder unchanged. The pre-arc anchor-absent (off-pipeline) path is unchanged.
 - The decision re-derivation (`:2002`) passes `entry_date=entry_date`.
-- Tests: W1-W12, D1-D9.
+- Tests: W1-W14 (with W4b), D1-D9.
 
 ### A7 -- the CLI (`swing/cli.py`, `trade_entry_cmd`)
 - Exactly ONE night read per invocation: `list_decision_nights(conn, ticker=,
@@ -554,7 +569,7 @@ In the same commit:
   (`tests/trades/test_cohort_provenance_watch_fire.py`): an unset trade is now
   `watch_fire_fill_unset`'s shape (and `fill_unset_provenance`'s for an aplus record). No other
   kind-2 byte changes; `derive_cohort_keys_for_fire` is UNCHANGED (`L-C2` choice).
-- Tests: S1-S16.
+- Tests: S1-S16 (with S4a, S4b, S9b).
 
 ### B3 -- the reader (`read_provenance_corrections` and its helpers)
 - `:4183` origin/bucket expectation and `:4500` recommendation-snapshot dispatch move to the
@@ -613,14 +628,16 @@ correction 3's shape. **W7** = section 7: session D `watch` with the narrow fire
 | R3 weekend / holiday entry date | Fri run, Sat entry | n/a | last word = Friday-session run |
 | R4 aplus-after-watch on the entry date (F6 = A) | D-1 watch, D aplus, D+1 watch | old offer reads D+1 (watch nights) for every D | entry D: arm `aplus`, offered aplus only; entry D+1: `watch`, aplus row excluded |
 | R5 absence is the resting arm (RD) | D watch+fire, D+1 complete with NO row | n/a | arm `resting_fire`, offered = (fire,), default None |
-| R6 skip is the resting arm | W7 | n/a | `resting_fire`, fire = D row, label = as-of label |
-| R7 excluded and error buckets | W7 with D+1 `excluded` / `error` | n/a | `resting_fire` |
+| R6 skip is the resting arm | W7; the D+1 skip row carries the REAL criteria of live skip candidate 22199 (eval 219; non-pass {proximity_20ma, tightness, vcp_volume_contraction}, an H3 shape a bucket-blind matcher would stop on; 2,231 live skip rows have such a shape) | n/a | `resting_fire`, fire = D row, label = as-of label |
+| R7 excluded and error buckets | W7 with D+1 `excluded` / `error` as the emitter writes them (`orchestration.py:265-293`: `criteria=()`, pivot/stop None; live 429 of 429 excluded and 46 of 46 error rows carry no criteria); a counterfactual variant plants the D row's H2 criteria on the excluded row | n/a | `resting_fire`, fire = the D row, in every variant |
 | R8 THE BOUND | fire at run k; ticker absent 5 complete runs; skip at D; fire still in the ticker's 5 newest rows | n/a | arm `off`, offered () -- an unbounded (ticker-row) window would offer it |
-| R9 aplus last fire under skip | D aplus (H1 match), D+1 skip | n/a | `off` (F3 (iii) = (a)) |
+| R8a THE BOUND'S EDGE, inside (RD test 1) | newest first: D skip = run 1, runs 2-4 complete without the ticker, the fire (watch, one narrow match) = run 5; the fire is the ticker's 2nd newest row; arithmetic in the test comment | n/a | `resting_fire`, offered = (fire,), default None -- a bound of FOUR runs fails |
+| R8b THE BOUND'S EDGE, outside (RD test 1) | as R8a with FOUR ticker-less runs between (fire = run 6); the ticker-row window identical (the fire still the 2nd newest row), so only the run bound moves | n/a | `off`, offered () -- a bound of SIX runs fails |
+| R9 aplus last fire under skip, an older watch fire behind it (RD test 2) | D-1 watch (one narrow match, H2), D aplus (one narrow match, H1), D+1 skip (real criteria); entry D+1 | n/a | `off`, nothing offered -- a walk continuing past the aplus row would offer the D-1 fire (F3 (iii) = (a), `L-RD-C1`) |
 | R10 no narrow fire in window | D watch rows with zero narrow matches, D+1 skip | n/a | `off` -- a fire test of "any watch row" would offer them |
 | R11 degrade (F8 = D) | W7 + a newer window row in an eval run with NO complete pipeline row (packet D4 shape) | n/a | `off`, `degrade_note` = the walk's refusal text, no raise |
 | R12 malformed date never raises | `entry_date="2026-13-40"` and `"2026-12-10T16:00"` | n/a | `off`, `entry_date` None, note set |
-| R13 same-session re-run after the fill (F2 note) | two complete runs session D, the later marks the ticker `excluded`, fire on D-1 | n/a | last word = the later run; `resting_fire` |
+| R13 same-session re-run after the fill (F2 note) | two complete runs session D: the earlier carries the ticker `skip` (22199's real criteria), the later `excluded` as the emitter writes a held name (`notes='open position'`, `criteria=()`); fire on D-1 | n/a | last word = the later run; `resting_fire`, fire = the D-1 row |
 | R14 `with_fire` on the watch arm (B) | W0 | n/a | `fire` = the D row only when `with_fire=True`; None otherwise |
 | R15 no fire is not a degrade | a ticker with NO candidates rows; a ticker whose rows have zero narrow matches | n/a | arm `off`, `degrade_note` None (a base-class catch would set a note); kind 2's walk still raises the identical text, `isinstance(..., CohortProvenanceCorrectionError)` |
 
@@ -670,6 +687,7 @@ correction 3's shape. **W7** = section 7: session D `watch` with the narrow fire
 | W2 parity (THE RULE) | POST before D+1 exists vs after | W0 | before: watch keys; after: NULL keys | identical (origin, candidate, label) |
 | W3 D106 mirror | POST | P2 world | candidate D+1, origin watch | `manual_off_pipeline`, NULL keys |
 | W4 W7, "none" posted | POST | W7 | NULL keys (no chooser) | NULL keys, `manual_off_pipeline` -- an implementation defaulting to the fire would attach it |
+| W4b W7, "none" with a non-empty hidden `hypothesis_label` posted (`L-CHARC-C2`) | POST | W7 | rung (d) 400 ("choice 'none' is not an integer"), nothing written | recorded, `manual_off_pipeline`, label NULL, candidate NULL -- an implementation letting the posted label stand writes it |
 | W5 W7, fire named | POST | W7 | 400 "no longer offered", nothing written | origin `pipeline_watch_manual` (hyp-recs: `_hyp_recs`), candidate = fire, label = as-of, PE NULL |
 | W6 absence, fire named | POST | R5 world | 400, nothing written | keys as W5 |
 | W7 bound refusal at POST | POST naming the stale fire | R8 world | 400 | 400 "no longer offered"; nothing written |
@@ -735,11 +753,14 @@ the 22-A latch suites, the kind-2 and D102 suites, and
 | S2 resting arm (W7 filled D+1) | apply | refused (a) | admitted, fire = D row |
 | S3 absence (R5 world filled D+1) | apply | refused | admitted |
 | S4 bound (R8 world) | apply | refused | refused by the SAME predicate as R8/W7 ("no bounded watch fire ...") |
+| S4a bound edge, inside (R8a world, filled on D; RD test 1, B's half) | apply | refused | admitted, fire = the run-5 row |
+| S4b bound edge, outside (R8b world, filled on D; RD test 1, B's half) | apply | refused | refused by the same predicate as R8b |
 | S5 intent | standard-intent unset trade | refused (a) | refused (intent) |
 | S6 fill session != `trades.entry_date` | planted divergence | refused (a) | refused (the date) |
 | S7 cited != derived fire | cite D-1 | refused (a) | refused naming the derived fire |
 | S8 latched fill | 22-A latch world, unset trade | refused (a) | refused (latch rung) |
 | S9 aplus arm | last word aplus at the fill | refused (a) | refused (kind 1's shape) |
+| S9b aplus stop with an older watch fire (R9 world, filled D+1; RD test 2, B's half) | apply citing the D-1 fire | refused (a) | refused (no fire: the walk stops on the aplus row) |
 | S10 applied origin is never `keys.trade_origin` (`L-C2` pin, B) | S1 | n/a | applied origin `pipeline_watch_manual` != `pipeline_aplus` |
 | S11 SELECT-first after apply | replay S1 with the same id, `reason=None` | n/a | the existing id; detected kind printed from the stored row (kind 3), not re-detected as kind 2 |
 | S12 kind 2 unchanged | correction 3's world | admitted as kind 2 | admitted as kind 2, every column byte-equal to the pre-arc result |
@@ -843,7 +864,13 @@ pass with zero repo reads, or a verdict under a final message saying the review 
 completed, does not satisfy the gate). Merge form per the recipe (`--no-ff` once the ledger
 or a ruling cites branch SHAs).
 
-**Package A witness (operator, real browser, step by step, UNSEEDED; brief A5):** open the
+**Package A witness (operator, real browser, step by step, UNSEEDED; brief A5):** FIRST
+(`L-CHARC-C3`) the running `swing web` is STOPPED (port verified free, no straggler
+`swing.cli web` process) and RESTARTED from the main checkout on A's merged code; a server
+started before the merge would witness the old form. `swing web` has no commit readout (read:
+no git/sha surface under `swing/web/`), so the witness records `git rev-parse HEAD` of the
+checkout the server was started from, at restart, and that the served form's source carries
+`name="decision_entry_date"`, which only A's code emits. Then open the
 entry form for a ticker whose newest night is skip and whose night before fired, or type a
 backdated entry date for such a session and submit once to see the date-changed 400 with the
 recomputed offer (the stated cost, section 6 item 5); the night is offered. If a section-7

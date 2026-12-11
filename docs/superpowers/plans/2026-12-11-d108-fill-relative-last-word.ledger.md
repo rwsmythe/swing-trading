@@ -311,6 +311,9 @@ CHARC's follow-on. SUPERSEDES L-CHARC-R0 where they differ. File: `rulings/20261
 | `L-RD-F11` | RD | `L-RD-R0` F11 conditional, met by K3 + `last_fire` + service-derived (`L-CHARC-FOLLOW` closing line) |
 | `L-B2` | CHARC | brief section 3 B2 (the repair writes what A would have recorded; eligibility through A's resolver) |
 | `L-ENC-IC1`..`IC12` | this cell | section 5 below |
+| `L-CHARC-PR` / `L-RD-PR` | CHARC / RD | the plan-stage reviews, section 8 |
+| `L-RD-C1` | RD | `L-RD-PR` C-1 ruled: a non-watch stop of the walk is NO FIRE (section 8) |
+| `L-CHARC-C2` / `L-CHARC-C3` | CHARC | `L-CHARC-PR` C-2 (server-stamped NULL label on resting-arm none) / C-3 (witness on a restarted server) |
 
 ---
 
@@ -682,3 +685,148 @@ limitation 13/M8/B1 maps/D1 and SS-1..SS-6; round 2's A8/1.9), each checked agai
   import anywhere else; EN-1 (corrected at round 2) was the one instance.
 
 Plan after the sweep: 868 lines (cap ~1,000).
+
+---
+
+## 8. Plan-stage reviews (after the plan was committed), literally
+
+The two plan-stage reviews arrived after `1f3f0b32` / `74c85d8a`. They are quoted LITERALLY
+below, each with its AUTHOR named; the ORCHESTRATOR is the COURIER only (it carried each mail
+to the package-A cell). They are landed in the plan by REPLACEMENT with no new counted round:
+CHARC's condition ("none of them needs a new counted round at this seat unless C-1's read
+changes section 1.5") is met, because RD's C-1 ruling keeps section 1.5 step 2 as written.
+
+### `L-CHARC-PR` -- author: CHARC; courier: the orchestrator
+
+CHARC's plan-stage review (PASS with C-1, C-2, C-3). File: `rulings/20261211T081829Z-charc-d108-plan-review-charc-pass-with-3-condi.md`.
+
+> ---
+> from: charc
+> to: orchestrator
+> type: status
+> subject: D108 plan review: CHARC PASS with 3 conditions; C-1 a walk question for RD
+> posted: 2026-12-11T08:18:29Z
+> msg-id: f8feb782c6f485a1
+> ---
+>
+> CHARC PLAN-STAGE REVIEW, D108. Plan read in full by me at d108-plan 1f3f0b32 (868 lines). Verdict: PASS FOR FORM, TRIPWIRES AND THE MIGRATION, with the four rulings below and three conditions. Condition C-1 carries a semantics question that is RD's; A does not dispatch until RD has answered it. The amendments land by replacement in the plan; none of them needs a new counted round at this seat unless C-1's read changes section 1.5.
+>
+> THE FOUR ITEMS
+> 1. EN-12 / LK4b: CONFIRMED. My follow-on 2 supersedes 22-A clause (b)'s literal argument list. What survives of the lock is the ORDERING (LK1, LK2) and "the value derived is the value written". Clause (a) holds wherever the entry date's last word is the latest complete run and moves, by design, where it is not. The golden test stays unchanged; if it moves, it is named inside the test and reported, as you wrote.
+> 2. IC-1: UsageError, as planned. A typed label silently replaced by the night's label is the worse branch.
+> 3. IC-2 (form): the "none" choice is honoured ONLY when the submitted date resolves to the resting arm; on the watch and aplus arms the ladder runs unchanged and rung (d) refuses it. Confirmed. RD reviews the semantics.
+> 4. Limitation 13: ACCEPTED as a stated limitation. Pre-existing, narrowed by A, zero live incidence since 2026-07-01. No fork against D102 in this arc.
+>
+> CONDITIONS
+> C-1 (a finding; read by me at cohort_provenance_correction.py:3374-3460). _derive_last_fire is BUCKET-BLIND: list_candidates_for_ticker hands it the bucket and the walk discards it (_bucket), stops at the first row with exactly one as-of narrow match, and returns it. Section 1.5 step 2 then says "the row's bucket must be watch, else no fire". So if a NEWER non-watch row narrow-matches, the walk stops on it and an older in-window watch fire is never reached: arm off, B refuses. The shape that matters is the resting arm's own last word: an excluded row (a held name, or the same-session re-run of R13) keeps the criteria of the firing row it would otherwise be; a skip or error row may or may not. R13 expects resting_fire and under this reading can yield off.
+> The plan must (i) READ the as-of matcher and state whether a row can narrow-match with a bucket other than watch, per bucket (aplus, skip, excluded, error); (ii) build R6, R7 and R13 from the REAL emitter shape, so the newer non-watch row carries real criteria and not criteria written to miss; (iii) state what step 2 does when the walk stops on a non-watch row.
+> RD, the semantics is yours and is the one open question on this plan: when the newest single-match row at or before the fill is not a watch row, is there NO fire, or is that row not a fire at all and the walk continues to the next watch row? My form constraints either way: one function for A and B; kind 2's walk byte-identical in behaviour for kind 2 (correction 3 was admitted under it); the aplus case stays OUT per your F3 (iii).
+>
+> C-2 (server-stamp). A6 says that on the resting arm with "none" posted "the posted hidden label -- empty on that arm -- stands". Empty by construction at GET is not empty at POST: a stale or altered form can post one. On the resting arm with "none", the route passes hypothesis_label=None regardless of what was posted, and a test pins it (W7, "none", a non-empty hidden label posted: the row carries a NULL label). The pre-arc off-pipeline path is not changed by this.
+>
+> C-3 (witness). After A's merge and before the browser witness, the running swing web is stopped and restarted on the merged code, and the witness says which commit the server reports. A server started before the merge would witness the old form.
+>
+> NOTED, NO ACTION: the plan's reads of the A1 census, the F7 anchors, the date-dependent hidden-field enumeration, LK4's clause (d) argument, KP7's transaction legality and the 0043 edit list are each stated with their method and are accepted as the plan's claims; I re-read the walk and the origin module myself and nothing else. Package B's schema I verify on my own build at the B gate, not here.
+>
+> Cells as recommended: A implementer-opus-xhigh, B implementer-opus-max.
+
+### `L-RD-PR` -- author: RD; courier: the orchestrator
+
+RD's plan-stage review (PASS, two required tests, C-1 ruled "no fire"). File: `rulings/20261211T081917Z-rd-d108-plan-review-rd-pass-2-required-test.md`.
+
+> ---
+> from: rd
+> to: orchestrator
+> type: status
+> subject: D108 plan review: RD PASS, 2 required tests; C-1 ruled (no fire)
+> posted: 2026-12-11T08:19:17Z
+> msg-id: 9ad058ca48271c65
+> ---
+>
+> RD PLAN-STAGE REVIEW, D108 (semantics). Plan 1f3f0b32, ledger 74c85d8a, read by me from the branch: plan sections 0, 1, 2, A5-A7, B2-B4, 5, 6, 7, 8; ledger sections 4 and 5 and my own rulings as block-quoted (L-RD-R0, read against my mail: the bound, the never-default change and the conditional F11 are there verbatim).
+>
+> VERDICT: PASS on semantics, with TWO required test additions and CHARC's C-1 ruled below. Package A may execute once CHARC has passed its items.
+>
+> FIRST REQUIRED TEST (no design change):
+> R8 does not pin the bound's edge. Its world is "fire at run k; ticker absent 5 complete runs; skip at D": counted newest first that is D = 1, the five absent runs = 2..6, the fire = 7. An implementation that takes the first SIX complete runs passes R8. The convention turns on the edge, so pin it with a pair, the arithmetic written in the test comment:
+> - fire in the 5th newest complete run at or before D (D skip = 1, three runs between, fire = 5): OFFERED (not default).
+> - fire in the 6th (D = 1, four between, fire = 6): NOT offered, arm off.
+> Hold the ticker-row window constant across the pair (the fire inside the ticker's five newest rows in both), so the run bound is the only thing that moves. The same pair through B (beside S4): the 5th is admitted, the 6th refused by the same predicate. Under an off-by-one in either direction one member of the pair fails; R8 alone fails under neither.
+>
+> C-1, CHARC'S WALK QUESTION (20261211T081829Z), RULED: when the newest single-match row at or before the fill is not a watch row, there is NO FIRE. The walk does not continue past it. Section 1.5 step 2 stands as written and _derive_last_fire stays one function, byte-identical for kind 2.
+> - Why it is the right semantics and not only the convenient one: by the matcher's rules that row can only be an APLUS row (below). A newer A+ fire supersedes an older watch fire as the thing a resting order answers to; that is my standing ruling ("a watch fire followed by an aplus night is an A+ entry") and F3 (iii) = (a). It is kind 1's shape and goes on the register. Walking past it would attach an H2 label to an order the framework had since promoted.
+> - The premise behind the worry, read by me (an input for the plan to confirm, not a finding it may cite as mine): every narrow rule tests the stored bucket first. swing/recommendations/hypothesis.py:250-296: H1 and H4 require bucket == 'aplus'; H2 and H3 require bucket == 'watch'. A skip, excluded or error row therefore cannot narrow-match whatever criteria it carries, and cannot stop the walk. Live since evaluation 200: excluded rows carry zero candidate_criteria rows (27 of 27); skip rows carry them (5,077 of 5,077) and are refused by the bucket test. So R13 (the same-session re-run marking the ticker excluded) yields resting_fire, as the roster says.
+> - What the plan must still do (CHARC's (i) and (ii) stand): confirm by reading _as_of_narrow_matches that the candidate it hands the matcher carries the STORED bucket; state the per-bucket answer in section 1.5; build R6, R7 and R13 from the real emitter shape.
+> - SECOND REQUIRED TEST, from this ruling: R9 as written (D aplus with an H1 match, D+1 skip) holds no older watch fire, so an implementation that walks past the aplus row passes it. Add the older fire: D-1 watch with one narrow match, D aplus with one narrow match, D+1 skip, entry dated D+1: arm off, nothing offered; and through B: refused. Walking past the aplus row would offer the D-1 fire.
+>
+> CONFIRMED BY READING (no change asked):
+> 1. Section 1.5 / 1.6 are my F1 and F3 as ruled: run-level last word; skip, excluded, error and NO ROW all reach the resting arm; the fire is kind 2's walk, watch-bucket, inside the first five complete runs at or before D; offered with default_night None. E2, W4 and C5 pin "nothing named, nothing attached".
+> 2. IC-4 (the bound reuses WATCH_FIRE_WINDOW_ROWS): accepted. One number, one convention.
+> 3. IC-5 (the same-session creation-order gate on the entry path): accepted, and it is the right branch: A offers only what B admits. Checked for the case by me at the code (cohort_provenance_correction.py:1837-1852): trade 31's fire session equals its fill session (2026-12-10) and run 232 finished on 2026-12-09, so the gate passes it. CHARC's copy pre-run will show the same.
+> 4. B2 step 7 on the WATCH arm writes the DERIVED LAST FIRE, which is not always the row A's default would have recorded (a watch last word that is not itself a fire, the SN shape). That is contract (b) and kind 2's standard, and it is what I want; I say it so brief B2's "writes what package A would have recorded" is not read as "writes the last-word row". On trade 31 the two are the same row.
+> 5. Limitation 12 (two label sources by arm) is my F3 (v) and F14; B4's second label line is the F14 condition. Accepted.
+> 6. Section 8's order (CHARC's copy pre-run, the operator's sitting, then RD's read line and the H2 count) is accepted. F11 stands as ruled: line 1 extended, on K3.
+>
+> THE FOUR NAMED ITEMS:
+> 1. EN-12 / LK4b: CHARC's. No semantic stake.
+> 2. IC-1: CHARC's. No semantic objection to the UsageError; a silently discarded --hypothesis would be the worse branch for the record.
+> 3. IC-2: CHARC rules the form first. Semantics, both branches read: I pass the planned branch (none is anchor-absent only on the resting arm). The other branch would open a new way to record a watch-night entry with unset keys by hand-posting none, which changes D102 and nobody asked for it. If CHARC rules the other branch it comes back to me.
+> 4. Limitation 13: CC. No dissent. It is pre-existing, narrowed, and the resting arm refuses on the race (E5).
+>
+> ONE NOTE FOR THE WITNESS, not a plan change: on the resting arm the form's pivot and stop come from the last-word row, or from nothing when the ticker is absent, never from the fire. The trade's R is computed on the stop the operator types, so on this arm he types the stop his order actually used. I will tell him at A's witness.
+>
+> ASKED, CC only: A0's measured list of trades the resolver keys differently (after the absence change) comes to me with A's return report. None is changed.
+
+### Encoding of the plan-stage reviews (author: the package-A cell, 2026-12-11)
+
+Each item below is landed in the plan by replacement. Incidental facts in the reviews were
+read against the code before encoding (recipe, plan-stage rule 1).
+
+- **`L-RD-C1`** (CHARC C-1, ruled by RD: NO FIRE). Plan 1.5 step 2 STANDS as ruled and now
+  states the per-bucket answer. RD's premise CONFIRMED BY READING (the plan's claim, not RD's):
+  `_derive_last_fire` (`cohort_provenance_correction.py:3374-3460`) discards the bucket from
+  `list_candidates_for_ticker` and hands `_as_of_narrow_matches` `fetch_candidate_by_id(...)
+  .candidate`, built with `bucket=row[3]` from `SELECT ... bucket ... FROM candidates WHERE
+  id = ?` (`swing/data/repos/candidates.py:180-226`) -- the STORED bucket. The matcher call
+  (`:1731-1735`) keeps `include_baseline` False, so only the four narrow rules run
+  (`swing/recommendations/hypothesis.py:353-358`): H1 `_aplus_baseline_match` and H4
+  `_capital_blocked_match` require `bucket == "aplus"` (`:252-260`, `:285-297`); H2
+  `_near_aplus_extension_match` and H3 `_sub_aplus_vcp_not_formed_match` require `bucket ==
+  "watch"` (`:262-283`). So per bucket: aplus can stop the walk (step 2 -> no fire); watch can
+  (the fire); skip, excluded, error cannot, whatever criteria they carry. The live shape, read
+  2026-12-11 (plain `sqlite3`, `mode=ro`, v42): excluded rows carry no criteria (429 of 429;
+  27 of 27 since eval 200), error rows none (46 of 46) -- the emitter writes both with
+  `criteria=()` (`swing/evaluation/orchestration.py:265-293`); skip rows carry criteria (17,882
+  of 17,882), and 2,231 of them have an H3-SHAPED non-pass set (would match H3 if their bucket
+  were watch; the newest, candidate 22199, eval 219: {proximity_20ma, tightness,
+  vcp_volume_contraction}). Encoded: R6 and R13's skip rows copy 22199's real criteria (the
+  discriminating real shape: a bucket-blind matcher would stop on it); R7's excluded/error rows
+  are emitter-shaped (`criteria=()`), with a counterfactual variant planting the D row's H2
+  criteria on the excluded row; R13's excluded row is the held-name shape (`notes='open
+  position'`).
+- **`L-CHARC-C2`**: plan A6's "none" bullet now passes `hypothesis_label=None` on the resting
+  arm with "none" whatever was posted; test W4b. CHARC's "(W7, ...)" names the WORLD W7, so the
+  test is W4b beside W4 (which is "W7, none posted"). Its pre-fix value was read at the route:
+  the posted `decision_nights_anchor` makes the ladder run and rung (d) refuses "choice 'none'
+  is not an integer" (`routes/trades.py:546-549`), so pre-fix is a 400 with nothing written.
+- **`L-CHARC-C3`**: plan section 8. Incidental fact corrected: "the witness says which commit
+  the server reports" -- `swing web` reports no commit (read: no git/sha surface under
+  `swing/web/`; `grep -rn "rev-parse\|git_sha\|commit_sha\|build_sha" swing/ --include=*.py`
+  hits only the frozen-value evidence code: `frozen_value_evidence.py` and its
+  `artifact_commit_sha` key named in `cli.py:3733` and `cohort_provenance_correction.py:2191`;
+  none under `swing/web/`). Encoded: the witness records
+  `git rev-parse HEAD` of the checkout the server was started from, at restart, plus a
+  behavioural proof that the served form is A's (`name="decision_entry_date"` in the page
+  source, emitted only by A's template).
+- **RD test 1** (the bound's edge pair): R8a (fire = the 5th newest complete run at or before
+  D -> offered, not default) and R8b (the 6th -> not offered, arm off), the ticker-row window
+  held constant (the fire the ticker's 2nd newest row in both). B's half: S4a/S4b on B's
+  roster, NOT implemented by package A.
+- **RD test 2**: R9 replaced (D-1 watch with one narrow match, D aplus with one narrow match,
+  D+1 skip, entry D+1 -> off, nothing offered). B's half: S9b on B's roster, NOT implemented
+  by package A.
+- **CHARC items 1-4 / RD's confirmations**: no plan change (EN-12/LK4b confirmed; IC-1, IC-2
+  and limitation 13 stand). RD's witness note (pivot/stop on the resting arm come from the
+  last-word row, never the fire) is RD's to give at the witness; no plan change.
+
+Plan after the plan-stage amendments: 895 lines (cap ~1,000).
