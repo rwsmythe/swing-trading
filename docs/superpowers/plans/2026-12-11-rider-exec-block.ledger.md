@@ -33,3 +33,13 @@ Over all 99 real Codex transcripts under `~/swing-data/review-transcripts/` (2,5
 ## Return, QA, Reviewer B, merge
 
 (recorded as they happen)
+
+### The cell's return (implementer-sonnet-high), and orchestrator QA on disk
+
+- Commits on `rider-exec-block` over `39b19606`: `979ca2b5` fix(codex-cell) count_closing_successes + 8 tests + limitation 11 amended; `17ed52ab` style(monitoring) E225; `d800136e` style(codex-cell) docstring rewrap (E501 the docstring edit introduced; inside Reviewer A's diff). Worktree clean. Diff stat: 4 files, +123 / -12 (`docs/codex-reviewer.md`, `scripts/codex_cell.py`, `swing/monitoring/research_health.py`, `tests/scripts/test_codex_cell.py`). No schema, module, dependency, `swing/data` or `swing/trades` touch: VERIFIED by the stat.
+- QA read of the code diff: `count_closing_successes` is exactly the pending-header rule of the brief (`exec` line opens a slot; `succeeded in` closes one and adds 1; `exited K in` closes one and adds 0; no open slot, no count; `codex` clears nothing); `parse_banner` keeps the `succeeded_in` key. Item 2 is the one-token whitespace change at 2334.
+- Red/green (cell's evidence `red-item1.txt`, `green-item1.txt`): red run 6 failed / 2 passed, the 2 passes being the two designed discriminators (parallel headers 2 -> 2; a status after a `codex` message 1 -> 1); turn-level `executed_ok` True -> False on a failed command printing a success line. Green: 106 passed in `tests/scripts/test_codex_cell.py`.
+- Item 2: `ruff --preview --select E225` 2334:10 before, "All checks passed!" after; `test_research_health_per_run_detections.py` 27 passed (the `(+9 more)` / `(+2 more)` pins unmoved).
+- Suite on the cell's final head `d800136e`: 16576 passed, 13 skipped (`suite-final.txt`, read by tail).
+- Reviewer A, one counted round, `strong`: banner `model: gpt-6.1-sol`, `reasoning effort: high`; `^ERROR` 0; anchored `^tokens used` 1; the only line-initial verdict is `NO_NEW_CRITICAL_MAJOR` (lines 504, 511; the double print is the 0.152.1+ behaviour); `r1.exit` exit=0. Findings: none. `tokens used` 24,571. Converged.
+- Cell corpus re-measurement covered `.txt` under the evidence root, 81 files / 2,258 status lines, 0 rejected; agrees with the orchestrator's 99 / 2,555 / 0.
