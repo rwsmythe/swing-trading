@@ -344,7 +344,7 @@ From the boundary the parity ledger's `decision_r_attested` (`swing/latches/clas
 **Every H2 decision read splits n into FIVE lines, classified in this order (first match wins), and reports all five:**
 1. **KIND-2 CORRECTED.** The trade has a `provenance_corrections` row of kind `watch_fire_relabel` (tier `last_fire`). The fire night was DERIVED by the service as the ticker's last narrow-rule fire among its five newest rows at or before the fill; the operator's cited id only confirms it.
 2. **LAST-WORD ENTRY.** `trades.candidate_id` belongs to the last complete evaluation at or before the entry fill: the form's default night, nothing named.
-3. **OPERATOR-NAMED, STRICTLY EARLIER NIGHT.** `trades.candidate_id` belongs to an evaluation strictly earlier than the last-word one, chosen on the entry form (D102), with no kind-2 row. The label is the server's for that night; the choice of night is the operator's.
+3. **NAMED BY THE OPERATOR ON THAT SUBMISSION (form or CLI), STRICTLY EARLIER NIGHT.** `trades.candidate_id` belongs to an evaluation strictly earlier than the last-word one, with no kind-2 row. From D108 package A (merge `5809ec8a`) the entry is judged against the last complete run at or before its ENTRY DATE, never the latest run at typing time, and a strictly earlier night is reached by naming it on that submission: on the entry form's chooser or with `--decision-candidate`, either an older offered night on the watch or aplus arm, or the offered fire on the resting arm (the last word is skip or absent; the fire is never the default). The label is the server's for that night; the choice of night is the operator's. The row is placed by its facts, not by how the night travelled: an untouched default is NOT a named night and reads on line 2, and the one row that lands here with nothing named is the same-arm race of the D108 plan's limitation 13 (v2.8 below).
 4. **AFTER-FILL RESIDUAL (the LQDA class).** `trades.candidate_id` belongs to an evaluation after the fill session.
 5. **UNANCHORED.** `trades.candidate_id` is NULL. Counted in none of the four above and in no expectancy; reported as a count.
 
@@ -358,7 +358,7 @@ From the boundary the parity ledger's `decision_r_attested` (`swing/latches/clas
 
 **Live state at the rule's landing (2026-11-14):** five trades carry the H2 label (14 BULZ, 21 LQDA, 22 ORKA, 26 NRIX, 29 SG). The programme tally is 4 of 10: it counts CLOSED trades and SG is open. Line 1: SG (correction 3, candidate 15901, eval 193, rule `2026-11-12.1`; the pre-image anchor 15980 / eval 194 is in the row's `pre_value_json`). Line 4: LQDA. Line 5: 0 of 5. The classifier and its test are banked to the first H2 reader change (CHARC, 2026-11-11); until then the split is done by hand at the read.
 
-**What still makes line 5 rows (the entry-refusal rule, RD 2026-11-11/12, block-quoted in `docs/superpowers/plans/2026-11-11-sg-label-correction.ledger.md`):** an entry whose anchor the identity authority refuses is WRITTEN with honest-unset keys (`manual_off_pipeline`, NULL label, NULL candidate). A guard may refuse the ENTRY only over a value the operator explicitly asserted on that submission and the write would use (the fill-origin claim; a named decision night on a non-latched entry). **Banked limitation:** an H2 fire recorded honest-unset has NO relabel instrument (kind 2 needs an existing by-design label), so a line-5 row stays line 5.
+**What still makes line 5 rows (the entry-refusal rule, RD 2026-11-11/12, block-quoted in `docs/superpowers/plans/2026-11-11-sg-label-correction.ledger.md`):** an entry whose anchor the identity authority refuses is WRITTEN with honest-unset keys (`manual_off_pipeline`, NULL label, NULL candidate). A guard may refuse the ENTRY only over a value the operator explicitly asserted on that submission and the write would use (the fill-origin claim; a named decision night on a non-latched entry). A guard may also refuse the entry when a PREMISE THE FORM WAS BUILT ON (the entry date, the arm) no longer holds at the write, because no posted value then means what the operator saw; it must hand back the form built for the premise that does hold. Ordinary path only: a latched entry is logged, never refused. **Banked limitation:** an H2 fire recorded honest-unset has NO relabel instrument (kind 2 needs an existing by-design label), so a line-5 row stays line 5.
 
 ## Version 2.7 — 2026-12-02 (the two-week stage-2 read, PAID late; SN, trade 30; the resting hyp-rec order convention)
 
@@ -426,3 +426,30 @@ Hyp-recs are not latched, so an order placed on a fire can fill after the fire h
 - Read #6 in December: QUARTERLY + T10 (ETF composition), and the first expectancy look at the widened eras.
 - The first risk-flagged A+ fire witness.
 - At the next read: `insufficient_forward_depth`, and the `evaluate` wall if it again exceeds the stage-1 high on a small population.
+
+## Version 2.8 — 2026-12-11 (D108 package A: an entry is judged against the last word at its ENTRY DATE; the edits owed at A's merge)
+
+**RD-authored 2026-12-11 on the operator's word ("Perform the edits from A's merge"). SUPPLEMENTS v2.7.** Package A merged at `5809ec8a` (no schema; live stays v42). Its browser check was run by the orchestrator on the operator's delegation, on CDW against a scratch copy, and CHARC discharged it as that (not as an operator witness): the operator has not yet seen the resting chooser himself. Package B (correction kind 3, migration 0043, the repair of trade 31) is in flight and gets its own note.
+
+### What changed for a read
+
+- **The entry path's rule.** An entry is judged against the last complete run at or before its ENTRY DATE, never the latest run at typing time. A trade typed after a later nightly has dropped the name no longer records `manual_off_pipeline` for that reason alone (the trade-31 mechanism).
+- **Two edits made by replacement in v2.6's H2 READ RULE above:** line 3's text (named by the operator on that submission, form or CLI), and the entry-refusal rule's premise sentence (a guard may refuse the entry when the entry date or the arm the form was built on no longer holds at the write, and hands back the form built for the one that does).
+- **The resting arm.** When the last word at the entry date is skip or ABSENT and a watch fire sits among the five newest complete runs at or before it, the form and the CLI OFFER that fire beside "no decision night". It is never the default. Named, the row reads on line 3. Not named, the row is recorded unset and reads on line 5 until a package B correction.
+- **An untouched default is not a named night** (RD, round 2, on Branch V). The web's untouched default and the CLI's are each posted as one bound night, candidate and label together, and read on line 2.
+- **Three stated limitations of A that a read carries** (the plan `docs/superpowers/plans/2026-12-11-d108-fill-relative-last-word.md`, section 6): 13, the same-arm race: a same-session complete run landing mid-entry leaves the row on the night the read saw, which is then strictly earlier than the new last word, so it reads on line 3 with nothing named (conservative: the sensitivity drops it; 0 such runs since 2026-07-01 as the plan counts them); 14, a future entry date is accepted and keyed to whatever run exists at typing time (the guard is banked on CHARC's register); 15, the form's arm claim protects an honest form, not a hand-edited hidden field, and an altered claim records what a submission with no claim records.
+
+### The interim instruction is RETIRED
+
+From 2026-12-10 to A's merge the operator was asked to record every trade on the fire's own session, before the 17:30 run, and told that a resting order filling on a skip or absent night records unset. That instruction is retired. What replaces it:
+
+1. **Record the trade with its true entry date, whenever it is typed.** The form and the CLI resolve the night from the date.
+2. **A resting order that fills on a skip or absent night:** on the form, choose the offered fire in the decision-night chooser (on the CLI, `--decision-candidate <id>`). Leaving "no decision night" records the trade unset.
+3. **Type the fill price and the stop your order used.** The form's prefilled entry price, initial stop and target are the current WATCHLIST row's working values on every arm, not the pivot and stop of the night selected and not the fire's (read on the rendered form 2026-12-11, exec ledger addendum `1fd8b5c2`: CDW showed 171.60 / 144.34 while the selected night and the fire both carried 188.86 / 158.28). The recorded stop is the trade's R denominator.
+4. **After any refused submit, read the decision-night chooser again before resubmitting:** the form may have been rebuilt for the date you typed without saying so (finding W-1, register D111). This sentence is retired when the D111 rider lands.
+
+### State at this note
+
+- Trade 31 MGNI is still unset on live (line 5); its fire is candidate 21926, evaluation 218. Package B repairs it; line 1 of the read rule is extended at B's merge, and the correction row will carry B's new derivation-rule version (CHARC's B0-F1 ruling).
+- H2 tally 4 of 10 closed, unchanged. Open under the H2 management rule: 29 SG, 30 SN, 31 MGNI.
+- Not checked, carried to read #6: which stop trades 29, 30 and 31 were recorded with against their fire rows' `initial_stop` (item 3 above).
