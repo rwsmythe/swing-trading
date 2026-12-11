@@ -276,13 +276,7 @@ Done (package A merged). The task text: the A exec ledger, section "Plan detail 
   set, else stays None (`L-FOLLOW-1`). No run-keyed row read remains.
 - When `entry_night.degrade_note` is set and the ordinary chain writes `manual_off_pipeline`,
   log ONE warning naming the ticker, `D` and the note (`L-F8`).
-- The PE-anchor guard and `_ORIGIN_NIGHT_BUCKET` code are unchanged; their comments that name
-  "the latest evaluation run" (`:2176-2180`, `:556-558`, `:1318-1320`, `:2160`) are rewritten
-  to the entry date's night (#31); so are those naming `derive_trade_origin` as
-  `record_entry`'s call (`:1236-1241`, `:2371`) and the docstring of
-  `tests/trades/test_entry.py:255` ("record_entry calls derive_trade_origin"). Kind 1's
-  refusal text at `cohort_provenance_correction.py:1174` names `derive_trade_origin`'s
-  mapping, which still holds; it is NOT touched.
+- The comment and docstring rewrites (#31): the A exec ledger, section "Plan detail moved out of the plan at B's U8", item 4.
 - **The arm change (Reviewer A round 1; RD Branch R, CHARC's encoding):** `EntryRequest` gains
   `entry_night_arm: str | None = None`, checked against `ENTRY_NIGHT_ARMS`: the arm of the night
   the CALLER read, a claim; None = no claim, and such a caller is unchanged. In
@@ -928,6 +922,16 @@ the 22-A latch suites, the kind-2 and D102 suites, and
     Reach: a raw INSERT on plain sqlite3 only. Reopens on a second writer of
     `provenance_corrections`, any writer that does not serialise from a dict, or the D65 rider
     (register D65 R2-1: a key-count belt for all kinds). No test pins the split.
+17. **The close warning can be stdout's first line (CHARC `L-CHARC-R2`; Reviewer A R2-1):** when
+    `conn.close()` fails after a durable fire-mode apply AND stderr writes raise while stdout
+    works, the 22-F sink falls back to stdout, so stdout's line 1 is "WARN: the write IS
+    recorded; ..." and line 2 the detected kind; exit 0, every line printed, the row durable
+    (measured, `u8/r2-1-probe.txt`). Accepted: only ORDER is lost, under two faults at once;
+    and the line that takes first place is the one that should -- the 22-F fallback exists so
+    the durable fact reaches the operator on whatever stream works. The first-line rule holds
+    on stdout whenever the warning has a working stderr or does not fire. Reopens on any
+    consumer that parses this command's first line, or a change to the 22-F sink's fallback.
+    No fix; pinned by `tests/cli/test_d108_b_lim17_close_warn_first_on_stdout.py`.
 
 ---
 
