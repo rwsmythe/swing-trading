@@ -1117,7 +1117,7 @@ def test_a_missing_trade_is_refused_before_anything_is_detected(
     conn.close()
 
 
-def test_a_kind_1_row_is_no_fire_kind_so_the_trade_is_detected_by_shape(
+def test_a_stored_kind_1_row_is_refused_once_per_trade_not_as_neither_shape(
         tmp_path) -> None:
     """The existing-correction read comes first for EVERY kind
     (`L-CHARC-U3` item 4, E3 overturned). A trade already carrying a kind-1
