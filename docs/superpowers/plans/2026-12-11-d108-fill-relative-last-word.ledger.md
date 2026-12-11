@@ -360,7 +360,7 @@ encoding (recipe, plan-stage rule 1).
   "gpt-6-luna"`, `model_reasoning_effort = "medium"`; WSL `codex-cli 0.170.0`. A plan round's
   banner is asserted against this file.
 
-- **EN-12** (found while adjudicating R1-01; NOT in the packet's kept table): the 22-A plan's
+- **EN-12** (found at plan review, by reading 22-A's LOCK source -- provenance in section 7; NOT in the packet's kept table): the 22-A plan's
   LOCK S2.2 has four clauses (`docs/superpowers/plans/2026-08-24-phase22-arc-a-entry-path-order-mandate-binding.md:887-894`).
   (c) and (d) hold unchanged. (b) "`derive_trade_origin` is called with exactly `(conn,
   req.ticker, req.entry_path)`" cannot hold beside brief A1 item 1 ("gains the entry date")
