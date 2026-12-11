@@ -195,6 +195,41 @@ def test_v_the_aplus_arm_passes_its_default_verdict(tmp_path, monkeypatch):
     assert label is not None
 
 
+def test_v_a_default_night_whose_label_is_none_still_travels_bound(
+        tmp_path, monkeypatch):
+    """The ENCODING'S READING of the scope, pinned: "prefills the label
+    itself" is the ruling's own parenthesis (neither flag given), so a default
+    night whose suggestion is None (nothing matched) still travels as the
+    bound verdict with ``label=None`` -- what ``--decision-candidate
+    <default>`` builds for that night. No prefill line is printed and
+    ``--hypothesis`` stays None. The world: D aplus with NO criteria rows (an
+    aplus row with no risk layer matches neither H1 nor H4, so the suggestion
+    is None; a synthetic shape -- every evaluated production row carries the
+    risk layer). The row is the same on both sides: ``('pipeline_aplus',
+    <the D row>, None)``. PRE-FIX: ``decision_night`` None."""
+    from tests.trades._d108_worlds import EMITTER_NO_CRITERIA
+
+    holder = {}
+
+    def world(conn):
+        add_run(conn, 218, D)
+        holder["aplus"] = add_row(conn, 218, "aplus",
+                                  criteria=EMITTER_NO_CRITERIA)
+    seen = _spy(monkeypatch)
+    runner, cfg = _setup(tmp_path, world)
+    result = _enter(runner, cfg, D)
+    assert result.exit_code == 0, result.output
+    assert "Pre-filled" not in result.output
+    (req,) = seen
+    assert req.hypothesis_label is None
+    night = req.decision_night
+    assert night is not None
+    assert (night.refusal, night.chosen_id, night.candidate_id, night.label,
+            night.bucket) == (None, holder["aplus"], holder["aplus"], None,
+                              "aplus")
+    assert _keys(cfg) == [("pipeline_aplus", holder["aplus"], None)]
+
+
 # --- (2)(a) NOT in scope: the resting and off arms ---------------------------
 def test_v_not_the_resting_arm(tmp_path, monkeypatch):
     """W0, ``--entry-date`` D+1: the resting arm has no default night (the
