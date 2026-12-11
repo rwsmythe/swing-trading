@@ -592,7 +592,7 @@ def test_1k_the_live_shaped_kind_1_row_survives_byte_equal_and_twice_is_noop(
     assert seq == [(7,)]
 
 
-def test_1k_v42_is_head_and_the_header_names_the_gate_row() -> None:
+def test_1k_the_expected_version_is_head_and_the_header_names_the_gate_row() -> None:
     assert EXPECTED_SCHEMA_VERSION == 43  # d108: HEAD-tracking, moved in place
     text = M0042.read_text(encoding="utf-8")
     flat = " ".join(text.replace("--", " ").split())
@@ -614,7 +614,7 @@ def _kind_case_arms(table: str, opener: str) -> dict[str, str]:
     return dict(zip(parts[::2], parts[1::2], strict=True))
 
 
-def test_1m_drift_sql_and_python_agree_for_both_kinds(tmp_path: Path) -> None:
+def test_1m_drift_sql_and_python_agree_for_every_kind(tmp_path: Path) -> None:
     # d108 (0043): EXTENDED IN PLACE to the three kinds (plan M8, THE
     # comparator; its BEHAVIOUR half is 0043's matrix). Every per-kind SQL
     # spelling is compared with its Python map, and each kind member is
@@ -758,7 +758,7 @@ def test_1m_drift_sql_and_python_agree_for_both_kinds(tmp_path: Path) -> None:
         assert cit.count(f"'{kind}'") == 3 + kind_1, kind  # + a 2nd disjunct
 
 
-def test_1m_the_head_citation_and_update_triggers_live_in_0042() -> None:
+def test_1m_the_head_citation_and_update_triggers_live_in_their_last_rebuild() -> None:
     # d108 (0043) re-creates both again: the HEAD twin moved to 0043, NAMED
     # here so the move is visible.
     assert head_create_statement(CITATION)[0] == M0043
