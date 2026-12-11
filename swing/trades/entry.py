@@ -1239,7 +1239,8 @@ def record_entry(
     # derive_trade_origin always satisfies the validator's required-field
     # check (non-NULL string), so this preserves the gate-fires-first
     # discipline regardless of (bucket × entry_path) combo.
-    derived_origin = derive_trade_origin(conn, req.ticker, req.entry_path)
+    derived_origin = derive_trade_origin(
+        conn, req.ticker, req.entry_path, entry_date=req.entry_date)
     req_view: dict = {
         f: getattr(req, f, None)
         for f in (
@@ -2127,7 +2128,8 @@ def _record_entry_inner(
         #
         # ONLY the reserved path re-derives.  The unreserved path is the
         # pre-arc path byte-for-byte and takes no reservation to be inside of.
-        derived_origin = derive_trade_origin(conn, req.ticker, req.entry_path)
+        derived_origin = derive_trade_origin(
+            conn, req.ticker, req.entry_path, entry_date=req.entry_date)
 
     # THE AUTHORITATIVE RESOLUTION, inside the reservation.  The preliminary
     # answer computed outside it is DISCARDED -- it exists only to decide

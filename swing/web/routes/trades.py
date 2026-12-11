@@ -1925,6 +1925,7 @@ def entry_post(
                 from swing.trades.origin import derive_trade_origin
                 _server_origin = derive_trade_origin(
                     _conn, ticker.upper(), _mapped_path,
+                    entry_date=entry_date,
                 )
             finally:
                 _conn.close()

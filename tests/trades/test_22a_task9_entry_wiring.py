@@ -299,7 +299,8 @@ def test_bucket_drift_is_not_death_case_1(tmp_path) -> None:
     conn.commit()
     from swing.trades.origin import derive_trade_origin
     assert derive_trade_origin(
-        conn, TICKER, EntryPath.MANUAL_WEB_FORM) == "pipeline_watch_manual", (
+        conn, TICKER, EntryPath.MANUAL_WEB_FORM,
+        entry_date=FILL_SESSION.isoformat()) == "pipeline_watch_manual", (
         "the fixture must make the ORDINARY chain answer differently from the "
         "fire, or bucket drift is not being exercised at all")
 
@@ -900,7 +901,8 @@ def test_an_unmatched_order_id_with_a_pe_anchor_is_refused_case_37c(
                   schwab_source_value_json=envelope(symbol=other))
     from swing.trades.origin import derive_trade_origin
     assert derive_trade_origin(
-        conn, other, EntryPath.MANUAL_WEB_FORM) == "manual_off_pipeline", (
+        conn, other, EntryPath.MANUAL_WEB_FORM,
+        entry_date=FILL_SESSION.isoformat()) == "manual_off_pipeline", (
         "the fixture must produce the MANUAL server origin the guard keys on, "
         "or the case passes for a reason unrelated to its clause")
     with pytest.raises(PatternEvaluationAnchorError) as exc:
@@ -1281,8 +1283,8 @@ def _race_derive_trade_origin(monkeypatch, db: Path) -> list[str]:
     real = entry_mod.derive_trade_origin
     returned: list[str] = []
 
-    def _racing(conn, ticker, entry_path):
-        value = real(conn, ticker, entry_path)
+    def _racing(conn, ticker, entry_path, **kw):
+        value = real(conn, ticker, entry_path, **kw)
         if not returned:                       # the PRELIMINARY call only
             _commit_a_newer_empty_run(db)
         returned.append(value)
@@ -1470,7 +1472,8 @@ def _pe_anchored_world(tmp_path, name, *, closes):
 
     from swing.trades.origin import derive_trade_origin
     assert derive_trade_origin(
-        conn, TICKER, EntryPath.MANUAL_WEB_FORM) == "manual_off_pipeline", (
+        conn, TICKER, EntryPath.MANUAL_WEB_FORM,
+        entry_date=FILL_SESSION.isoformat()) == "manual_off_pipeline", (
         "the fixture must produce the MANUAL server origin the guard keys on, "
         "or every case built on it passes for a reason unrelated to its clause")
     return conn, cfg, candidate_id
@@ -2785,7 +2788,8 @@ def _every_refusal_still_writes(tmp_path, monkeypatch, *, recognised: bool,
     if pe_anchored:
         from swing.trades.origin import derive_trade_origin
         assert derive_trade_origin(
-            conn, TICKER, EntryPath.MANUAL_WEB_FORM) == "manual_off_pipeline", (
+            conn, TICKER, EntryPath.MANUAL_WEB_FORM,
+            entry_date=FILL_SESSION.isoformat()) == "manual_off_pipeline", (
             "the PE-anchor guard's third condition is unmet, so this arming "
             "proves nothing")
 

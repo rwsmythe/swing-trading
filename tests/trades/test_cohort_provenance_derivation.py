@@ -144,7 +144,9 @@ def test_origin_mapping_does_not_drift_from_derive_trade_origin(conn) -> None:
     ids = build_cadl_case(conn)
     conn.commit()
     for path in EntryPath:
-        assert derive_trade_origin(conn, "CADL", path) == APLUS_TRADE_ORIGIN
+        assert derive_trade_origin(
+            conn, "CADL", path, entry_date="2026-08-12",
+        ) == APLUS_TRADE_ORIGIN
     assert _preview(conn, ids).post_values[
         "trades.trade_origin"] == APLUS_TRADE_ORIGIN
 

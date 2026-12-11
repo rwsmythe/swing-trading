@@ -1,12 +1,18 @@
-"""Trade-origin derivation service (Phase 7 §10).
+"""Trade-origin derivation service (Phase 7 §10; D108 fill-relative).
 
-Maps (candidates.bucket × entry_path) → 4-value trade_origin enum.
-Lookup uses the most-recent-COMPLETE pipeline_runs row's evaluation_run_id
-to find the candidates row for the ticker; if none completed (or the
-ticker is not in that run's candidates), falls back to manual_off_pipeline.
+Maps (the entry night's bucket × entry_path × the named night) to the
+4-value trade_origin enum. The night is ``resolve_entry_night``'s: the newest
+COMPLETE run whose ``action_session_date`` is at or before the entry's
+``entry_date`` (D108, brief section 1) -- never the latest run at the moment
+of typing. ``aplus`` -> ``pipeline_aplus``; ``watch`` -> the path rule
+(``HYP_RECS_BUTTON`` -> ``pipeline_watch_hyp_recs``, else
+``pipeline_watch_manual``); the RESTING arm (the last word does not carry the
+ticker as aplus or watch, but a bounded watch fire is in the window) -> the
+path rule only when the operator NAMED the offered fire on this submission,
+else ``manual_off_pipeline``; ``off`` -> ``manual_off_pipeline``.
 
 The pipeline_runs.state CHECK enum is ('running','complete','failed',
-'blocked','force_cleared') — we filter on 'complete' (not 'completed').
+'blocked','force_cleared') -- we filter on 'complete' (not 'completed').
 candidates.evaluation_run_id (NOT pipeline_run_id) is the join key into
 evaluation_runs.id, which pipeline_runs.evaluation_run_id references once
 the evaluate step finishes.
@@ -353,37 +359,49 @@ def resolve_entry_night(
         fire=fire)
 
 
-def _bucket_for_ticker(
-    conn: sqlite3.Connection, ticker: str, evaluation_run_id: int,
-) -> str | None:
-    row = conn.execute(
-        "SELECT bucket FROM candidates "
-        "WHERE evaluation_run_id = ? AND ticker = ?",
-        (evaluation_run_id, ticker),
-    ).fetchone()
-    return row[0] if row else None
+def _path_origin(entry_path: EntryPath) -> str:
+    if entry_path == EntryPath.HYP_RECS_BUTTON:
+        return "pipeline_watch_hyp_recs"
+    return "pipeline_watch_manual"
+
+
+def resolve_trade_origin(
+    conn: sqlite3.Connection, ticker: str, entry_path: EntryPath, *,
+    entry_date, named_candidate_id: int | None = None,
+) -> tuple[str, EntryNight]:
+    """The origin AND the night it was read from, from ONE read (plan 1.8).
+
+    | arm            | named night                | origin               |
+    | aplus          | any                        | pipeline_aplus       |
+    | watch          | any                        | the path rule        |
+    | resting_fire   | the offered fire           | the path rule        |
+    | resting_fire   | none, or an id not offered | manual_off_pipeline  |
+    | off            | any                        | manual_off_pipeline  |
+
+    ``entry_date`` is REQUIRED and keyword-only: a default would keep
+    "latest" silently. ``named_candidate_id`` is the night the operator named
+    on THIS submission (D102), or None.
+    """
+    night = resolve_entry_night(conn, ticker=ticker, entry_date=entry_date)
+    if night.arm == "aplus":
+        return "pipeline_aplus", night
+    if night.arm == "watch":
+        return _path_origin(entry_path), night
+    if (night.arm == "resting_fire" and named_candidate_id is not None
+            and named_candidate_id in {r.candidate_id for r in night.offered}):
+        return _path_origin(entry_path), night
+    return "manual_off_pipeline", night
 
 
 def derive_trade_origin(
-    conn: sqlite3.Connection, ticker: str, entry_path: EntryPath,
+    conn: sqlite3.Connection, ticker: str, entry_path: EntryPath, *,
+    entry_date, named_candidate_id: int | None = None,
 ) -> str:
-    """Map (candidates.bucket × entry_path) → trade_origin enum.
+    """``resolve_trade_origin(...)[0]``, the same REQUIRED ``entry_date``.
 
-    Per spec §10.1 / §10.4. Returns one of:
-      pipeline_aplus, pipeline_watch_hyp_recs, pipeline_watch_manual,
-      manual_off_pipeline.
+    Returns one of: pipeline_aplus, pipeline_watch_hyp_recs,
+    pipeline_watch_manual, manual_off_pipeline.
     """
-    eval_run_id = _latest_complete_evaluation_run_id(conn)
-    if eval_run_id is None:
-        return "manual_off_pipeline"
-    bucket = _bucket_for_ticker(conn, ticker, eval_run_id)
-    if bucket is None:
-        return "manual_off_pipeline"
-    if bucket == "aplus":
-        return "pipeline_aplus"
-    if bucket == "watch":
-        if entry_path == EntryPath.HYP_RECS_BUTTON:
-            return "pipeline_watch_hyp_recs"
-        return "pipeline_watch_manual"
-    # skip / error / excluded → off-pipeline.
-    return "manual_off_pipeline"
+    return resolve_trade_origin(
+        conn, ticker, entry_path, entry_date=entry_date,
+        named_candidate_id=named_candidate_id)[0]
