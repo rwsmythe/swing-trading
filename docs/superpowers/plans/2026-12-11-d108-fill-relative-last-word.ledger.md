@@ -370,6 +370,11 @@ encoding (recipe, plan-stage rule 1).
   names it rather than leaving A3 to read true. There is no executable branch that keeps (b)
   literally while A1 holds, so this is reported as an encoding note for CHARC's plan review,
   not as a fork.
+  **The orchestrator's read of EN-12** (author: the ORCHESTRATOR, 2026-12-11, given to this cell
+  in its dispatch; "for CHARC to confirm at plan review, not blocking"), literally:
+  > CHARC's follow-on ruling 2 (20261211T073251Z) already rules that both derivations take the named night as an input and that the plan shows the 22-A ORDERING unchanged -- so 22-A LOCK clause (b)'s literal argument list is superseded by that ruling, and the lock that survives is the ordering.
+
+  Encoded: LK4b and L2b stay as written; EN-12 is flagged in the plan-review packet.
 
 ---
 
@@ -430,7 +435,7 @@ classification counts task-bearing. The context-depth column is the ORCHESTRATOR
 
 | Round | Model / effort (banner vs profile) | `^ERROR` | Footer `tokens used` | Verdict token | Crit / Maj / Min | Task-bearing | New / Reopened | Depth (orch.) | Transcript (path, bytes) |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | `gpt-6-luna` / `medium` -- equals `~/.codex/fast.config.toml` | 0 | present, 97,704 | `NEW_CRITICAL_MAJOR_FOUND` (anchored count 2, the CLI's final-message echo; the other token 0) | 0 / 3 / 1 | R1-01 TB (contested, fail-safe), R1-02 TB (contested, fail-safe), R1-03 TB, R1-04 INSTR | 4 new / 0 reopened | | `~/swing-data/review-transcripts/d108-plan/codex-review-r1.txt`, 382,593 bytes |
+| 1 | `gpt-6-luna` / `medium` -- equals `~/.codex/fast.config.toml` | 0 | present, 97,704 | `NEW_CRITICAL_MAJOR_FOUND` (anchored count 2, the CLI's final-message echo; the other token 0) | 0 / 3 / 1 | R1-01 TB (contested, fail-safe), R1-02 TB (contested, fail-safe), R1-03 TB, R1-04 INSTR | 4 new / 0 reopened | 472,262 (OVER the 400K cap; orchestrator-read via `cell_depth.py`; the loop re-dispatched to a fresh cell at round 2) | `~/swing-data/review-transcripts/d108-plan/codex-review-r1.txt`, 382,593 bytes |
 
 Round-1 run facts: codex-cli 0.170.0 (WSL), `codex exec -p fast -s read-only --skip-git-repo-check -`,
 cwd `~/d108r/r1` (a per-round directory holding only that round's inputs), exit 0 measured from
@@ -440,7 +445,10 @@ before any assertion was read. Forbidden-read check: the transcript's commands w
 0 reads of any `*.ledger.md`, `.codex-*`, `.copowers-findings.md`, the transcripts directory or
 another round's directory. No content-filter event (the response says so). Evidence copied the
 moment the assertions passed: `codex-review-r1.txt`, `codex-prompt-r1.md`, `ledger-cut-r1.md`
-under `~/swing-data/review-transcripts/d108-plan/`.
+under `~/swing-data/review-transcripts/d108-plan/`. The ORCHESTRATOR re-verified round 1's
+assertions on disk (relayed at the round-2 re-dispatch): model `gpt-6-luna` / `medium` equal to
+`~/.codex/fast.config.toml`, `^ERROR` 0, footer 1, `NEW_CRITICAL_MAJOR_FOUND` anchored 2 (the CLI
+echo) with the other token 0.
 
 ---
 
