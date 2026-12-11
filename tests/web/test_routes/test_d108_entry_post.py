@@ -378,6 +378,35 @@ def test_w11_a_malformed_date_is_refused_by_the_same_raiser(
     assert written(cfg) == []
 
 
+# --- R1-3 (Reviewer A round 1, minor) ---------------------------------------
+def test_r1_3_the_classification_gate_names_the_entry_dates_night(
+        seeded_db, monkeypatch):
+    """The route's cached-only classification gate is the CLI's twin (plan A7
+    amended the CLI's text). PRE-FIX the route still said the ticker is
+    "out-of-scope for the latest pipeline run" -- a read the form no longer
+    makes (the classification is read off the entry date's night, J3).
+    POST-FIX the same 400, the sentence naming the entry date's night, ASCII,
+    nothing written."""
+    cfg, cfg_path = seeded_db
+    build(cfg, monkeypatch, build_w0)
+    freeze_today(monkeypatch, D_PLUS_1)
+    with _client(cfg, cfg_path) as client:
+        resp = hand_post(client, D, chart_pattern_operator="vcp",
+                         chart_pattern_algo="",
+                         chart_pattern_classification_pipeline_run_id="",
+                         decision_entry_date=D)
+    assert resp.status_code == 400, resp.text
+    body = html.unescape(resp.text)
+    expected = (f"Chart-pattern override requires a cached classification for "
+                f"{MGNI}; ticker is out-of-scope for the pipeline run of the "
+                f"entry date's night. (V1 cached-only; manual fallback "
+                f"deferred to V2.)")
+    assert expected in body
+    assert expected.isascii()
+    assert "latest" not in body.split("Chart-pattern override", 1)[1][:200]
+    assert written(cfg) == []
+
+
 # --- W12 -----------------------------------------------------------------
 def test_w12_a_recovery_form_is_built_for_the_submitted_date(
         seeded_db, monkeypatch):

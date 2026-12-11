@@ -1246,8 +1246,9 @@ def entry_post(
             rationale=rationale, notes=notes,
             error_message=(
                 "Chart-pattern override requires a cached classification for "
-                f"{ticker.upper()}; ticker is out-of-scope for the latest "
-                "pipeline run. (V1 cached-only; manual fallback deferred to V2.)"
+                f"{ticker.upper()}; ticker is out-of-scope for the pipeline "
+                "run of the entry date's night. (V1 cached-only; manual "
+                "fallback deferred to V2.)"
             ),
             origin=origin_coerced,
             drafts=drafts,
