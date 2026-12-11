@@ -231,13 +231,7 @@ A is one commit set (one merge); `_latest_complete_evaluation_run_id` is deleted
 after every caller has moved.
 
 ### A0 -- live-shape read (no code; brief section 4)
-Plain `sqlite3`, `mode=ro`, never swing's `connect`. Confirm brief section 0 field for field.
-Walk every trade through 1.6/1.8 at its `entry_date` and list the trades whose recorded keys
-differ from what the resolver yields (state the method; a D102-named in-window night is not a
-difference). Report the list; change none. The packet's count under F1-R before the absence
-change was 5 (T3, T21, T23, T25, T31); with the absence change, re-derive T23 (eval 138 has no
-CADL row -> now the resting arm is consulted; its last fire is the aplus 12341 -> off) and
-report the measured list.
+Done (package A merged). The task text: the A exec ledger, section "Plan detail moved out of the plan at B's U8", item 1.
 
 ### A1 -- the resolver (`swing/trades/origin.py`)
 - Add `ENTRY_NIGHT_ARMS`, `LastWord`, `NightRow` (candidate_id, evaluation_run_id,
@@ -253,11 +247,7 @@ report the measured list.
 ### A2 -- the origin (`swing/trades/origin.py`)
 - `resolve_trade_origin` and `derive_trade_origin` per 1.8; module docstring rewritten to
   say what the code does now.
-- Update the tests that call `derive_trade_origin`: `grep -rln "derive_trade_origin(" tests/`
-  = 4 files (`tests/trades/test_origin.py`, `tests/trades/test_22a_task9_entry_wiring.py`,
-  `tests/trades/test_cohort_provenance_derivation.py`,
-  `tests/web/test_routes/test_22a_task10_entry_route_ext2.py`); the race stub in the second
-  is L3's (it patches by NAME). A grep bounds this from below; the full suite finds the rest.
+- The test updates (`derive_trade_origin` callers): the A exec ledger, section "Plan detail moved out of the plan at B's U8", item 2.
 - Tests: O1-O4.
 
 ### A3 -- the offer (`swing/recommendations/hypothesis_prefill.py`)
@@ -268,19 +258,7 @@ report the measured list.
 - Labels: on `aplus`/`watch` arms, `label_for_candidate` per offered row, unchanged (current
   registry, one memoized progress read); on `resting_fire`, the fire's as-of label
   `fire.keys.hypothesis_label` and NO progress read (`L-RD-F3` (v) = (a)).
-- Delete `lookup_active_recommendation_label`. Move its tests onto `list_decision_nights` /
-  the surfaces that now call it, and give every `list_decision_nights` caller its required
-  `entry_date`: `grep -rln "list_decision_nights\b\|lookup_active_recommendation_label"
-  tests/` = 8 files (`tests/recommendations/test_hypothesis_prefill.py`,
-  `tests/recommendations/test_decision_nights.py`, `tests/trades/test_22a2_cohort_readers.py`
-  `:735-742`, `tests/web/test_routes/test_decision_night_entry.py:512`,
-  `tests/web/test_view_models/test_22b_hypothesis_prefill_race.py:28`,
-  `tests/web/test_view_models/test_trade_entry_form_hypothesis.py`,
-  `tests/metrics/test_22b_cohort_read_race.py:322`, and the census below).
-- `tests/metrics/test_22b_r1_3_surfaces_census.py`: the governed name
-  `lookup_active_recommendation_label` leaves the roster; the moved caller lines of
-  `list_decision_nights` (VM, route, NEW: CLI) are re-classified with their dispositions
-  (GET degrades, POST refuses, CLI degrades on prefill / refuses on a named night).
+- The deletion of `lookup_active_recommendation_label`, its tests and the census: the A exec ledger, section "Plan detail moved out of the plan at B's U8", item 3.
 - Module and function docstrings rewritten (#31: say what the code does today).
 - Tests: P1-P4.
 
@@ -939,6 +917,17 @@ the 22-A latch suites, the kind-2 and D102 suites, and
     session's own nightly is refused by Branch G (G6). Whether an auto-fill can date a form
     after the HST day (an ET pre-market fill) is NOT VERIFIED.
 15. The form's arm claim (decision_entry_arm) protects an honest form against a night that changed under it. It is not a defence against a hand-edited hidden field. A claim altered to equal the arm the service reads at the write is not refused, and the entry then records exactly what a submission carrying no claim records: the night as the service reads it at the write. The claim is never authority: no altered claim can make the service write a value it would not itself derive.
+16. **A duplicated JSON key reads one way in SQL and another in Python (CHARC `L-CHARC-R1`
+    item 1; Reviewer A R1-1):** on an envelope carrying a key twice `json_valid` is 1, SQLite's
+    `json_extract` reads the FIRST value and Python's `json.loads` the LAST, so a row the
+    citation trigger admits can read otherwise in the model and the reader; 0042's kind-1 and
+    kind-2 arms read the same way, so the split is every kind's, not kind 3's. Unreachable
+    through the service: one repo writer (`repos/provenance_corrections.py:85`, a fixed column
+    list) and three callers (`cohort_provenance_correction.py:3345`, `:3982`, `:4421`), each
+    serialising every envelope with `json.dumps` of a dict, which cannot emit a duplicate key.
+    Reach: a raw INSERT on plain sqlite3 only. Reopens on a second writer of
+    `provenance_corrections`, any writer that does not serialise from a dict, or the D65 rider
+    (register D65 R2-1: a key-count belt for all kinds). No test pins the split.
 
 ---
 
