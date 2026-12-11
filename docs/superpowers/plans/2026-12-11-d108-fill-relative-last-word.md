@@ -414,8 +414,10 @@ report the measured list.
 - **The arm claim (round 1):** the request carries `entry_night_arm` = the arm of THIS
   request's read, on EVERY arm (`off` included): the ladder's `night_out` when the ladder ran,
   else the date check's `entry_form_night_anchors(...).night`, else ONE `resolve_entry_night`
-  read for the submitted date. Its refusal is the existing `_reject_decision_anchor` 400 ("no
-  longer offered"), the recovery form built for the submitted date (LK6).
+  read for the submitted date ON THE WRITE CONNECTION, inside 22-A3's guard, immediately before
+  `record_entry` (the path opens no connection of its own: 22-A3's one-connection premise). Its
+  refusal is the existing `_reject_decision_anchor` 400 ("no longer offered"), the recovery
+  form built for the submitted date (LK6).
 - Tests: W1-W14 (with W4b), D1-D9, AR1-AR7.
 
 ### A7 -- the CLI (`swing/cli.py`, `trade_entry_cmd`)

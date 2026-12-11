@@ -2130,20 +2130,6 @@ def entry_post(
             submitted_decision_candidate_id=None,
         )
 
-    # D108 round 1 (RD Branch R; CHARC 20261211T104209Z items 2-3): the ARM of
-    # this request's read rides on the request, on EVERY arm (`off`
-    # included): the night the ladder or the date check read, else ONE read
-    # here. `record_entry` refuses on the ordinary path when the night its
-    # write reads is on another arm (the form's premise no longer holds).
-    if _route_night is None:
-        from swing.trades.origin import resolve_entry_night
-        _conn = connect(cfg.paths.db_path)
-        try:
-            _route_night = resolve_entry_night(
-                _conn, ticker=ticker.upper(), entry_date=entry_date)
-        finally:
-            _conn.close()
-
     req = EntryRequest(
         ticker=ticker.upper(),
         entry_date=entry_date,
@@ -2173,7 +2159,14 @@ def entry_post(
             else (hypothesis_label or None)),
         candidate_id=None,
         decision_night=decision_verdict,
-        entry_night_arm=_route_night.arm,
+        # D108 round 1 (RD Branch R; CHARC 20261211T104209Z items 2-3): the
+        # ARM of this request's read, on EVERY arm (`off` included) -- the
+        # night the ladder or the date check read; when neither ran, it is
+        # read on the WRITE connection just before `record_entry` (below), so
+        # this path opens no connection of its own (22-A3's one-connection
+        # write premise). `record_entry` refuses on the ordinary path when
+        # the night its write reads is on another arm.
+        entry_night_arm=None if _route_night is None else _route_night.arm,
         # D86 T4.3 (form C): a refused anchor refuses the LABEL in
         # `record_entry` (honest-unset keys); the ENTRY is written.
         anchor_refused_by_authority=anchor_refused_by_authority,
@@ -2271,6 +2264,17 @@ def entry_post(
                 # than Bug-fix-AB removed it: `EntryResult` is a statement
                 # about the DURABLE STATE OF THE LEDGER, the refresh below is
                 # best-effort, and the degraded response must NAME the trade.
+                if req.entry_night_arm is None:
+                    # D108 round 1: the route's own read when neither the
+                    # ladder nor the date check read the night -- on the
+                    # write connection (no transaction is open: SELECTs only),
+                    # inside this guard, immediately before the write.
+                    from dataclasses import replace as _dc_replace
+
+                    from swing.trades.origin import resolve_entry_night
+                    req = _dc_replace(req, entry_night_arm=resolve_entry_night(
+                        conn, ticker=req.ticker,
+                        entry_date=req.entry_date).arm)
                 result = record_entry(
                     conn, req,
                     soft_warn=cfg.position_limits.soft_warn_open,
