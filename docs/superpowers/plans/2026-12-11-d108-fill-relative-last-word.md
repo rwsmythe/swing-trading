@@ -448,18 +448,28 @@ report the measured list.
   night" instead of "the latest pipeline run" (no test pins the old text: `grep -rn
   "out-of-scope for the latest" tests/` = 0).
 - Sector (`:992-1007`): the form night's candidate row.
-- Prefill when `--hypothesis` is omitted: `watch`/`aplus` arms -> `default_night`'s label, the
-  line "Pre-filled --hypothesis: <label> (eval N, session S)" naming THAT night (unchanged
-  format); `resting_fire` -> nothing pre-filled, and one ASCII line: "No --hypothesis
-  pre-filled: the last word for {D} (eval N) does not carry {T} as aplus or watch. The fire
-  {cid} (eval M, session S): {label} is inside the window; pass --decision-candidate {cid} to
-  name it." (`L-FOLLOW-5`).
+- Prefill when neither `--hypothesis` nor `--decision-candidate` is given (R2-1, Branch V,
+  CHARC 2026-12-11T12:16:55Z; RD 2026-12-11T12:17:38Z, no dissent): `watch`/`aplus` arms ->
+  `default_night`'s offered night travels as ONE bound night,
+  `decision_night=_decision_night_verdict(<that night>)`, the SAME builder `--decision-candidate
+  <default>` uses (one builder, two callers; no second construction), so `record_entry`'s D102
+  block writes its candidate and its label together, bucket-paired, and a same-arm race
+  writes the night the CLI read (limitation 13); its label, when not None, is `--hypothesis`
+  and the line "Pre-filled --hypothesis: <label> (eval N, session S)" names THAT night
+  (unchanged format); a None label still travels bound (no line). Not a night the operator
+  named (RD). No verdict on: `resting_fire` (nothing pre-filled; the fire is never the
+  default), and one ASCII line: "No --hypothesis pre-filled: the last word for {D} (eval N)
+  does not carry {T} as aplus or watch. The fire {cid} (eval M, session S): {label} is inside
+  the window; pass --decision-candidate {cid} to name it." (`L-FOLLOW-5`); `off` (nothing
+  offered); a raced prefill read (`PREFILL_UNAVAILABLE_TEXT`; no label was read); `--hypothesis`
+  typed (the typed label; the candidate from `record_entry`'s default night, as before V).
 - `--decision-candidate <int>`, declared LAST (after `--force`; a new manifest-tail test pins
   it). Validated against `nights` for `--entry-date` on EVERY arm; not in the set ->
   `click.ClickException` "--decision-candidate {id} is not offered for {T} on {D}; offered:
   {ids or none}. Nothing was recorded." On success the CLI passes
-  `decision_night=DecisionNightVerdict(refusal=None, chosen_id=id, candidate_id=id,
-  label=<that night's label>, bucket=<its bucket>)`; a raced read with the flag given passes
+  `decision_night=_decision_night_verdict(<that night>)` =
+  `DecisionNightVerdict(refusal=None, chosen_id=id, candidate_id=id, label=<that night's
+  label>, bucket=<its bucket>)`; a raced read with the flag given passes
   `DecisionNightVerdict(refusal=<the route's unavailable text>, chosen_id=id)` (enforced in
   `record_entry`, ordinary path).
 - `--hypothesis` together with `--decision-candidate` -> `click.UsageError` before any
@@ -469,7 +479,7 @@ report the measured list.
   (round 1's arm change) the text says the night changed between the check and the write and
   nothing was recorded. The request carries `entry_night_arm` from the command's ONE night read
   (RD condition c).
-- Tests: C1-C10, AC1-AC2.
+- Tests: C1-C10, AC1-AC2, BV1-BV10.
 
 ### A8 -- instrument text and the deletion
 - `latched_origin.py` module docstring `:3-10` and log texts `:848`, `:2730`: rewritten to say
@@ -780,6 +790,16 @@ correction 3's shape. **W7** = section 7: session D `watch` with the narrow fire
 | G7 every GET form carries its arm | GET | W0 at D, D+1, 12-05 | no field | `watch`, `resting_fire`, `off` |
 | G8 every recovery form carries its own read's arm | missing-field 400, rerender-with-error | W0, built for D+1, entry D | no field | `watch` (D's), not the posted claim |
 | G9 the claim round-trips the soft-warn confirm | POST over the cap, the confirm resubmit | W0 at D | no field | the confirm form carries `watch`; the resubmit records D's keys |
+| BV1 the CLI's implicit default on a same-arm race (Branch V) | CLI, no flag | W0, entry D, a same-session D `watch` run (baseline label) planted at the service's read | `[('pipeline_watch_manual', 22295, <21926's H2 label>)]` (new night's candidate, old night's label) | `[('pipeline_watch_manual', 21926, <21926's H2 label>)]`, not refused; line 3 by the H2 read rule |
+| BV2 one builder: the implicit default IS the `--decision-candidate <default>` verdict | CLI, no flag vs `--decision-candidate 21926` | W0, entry D | implicit: `decision_night` None | equal verdicts; equal rows (C2's) |
+| BV3 the aplus arm | CLI, no flag | W13 R4's world | `decision_night` None | the D aplus row's verdict, bucket `aplus`; W13 R4's row |
+| BV4 the resting arm: no verdict | CLI, no flag | W0, entry D+1 | no verdict, OFF | the same (green both sides by design) |
+| BV5 the off arm: no verdict | CLI, no flag | D skip only | no verdict, OFF | the same |
+| BV6 `--hypothesis` typed: no verdict | CLI | W0, entry D | `('pipeline_watch_manual', 21926, 'my label')`, no verdict | the same |
+| BV7 a raced prefill read: no verdict | CLI, label read raises after the night is handed back | W0, entry D | degrade line, `('pipeline_watch_manual', 21926, None)`, no verdict | the same |
+| BV8 no second construction | AST over `swing/cli.py` | -- | the one `refusal=None` verdict inline in `trade_entry_cmd` | exactly one, inside `_decision_night_verdict` |
+| BV9 the latched path (service; the CLI carries no envelope) | `record_entry` with the CLI builder's verdict for the default night | 22-A latch world; a later aplus run (differs) or none (same) | `AttributeError` (no builder) | one D102 latch-wins warning where the default differs, none where equal; the latch's keys either way |
+| BV10 a default night with a None label still travels bound | CLI, no flag | D aplus with no criteria rows (synthetic) | `decision_night` None | verdict with `label` None; no prefill line; `('pipeline_aplus', <row>, None)` both sides |
 
 ### 5.6 Locks and instrument (A)
 | id | pin | pre-fix | post-fix |
@@ -890,7 +910,11 @@ the 22-A latch suites, the kind-2 and D102 suites, and
     on the watch and aplus arms: D102's bucket-only pairing stands (D102 T2.3;
     entry.py:2315-2320), so a same-session complete run landing between the route's validation
     and BEGIN IMMEDIATE can leave a named night outside the window while its bucket still
-    pairs, and the row is written with that night. Pre-existing, not introduced here, and
+    pairs, and the row is written with that night. The same holds for a night nobody named:
+    the web's untouched default, and from R2-1 (Branch V) the CLI's, is posted as one bound
+    night, so on that race the row carries the candidate and the label of the night the read
+    saw; that night is then strictly earlier than the new last word, and the row reads on line
+    3 of the H2 read rule although nothing was named. Pre-existing, not introduced here, and
     narrowed by A: a later-session run no longer moves the entry date's night. On the resting
     arm the same-arm case is closed: the origin depends on membership (1.8), so a named fire
     that is no longer the offered fire is refused (E5). Live: 0 complete runs started on or
