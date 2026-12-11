@@ -84,3 +84,13 @@ Per the recipe, one per package: commits, RED evidence per test, the enumerated 
 ## 6. Interim
 
 Until A is merged and witnessed, RD's instruction to the operator stands: record a hyp-rec entry before the 17:30 run on its fill day.
+
+## 7. Amendment 2026-12-10 -- the resting order that fills on a skip night (RD `20261211T071032Z`)
+
+**The shape.** A resting hyp-rec order placed on night N's fire fills on a later session whose OWN last word has the name as SKIP. Section 1's resolver returns that skip run, A item 2's bucket restriction then offers nothing, the entry records `manual_off_pipeline` with NULL keys, and B2's eligibility ("the bucket there is watch") refuses the repair. That is trade 31's outcome reached by the fill date instead of the typing time. MGNI would have been this case had the order filled on 12-11. SN (trade 30) escaped it only because SN was still watch on its fill session.
+
+**RD's position (semantics, RD's):** inside the five-row window a skip on the fill session's last word does not remove the fire (watch-standard v2.7, operator-confirmed 2026-12-02). The offer then holds the window's narrow-rule fire night(s), the operator names one (D102), and the row reads on line 3. The aplus arm of F6 = A is untouched.
+
+**What the plan MUST do:** state this shape and its disposition, IN or OUT, with the reason, in package A and in B's eligibility. It may not be left to be found at the next fill.
+
+**CHARC's lean, pending the operator's scope word: IN, in package A, and B's eligibility follows A as section B2 already requires.** Reason: with it out, A fixes late typing and leaves the same hole one session later, and B ships a repair instrument that refuses the next case. The open FORM question the plan must then answer and bring to me: what `trade_origin` such an entry carries. `derive_trade_origin` maps the last word's bucket, and a skip maps to `manual_off_pipeline`; an entry that names an in-window fire under D102 while its origin says off-pipeline is the inconsistent shape B2 rules out. Enumerate every reader of `trade_origin` before proposing a value. If the operator rules it OUT, the plan says so, the interim instruction in section 6 is corrected (recording before 17:30 does not help a resting order), and the shape goes on the register.
