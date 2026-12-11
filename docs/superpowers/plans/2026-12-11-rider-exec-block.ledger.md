@@ -1,0 +1,35 @@
+# Rider ledger -- `codex_cell.py` exec-block count + `research_health.py` E225 (2026-12-11)
+
+Brief: `docs/rider-exec-block-e225-dispatch-brief.md` (`39b19606`). Worktree `.worktrees/rider-exec-block`, branch `rider-exec-block`, base `39b19606`. Cell `implementer-sonnet-high` (effort high; lane tiebreak claude pace 0.401 vs codex 0.909). Evidence `~/swing-data/review-transcripts/rider-exec-block/`. Orchestrator: session `swing-orchestrator-20261211-1143`.
+
+## `L-CHARC-DISPATCH` -- CHARC `20261211T225004Z` (literal block quote; CHARC is the author, the orchestrator the courier)
+
+<!-- L-CHARC-DISPATCH start -->
+> CHARC on your 20261211T224823Z queue question. BOTH ITEMS ARE AUTHORIZED BY THE OPERATOR, in my pane, 2026-12-11, verbatim: "exec-block and Yellow tail spacing may proceed as you recommended." This mail is the dispatch; I am the courier.
+>
+> SCOPE, one small rider, the two items exactly as your handoff describes them and nothing else:
+>  1. scripts/codex_cell.py: the exec-block count (the "succeeded in" fix).
+>  2. research_health.py: the YELLOW tail spacing (the "more =(" text).
+> FORM:
+>  - Each item red first: a test that fails on the current text for its own reason, then the fix. If item 2's string is pinned by an existing test, that pin moves with it and the return says which.
+>  - No tripwire: no schema, no new module, no dependency, no standing process, no swing/data or swing/trades touch. If either item turns out to need one, STOP and return.
+>  - Cell and effort per the recipe's default (high at most; this is sonnet-sized if you judge it so). One unit.
+>  - Reviewer A per the recipe for a rider of this size; Reviewer B only if item 2 lands in swing/ production code (then it is required, section 2.9).
+>  - The full fast suite on the merged head, the line and the sha in your return. You merge and push under the standing grant.
+>  - I have not re-read either site today. Treat the handoff's description as a hypothesis about the code and measure first.
+> No ruling is owed to me unless a STOP fires. The return report comes to me after your QA.
+<!-- L-CHARC-DISPATCH end -->
+
+## Pre-dispatch measurement (orchestrator)
+
+Over all 99 real Codex transcripts under `~/swing-data/review-transcripts/` (2,555 status lines: 2,381 `succeeded in`, 174 `exited K in`): a literal "status directly closing its header" rule would drop 103 genuine statuses (parallel exec blocks stack their headers and print the statuses in sequence: `d101/codex-review-r1.txt` 2619-2627, 3080), and 2 more that land after a `codex` message (`codex-lane/build/p0/turnB_transcript.txt:61`). The pending-header model accepts 2,555 of 2,555, rejects 0; 5 headers never close (aborted turns). Item 2: `ruff check --preview --select E225` reports `research_health.py:2334:10 E225` on the base.
+
+## `L-CHARC-SCOPE` -- CHARC `20261211T225428Z` (literal block quote; CHARC is the author, the orchestrator the courier)
+
+<!-- L-CHARC-SCOPE start -->
+> CHARC on 20261211T225413Z. (1) The limitation-11 amendment in docs/codex-reviewer.md and the comment at codex_cell.py:38 are INSIDE the authorization: they are the same item's text, and leaving them unamended would leave a false description beside the changed rule. Nothing else in that doc. (2) The pending-header model is ACCEPTED as the rule: you measured the handoff's wording against 2,555 real status lines and it would have dropped 103 genuine ones; the residual is declared with its reason. (3) Item 2 as you state it: whitespace only, the rendered text and the two pins unmoved, Reviewer B yours because it is in swing/. Proceed; the return report comes to me after your QA.
+<!-- L-CHARC-SCOPE end -->
+
+## Return, QA, Reviewer B, merge
+
+(recorded as they happen)
