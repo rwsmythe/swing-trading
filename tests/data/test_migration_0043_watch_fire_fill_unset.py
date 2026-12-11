@@ -803,19 +803,35 @@ _LABELS = {"valid": None, "null": None, "empty": "", "space": " ",
            "tab": "\t", "ideographic": "　", "padded": " x "}
 _CANDS = ("cited", "cited_text", "cited_real", "other", "null")
 
-# KIND 1'S TWO MEASURED SQL/MODEL DIVERGENCES, carried VERBATIM from 0036
-# through 0039 and 0042 (the kind-1 arms are not D108's to change; plan
-# section 0 "Not touched: ... kinds 1 and 2"). Recorded, not ruled: the
-# executing ledger's fork U1-F1 routes them. (1) a label of SPACES only: the
-# table's default trim() strips spaces and refuses it; the model tests only
-# emptiness and accepts it. (2) a numeric TEXT candidate equal to the cited
-# id: INTEGER affinity makes the table's `=` true and accept it; the model's
-# `!=` refuses it -- a row the table admits and the reader cannot hydrate.
-_KIND1_DIVERGENCES = frozenset(
-    {("applied_value_json", "pipeline_aplus", "space", c)
-     for c in ("cited", "cited_real")}
-    | {("applied_value_json", "pipeline_aplus", lab, "cited_text")
-       for lab in ("valid", "tab", "ideographic", "padded")})
+# KIND 1'S TWO PINNED CELLS -- U1-F1, ruled OPTION A by CHARC (executing
+# ledger `L-CHARC-U1F1`): the matrix pins exactly these two kind-1
+# divergences, production unchanged, and both are BANKED on register row D65.
+# Kind 1's applied arm and its model twin have disagreed on them SINCE 0036
+# (0036's arm is carried VERBATIM through 0039, 0042 and 0043; the kind-1
+# arms are not D108's to change). Each cell is pinned with its probes, its
+# DIRECTION -- (table accepts, model accepts) -- and its reason, so a new
+# divergence, a fixed one or a flipped one turns M8 red.
+_KIND1_PINNED_CELLS: dict[str, tuple[frozenset, tuple[bool, bool], str]] = {
+    "a spaces-only applied label": (
+        frozenset({("applied_value_json", "pipeline_aplus", "space", c)
+                   for c in ("cited", "cited_real")}),
+        (False, True),
+        "Since 0036 the TABLE REFUSES it: its `length(trim(label)) > 0` "
+        "strips the spaces, so the label reads empty. The MODEL ACCEPTS it: "
+        "kind 1's twin tests emptiness only (`not env[key]`), and a string "
+        "of spaces is not empty. The model admits what no stored row can "
+        "carry."),
+    "a numeric-text applied candidate equal to the cited id": (
+        frozenset({("applied_value_json", "pipeline_aplus", lab, "cited_text")
+                   for lab in ("valid", "tab", "ideographic", "padded")}),
+        (True, False),
+        "Since 0036 the TABLE ACCEPTS it: INTEGER affinity makes "
+        "`json_extract(applied, candidate) = cited_candidate_id` true for "
+        "the text '15901'. The MODEL REFUSES it: `env[candidate] != "
+        "required_candidate_id` compares a str with an int. A row the table "
+        "admits and the supported reader cannot hydrate; closing it needs a "
+        "kind-1 SQL arm change, a migration, which is not D108's (D65)."),
+}
 
 
 def _probe_envelopes(base_label: str, cited: int):
@@ -832,6 +848,13 @@ def _probe_envelopes(base_label: str, cited: int):
 
 
 def test_m8_the_table_and_the_model_agree_row_by_row(tmp_path: Path) -> None:
+    """M8's BEHAVIOUR half, and what it asserts is AGREEMENT EXCEPT THE TWO
+    PINNED KIND-1 CELLS (``_KIND1_PINNED_CELLS``; U1-F1, `L-CHARC-U1F1`).
+    Every probe envelope runs, per kind, through the bare 0043 table and
+    ``ProvenanceCorrection.__post_init__``: kinds 2 and 3 agree on every
+    probe; kind 1 agrees on every probe except those two cells, each held to
+    its measured direction (which side accepts, which refuses, since 0036).
+    It is NOT a claim that kind 1 agrees."""
     from swing.data.models import ProvenanceCorrection
 
     bases = {
@@ -839,7 +862,7 @@ def test_m8_the_table_and_the_model_agree_row_by_row(tmp_path: Path) -> None:
         KIND2: dict(_truthful_kind2(tmp_path), provenance_correction_id=None),
         KIND3: dict(_truthful_kind3(tmp_path), provenance_correction_id=None),
     }
-    divergences: dict[str, set] = {k: set() for k in bases}
+    divergences: dict[str, dict] = {k: {} for k in bases}
     probed = 0
     for kind, base in bases.items():
         assert base["correction_kind"] == kind
@@ -864,13 +887,21 @@ def test_m8_the_table_and_the_model_agree_row_by_row(tmp_path: Path) -> None:
                         model_ok = False
                     probed += 1
                     if sql_ok != model_ok:
-                        divergences[kind].add((column, *key))
+                        divergences[kind][(column, *key)] = (sql_ok, model_ok)
         finally:
             c.close()
     assert probed == 3 * 2 * len(_ORIGINS) * len(_LABELS) * len(_CANDS)
-    assert divergences[KIND2] == set()
-    assert divergences[KIND3] == set()
-    assert divergences[KIND1] == _KIND1_DIVERGENCES
+    assert divergences[KIND2] == {}
+    assert divergences[KIND3] == {}
+    assert len(_KIND1_PINNED_CELLS) == 2
+    pinned = {probe: direction
+              for probes, direction, reason in _KIND1_PINNED_CELLS.values()
+              for probe in probes}
+    assert sum(len(p) for p, _d, _r in _KIND1_PINNED_CELLS.values()) == len(
+        pinned)                                  # the two cells are disjoint
+    assert all(reason.startswith("Since 0036 the TABLE ")
+               for _p, _d, reason in _KIND1_PINNED_CELLS.values())
+    assert divergences[KIND1] == pinned
 
 
 # ---------------------------------------------------------------------------
