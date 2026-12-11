@@ -33,6 +33,16 @@ PREFILL_UNAVAILABLE_TEXT = (
     "pass --hypothesis or re-run"
 )
 
+# D102 T2.3 / D108 A7: the refusal when a night the operator NAMED cannot be
+# validated because the offer's governed read raced. ONE sentence, shared by
+# the web POST (which appends its re-render suffix) and the CLI's
+# `--decision-candidate` (which appends its own: the CLI renders no form).
+DECISION_NIGHTS_UNAVAILABLE_TEXT = (
+    "Trade entry rejected: the decision nights could not be re-read (the "
+    "cohort read raced an intent write), so the chosen night was not "
+    "validated."
+)
+
 # D102/D104 (sg-label arc, N = 5 RULED by CHARC and RD): how many of a
 # ticker's newest candidates rows count as "recent" for a watch fire. ONE
 # constant, read by the entry form's decision-night offer and by the

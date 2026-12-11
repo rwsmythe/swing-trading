@@ -17,6 +17,9 @@ from swing.data.db import connect
 from swing.data.repos.cash import list_cash
 from swing.data.repos.fills import list_fills_for_trade
 from swing.data.repos.trades import get_trade, list_open_trades
+from swing.recommendations.hypothesis_prefill import (
+    DECISION_NIGHTS_UNAVAILABLE_TEXT,
+)
 from swing.recommendations.sizing import SizingResult
 from swing.trades.entry import (
     DecisionNightRefusedError,
@@ -491,10 +494,10 @@ _DECISION_NIGHT_NOT_OFFERED_TEXT = (
 _DECISION_NIGHT_LABEL_CHANGED_TEXT = (
     "Trade entry rejected: the suggestion for {date} changed since the form "
     "was rendered." + _DECISION_ANCHOR_SUFFIX)
+# D108 A7: the sentence is single-sourced with the CLI's --decision-candidate
+# refusal; this surface appends its re-render suffix.
 _DECISION_NIGHTS_UNAVAILABLE_TEXT = (
-    "Trade entry rejected: the decision nights could not be re-read (the "
-    "cohort read raced an intent write), so the chosen night was not "
-    "validated." + _DECISION_ANCHOR_SUFFIX)
+    DECISION_NIGHTS_UNAVAILABLE_TEXT + _DECISION_ANCHOR_SUFFIX)
 _DECISION_ANCHOR_KEYS = ("candidate_id", "evaluation_run_id", "label")
 # D108 (`L-F6` = S, widened by CHARC): the form was built for one entry date
 # and submitted with another, and a date-dependent anchor is posted or would
