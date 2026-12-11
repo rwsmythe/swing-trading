@@ -279,6 +279,140 @@ def test_k4_a_raced_registry_read_prints_the_prefill_text_and_proceeds(
     assert _rows(db) == ([] if extra else [(KIND3, "last_fire", MGNI_FIRE_ID)])
 
 
+# --- E17 (`L-CHARC-U5`): the post-commit display read never decides the report ---
+# A display-only read that follows the commit never decides whether the report
+# prints. `Exception` is contained around the WHOLE block (the stored-row read
+# and the registry read) on the apply, and around the registry read on the dry
+# run, by ONE helper; the label's place then names the class. An interrupt is
+# never contained. Pre-fix, a RuntimeError out of the read reached the operator
+# as a traceback over a DURABLE correction with no report (the D68 shape).
+# click's standalone mode turns an interrupt into "Aborted!";
+# `standalone_mode=False` surfaces it as `Abort` whose `__cause__` is it.
+def _unavailable(cls: str) -> str:
+    return REGISTRY_LINE + f"(current-registry label unavailable: {cls})"
+
+
+def _boom(conn, **kw):
+    raise RuntimeError("planted: the registry read failed")
+
+
+def test_e17_a_an_apply_whose_registry_read_raises_still_prints_its_report(
+        tmp_path, monkeypatch) -> None:
+    import swing.recommendations.hypothesis_prefill as prefill
+
+    runner, cfg, db = _setup(tmp_path, monkeypatch)
+    _seed_31(db)
+    monkeypatch.setattr(prefill, "list_decision_nights", _boom)
+    r = runner.invoke(main, _fire(cfg, "--reason", REASON))
+    assert r.exit_code == 0, (r.output, r.exception)
+    assert r.exception is None
+    lines = r.output.splitlines()
+    assert lines[0] == LINE_31
+    assert lines[1] == "provenance correction 1 applied to trade 31."
+    (i,) = [n for n, ln in enumerate(lines)
+            if ln.startswith("  trades.hypothesis_label")]
+    assert repr(AS_OF_LABEL) in lines[i]
+    assert lines[i + 1] == _unavailable("RuntimeError")
+    assert any(ln.startswith("  trades.candidate_id") for ln in lines)
+    assert any(ln.startswith("  trades.trade_origin") for ln in lines)
+    assert "Read it back with:" in lines
+    _ascii(r.output)
+    # durable, read on a FRESH connection
+    assert _rows(db) == [(KIND3, "last_fire", MGNI_FIRE_ID)]
+    assert _keys(db) == (AS_OF_LABEL, MGNI_FIRE_ID, "pipeline_watch_manual")
+
+
+def test_e17_a_an_apply_whose_stored_row_read_raises_still_prints_its_report(
+        tmp_path, monkeypatch) -> None:
+    """The stored-row half of the block: `get_correction_for_trade` raising
+    AFTER the commit (the service's own reads of it are left alone) is
+    contained by the same helper."""
+    import swing.data.repos.provenance_corrections as repo
+    import swing.trades.cohort_provenance_correction as svc
+
+    runner, cfg, db = _setup(tmp_path, monkeypatch)
+    _seed_31(db)
+    committed: list = []
+    real_correct = svc.correct_fire_provenance
+    real_get = repo.get_correction_for_trade
+
+    def correct(*a, **kw):
+        out = real_correct(*a, **kw)
+        committed.append(out)
+        return out
+
+    def get(conn, trade_id):
+        if committed:
+            raise OSError("planted: the stored-row read failed")
+        return real_get(conn, trade_id)
+
+    monkeypatch.setattr(svc, "correct_fire_provenance", correct)
+    monkeypatch.setattr(repo, "get_correction_for_trade", get)
+    r = runner.invoke(main, _fire(cfg, "--reason", REASON))
+    assert r.exit_code == 0, (r.output, r.exception)
+    assert len(committed) == 1
+    lines = r.output.splitlines()
+    assert lines[1] == "provenance correction 1 applied to trade 31."
+    (i,) = [n for n, ln in enumerate(lines)
+            if ln.startswith("  trades.hypothesis_label")]
+    assert lines[i + 1] == _unavailable("OSError")
+    _ascii(r.output)
+    assert _rows(db) == [(KIND3, "last_fire", MGNI_FIRE_ID)]
+
+
+def test_e17_b_a_dry_run_whose_registry_read_raises_prints_its_preview(
+        tmp_path, monkeypatch) -> None:
+    import swing.recommendations.hypothesis_prefill as prefill
+
+    runner, cfg, db = _setup(tmp_path, monkeypatch)
+    _seed_31(db)
+    monkeypatch.setattr(prefill, "list_decision_nights", _boom)
+    r = runner.invoke(main, _fire(cfg, "--reason", REASON, "--dry-run"))
+    assert r.exit_code == 0, (r.output, r.exception)
+    assert r.exception is None
+    lines = r.output.splitlines()
+    assert lines[0] == LINE_31
+    assert lines[1].startswith("DRY RUN -- nothing written. trade 31")
+    (i,) = [n for n, ln in enumerate(lines)
+            if ln.startswith("  trades.hypothesis_label")]
+    assert repr(AS_OF_LABEL) in lines[i]
+    assert lines[i + 1] == _unavailable("RuntimeError")
+    assert any("THIS reading is the decision point" in ln for ln in lines)
+    _ascii(r.output)
+    assert _rows(db) == []
+    assert _keys(db) == (None, None, "manual_off_pipeline")
+
+
+def test_e17_c_an_interrupt_from_the_registry_read_propagates_over_a_durable_row(
+        tmp_path, monkeypatch) -> None:
+    import click
+
+    import swing.recommendations.hypothesis_prefill as prefill
+
+    runner, cfg, db = _setup(tmp_path, monkeypatch)
+    _seed_31(db)
+
+    def interrupted(conn, **kw):
+        raise KeyboardInterrupt("planted interrupt in the registry read")
+
+    monkeypatch.setattr(prefill, "list_decision_nights", interrupted)
+    r = runner.invoke(main, _fire(cfg, "--reason", REASON),
+                      standalone_mode=False)
+    assert isinstance(r.exception, click.exceptions.Abort), repr(r.exception)
+    assert isinstance(r.exception.__cause__, KeyboardInterrupt)
+    assert "planted interrupt" in str(r.exception.__cause__)
+    assert "applied to trade 31" not in r.output
+    assert "current-registry label unavailable" not in r.output
+    assert _rows(db) == [(KIND3, "last_fire", MGNI_FIRE_ID)]
+    assert _keys(db) == (AS_OF_LABEL, MGNI_FIRE_ID, "pipeline_watch_manual")
+
+
+# (d) the raced read keeps PREFILL_UNAVAILABLE_TEXT: K4's
+# `test_k4_a_raced_registry_read_prints_the_prefill_text_and_proceeds`, both
+# modes, unchanged -- the raced read is answered INSIDE
+# `_kind3_current_registry_label`, before the containment sees anything.
+
+
 # --- K5: no string literal spells a kind or a tier -------------------------------
 def _kind_and_tier_literals() -> list[tuple[int, str]]:
     from swing.data.models import (

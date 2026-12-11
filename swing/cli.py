@@ -5,6 +5,7 @@ import io as _io
 import logging as _pe_backfill_logging
 import sqlite3
 import sys as _sys
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date as _date
 from datetime import datetime
@@ -3860,6 +3861,22 @@ def _kind3_current_registry_label(
     return night.label
 
 
+def _contained_registry_label(read: Callable[[], str]) -> str:
+    """E17 (`L-CHARC-U5`): a display-only read that follows the commit never
+    decides whether the report prints. ``read`` is the WHOLE display block --
+    on the apply the stored-row read AND the registry read, on the dry run
+    the registry read -- and both paths come through here so they read
+    alike. ``Exception`` is contained and its class takes the label's place;
+    an interrupt (a ``BaseException`` that is not an ``Exception``) is never
+    contained. A raced read is answered inside the block, with
+    ``PREFILL_UNAVAILABLE_TEXT``, before this sees anything."""
+    try:
+        return read()
+    except Exception as exc:  # noqa: BLE001 -- display only, named below
+        return ("(current-registry label unavailable: "
+                f"{type(exc).__name__})")
+
+
 @journal_group.command("correct-cohort-provenance")
 @click.argument("trade_id", type=int)
 # NOT `required=True` since sg-label T1.3: the command has TWO modes and the
@@ -4067,13 +4084,14 @@ def journal_correct_cohort_provenance_cmd(
             except refusals as exc:
                 raise click.ClickException(ascii_safe(str(exc))) from exc
             # The savepoint is unwound: the registry read runs with no
-            # transaction open (kind 3 only).
+            # transaction open (kind 3 only), contained like the apply's (E17).
             if (preview.correction_kind
                     == PROVENANCE_CORRECTION_KIND_WATCH_FIRE_FILL_UNSET):
-                registry_label = _kind3_current_registry_label(
-                    conn, cfg, trade_id=preview.trade_id,
-                    fill_session=preview.entry_fill_session_date,
-                    fire_candidate_id=preview.cited_candidate_id)
+                registry_label = _contained_registry_label(
+                    lambda: _kind3_current_registry_label(
+                        conn, cfg, trade_id=preview.trade_id,
+                        fill_session=preview.entry_fill_session_date,
+                        fire_candidate_id=preview.cited_candidate_id))
             detection = getattr(preview, "detection", None)
             if detection is not None:
                 click.echo(detection.first_line)
@@ -4175,14 +4193,20 @@ def journal_correct_cohort_provenance_cmd(
         # the service REPORTS; nothing was written.
         durable = not result.already_applied
         # The apply has COMMITTED: the registry read runs with no
-        # transaction open, on the session the row froze (kind 3 only).
+        # transaction open, on the session the row froze (kind 3 only). It is
+        # display only, so the WHOLE block -- the stored-row read and the
+        # registry read -- is contained and never decides whether the report
+        # prints (E17).
         if (durable and result.correction_kind
                 == PROVENANCE_CORRECTION_KIND_WATCH_FIRE_FILL_UNSET):
-            stored = get_correction_for_trade(conn, result.trade_id)
-            registry_label = _kind3_current_registry_label(
-                conn, cfg, trade_id=result.trade_id,
-                fill_session=str(stored.entry_fill_session_date),
-                fire_candidate_id=int(result.cited_candidate_id))
+            def _post_commit_label() -> str:
+                stored = get_correction_for_trade(conn, result.trade_id)
+                return _kind3_current_registry_label(
+                    conn, cfg, trade_id=result.trade_id,
+                    fill_session=str(stored.entry_fill_session_date),
+                    fire_candidate_id=int(result.cited_candidate_id))
+
+            registry_label = _contained_registry_label(_post_commit_label)
     except click.ClickException as exc:
         pending_refusal = exc
         raise
