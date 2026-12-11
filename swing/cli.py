@@ -52,7 +52,6 @@ from swing.evaluation.orchestration import (
 )
 from swing.evaluation.rs import load_universe, universe_version_hash
 from swing.prices import PriceFetcher
-from swing.recommendations.hypothesis_prefill import lookup_active_recommendation_label
 from swing.trades.equity import (
     current_equity,
     list_all_exitshape_via_fills,
@@ -967,27 +966,33 @@ def trade_entry_cmd(ctx, ticker, entry_date, entry_price, shares, initial_stop,
                 from swing.recommendations.hypothesis_prefill import (
                     PREFILL_UNAVAILABLE_TEXT,
                 )
+                from swing.recommendations.hypothesis_prefill import (
+                    list_decision_nights,
+                )
                 _night: list = []
                 try:
-                    prefilled = lookup_active_recommendation_label(
-                        conn, ticker=ticker.upper(),
+                    _nights = list_decision_nights(
+                        conn, ticker=ticker.upper(), entry_date=entry_date,
                         starting_equity=cfg.account.starting_equity,
                         night_out=_night,
                     )
                 except CohortReadRacedError:
                     click.echo(PREFILL_UNAVAILABLE_TEXT)
                 else:
+                    # D108: the DEFAULT night of the ENTRY DATE's read (the
+                    # last-word row on the aplus / watch arms; none on the
+                    # resting arm), NAMED on the line -- the night THIS read
+                    # handed back (Codex R1-6), never a second read.
+                    _default = _night[0].default_night
+                    prefilled = next(
+                        (n.label for n in _nights if _default is not None
+                         and n.candidate_id == _default.candidate_id), None)
                     if prefilled is not None:
                         hypothesis = prefilled
-                        # D102 T2.4 (F7 = A): the CLI keeps the LATEST night
-                        # (no chooser; banked) and NAMES it on the line: the
-                        # night the LOOKUP read, handed back by it (Codex
-                        # R1-6), never a second read of "the latest".
-                        _night_eval, _night_session = _night[0]
                         click.echo(
                             f"Pre-filled --hypothesis: {prefilled} "
-                            f"(eval {_night_eval}, session "
-                            f"{_night_session or 'unknown'})")
+                            f"(eval {_default.evaluation_run_id}, session "
+                            f"{_default.action_session_date})")
 
             # NEW (Task 7): sector/industry candidate-row lookup via the canonical
             # helper, mirroring the entry-form VM (Task 6) for cross-surface

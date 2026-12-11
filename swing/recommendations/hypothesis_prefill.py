@@ -1,24 +1,20 @@
-"""Public helper for resolving the active hypothesis recommendation label
-for a given ticker — used by both the CLI (`swing trade entry` pre-fill)
-and the web entry form (Phase 4.5 hypothesis-label web-form gap closure).
+"""The entry surfaces' decision-night offer and its labels -- used by the CLI
+(`swing trade entry`) and the web entry form.
 
-Frontend brief §0 + §4.3: the matcher's ``suggested_label_descriptive``
-starts with the canonical hypothesis name (case-insensitive). Passing it
-through unchanged preserves that prefix so future tripwire/progress
-aggregation attributes the trade correctly. Determinism: the matcher +
-prioritizer + per-ticker dedup are pure functions on (registry,
-candidates, progress); re-running yields the same label — needed by the
-brief §5 watch item on pre-fill stability.
+D108: the offer is read for the ENTRY DATE through
+``swing.trades.origin.resolve_entry_night`` -- the newest COMPLETE run whose
+action session is at or before the entry date -- never "the latest run at
+typing time". The same read gives the origin (``resolve_trade_origin``), so
+the offered nights, their bucket and the recorded origin agree by
+construction.
 
-Cross-surface consistency (adversarial review R1 Major 1 from the CLI's
-original implementation): use the SAME evaluation_run id the dashboard
-binds candidates to. If the operator sees a recommendation on the
-dashboard for ticker X, the CLI/web-form for X must pre-fill the same
-label.
-
-Imports of ``swing.web.view_models.dashboard`` happen inside the function
-body (not at module top) so this module stays import-cheap and avoids
-any future circular-import risk if dashboard.py grows imports of its own.
+Labels: on the aplus / watch arms each offered night carries the matcher's
+suggestion against the CURRENT registry (D102, accepted limitation 1: a
+suggestion the operator confirms, never evidence). The matcher's
+``suggested_label_descriptive`` starts with the canonical hypothesis name, so
+it is passed through unchanged. On the resting arm the one offered night (the
+bounded watch fire) carries the AS-OF label the correction kinds write
+(``derive_cohort_keys_for_fire``), and no progress read runs.
 """
 from __future__ import annotations
 
@@ -113,141 +109,65 @@ def _progress_reader(conn, registry, *, starting_equity, budget_seconds):
     return read
 
 
-def lookup_active_recommendation_label(
-    conn: sqlite3.Connection, *, ticker: str, starting_equity: float,
-    budget_seconds: float | None = None,
-    night_out: list | None = None,
-) -> str | None:
-    """Return the suggested hypothesis label for ``ticker`` from the latest
-    completed pipeline run's active hypothesis match, or ``None`` if there
-    is no run / no candidate / no match.
-
-    ``night_out`` (Codex R1-6): when a list is passed, the night this lookup
-    READ is appended to it as ``(evaluation_run_id, action_session_date)``
-    whenever a run was found, so a caller naming the night names THIS read's
-    night rather than re-reading "the latest" (a run landing in between
-    would pair one night's label with another night's id).
-
-    22-A2 Task 10: the prefill CONSUMES the cohort read (the prioritizer's
-    N) and renders no count, so it renders nothing of it (RD G-T10-2);
-    ``budget_seconds`` is threaded to that read (the web entry form passes
-    ``WEB_REPLAY_BUDGET_SECONDS``, the CLI none -- CHARC G-T10-1 (2)).
-
-    D102 T2.1: behaviour-identical; the match + prioritize step moved into
-    ``label_for_candidate``.
-    """
-    from swing.data.repos.candidates import fetch_candidates_for_run
-    from swing.data.repos.hypothesis import list_hypotheses
-    from swing.web.view_models.dashboard import latest_evaluation_run_id
-
-    eval_id = latest_evaluation_run_id(conn)
-    if eval_id is None:
-        return None
-    if night_out is not None:
-        session_row = conn.execute(
-            "SELECT action_session_date FROM evaluation_runs WHERE id = ?",
-            (eval_id,)).fetchone()
-        night_out.append(
-            (eval_id, None if session_row is None else session_row[0]))
-    candidates = fetch_candidates_for_run(conn, eval_id)
-    cand = next((c for c in candidates if c.ticker == ticker), None)
-    if cand is None:
-        return None
-
-    registry = list_hypotheses(conn)
-    return label_for_candidate(
-        cand, registry=registry,
-        progress=_progress_reader(
-            conn, registry, starting_equity=starting_equity,
-            budget_seconds=budget_seconds))
-
-
-# The buckets that carry a pipeline origin (`origin.derive_trade_origin`:
-# aplus -> pipeline_aplus, watch -> one of the two watch origins). Any other
-# bucket of the latest night is `manual_off_pipeline`, which has no night.
-_OFFERED_BUCKETS = frozenset({"aplus", "watch"})
-
-
 def list_decision_nights(
-    conn: sqlite3.Connection, *, ticker: str, starting_equity: float,
-    budget_seconds: float | None = None, n: int | None = None,
+    conn: sqlite3.Connection, *, ticker: str, entry_date, starting_equity: float,
+    budget_seconds: float | None = None, night_out: list | None = None,
 ) -> list[DecisionNight]:
-    """The nights the entry form offers for ``ticker`` (D102 T2.1).
+    """The nights the entry form offers for ``ticker`` on ``entry_date``.
 
-    THE WINDOW is the ticker's ``n`` (default ``WATCH_FIRE_WINDOW_ROWS``)
-    newest candidates rows in evaluation runs owned by a COMPLETE
-    ``pipeline_runs`` row, newest first by the last-word key
-    ``(action_session_date, run_ts, candidate_id)`` -- the N the
-    watch-fire relabel's walk reads -- THEN restricted to the bucket of the
-    ticker's row in the LATEST complete run (F6 = A). That run is read
-    through the SAME function ``derive_trade_origin`` reads
-    (``origin._latest_complete_evaluation_run_id``), so the origin the entry
-    is recorded with, the offered nights' bucket and their labels agree by
-    construction. A watch fire followed by an aplus night is an A+ entry
-    (RD), so an aplus latest night offers only aplus nights.
+    ONE read of ``resolve_entry_night`` (the entry date's night, D108); its
+    ``offered`` rows are labelled, newest first:
 
-    ``[]`` -- the form then behaves exactly as before -- when the latest
-    complete run holds no row for the ticker or its bucket is outside
-    ``{aplus, watch}`` (the origin is then ``manual_off_pipeline``).
+    - aplus / watch arms: the ticker's ``WATCH_FIRE_WINDOW_ROWS`` newest rows
+      in complete runs at or before the entry date, restricted to the last
+      word's bucket (F6 = A; a watch fire followed by an aplus night is an A+
+      entry, RD); each labelled by ``label_for_candidate`` against the
+      current registry, the progress read memoized;
+    - resting arm: the bounded watch fire only, labelled with its AS-OF label
+      (``fire.keys.hypothesis_label``) and NO progress read;
+    - off: ``[]`` -- the form then behaves exactly as before.
 
-    Registry and progress are read ONCE (memoized). ``CohortReadRacedError``
-    from the progress read propagates exactly as it does from the
-    latest-night lookup; the caller degrades (GET) or refuses (POST).
+    ``night_out`` (the Codex R1-6 precedent): when a list is passed, the
+    ``EntryNight`` this call READ is appended to it right after the read and
+    BEFORE any label read, so a caller naming the night names THIS read's
+    night even when the label read races. ``CohortReadRacedError`` from the
+    progress read propagates; the caller degrades (GET, CLI prefill) or
+    refuses (POST, a named CLI night).
 
-    A row whose stored session or run stamp does not parse is LEFT OUT of
-    the offer rather than ranked lexically: this is a suggestion list, and
-    the POST re-derives the offer through this same function, so a row the
-    GET could not rank can never be persisted either.
+    Which night is the DEFAULT is ``EntryNight.default_night``'s answer, never
+    position in this list (`L-FOLLOW-1`).
     """
-    from datetime import date, datetime
-
     from swing.data.repos.candidates import fetch_candidate_by_id
     from swing.data.repos.hypothesis import list_hypotheses
-    from swing.trades.origin import _latest_complete_evaluation_run_id
+    from swing.trades.origin import resolve_entry_night
 
-    window = WATCH_FIRE_WINDOW_ROWS if n is None else int(n)
-    latest = _latest_complete_evaluation_run_id(conn)
-    if latest is None:
+    night = resolve_entry_night(conn, ticker=ticker, entry_date=entry_date)
+    if night_out is not None:
+        night_out.append(night)
+    if not night.offered:
         return []
-    origin_row = conn.execute(
-        "SELECT bucket FROM candidates WHERE evaluation_run_id = ? "
-        "AND ticker = ?", (latest, ticker)).fetchone()
-    if origin_row is None or origin_row[0] not in _OFFERED_BUCKETS:
-        return []
-    origin_bucket = str(origin_row[0])
-
-    rows = conn.execute(
-        "SELECT c.id, c.evaluation_run_id, c.bucket, er.action_session_date,"
-        " er.data_asof_date, er.run_ts FROM candidates c "
-        "JOIN evaluation_runs er ON er.id = c.evaluation_run_id "
-        "WHERE c.ticker = ? AND EXISTS (SELECT 1 FROM pipeline_runs pr "
-        "WHERE pr.evaluation_run_id = c.evaluation_run_id "
-        "AND pr.state = 'complete')", (ticker,)).fetchall()
-    ranked = []
-    for cid, run_id, bucket, session, asof, run_ts in rows:
-        try:
-            key = (date.fromisoformat(str(session)),
-                   datetime.fromisoformat(str(run_ts)), int(cid))
-        except (TypeError, ValueError):
-            continue
-        ranked.append((key, int(cid), int(run_id), str(bucket),
-                       str(session), str(asof)))
-    ranked.sort(key=lambda r: r[0], reverse=True)
-    offered = [r for r in ranked[:window] if r[3] == origin_bucket]
-    if not offered:
-        return []
+    if night.arm == "resting_fire":
+        row = night.offered[0]
+        return [DecisionNight(
+            candidate_id=row.candidate_id,
+            evaluation_run_id=row.evaluation_run_id,
+            action_session_date=row.action_session_date,
+            data_asof_date=row.data_asof_date, bucket=row.bucket,
+            label=night.fire.keys.hypothesis_label)]
 
     registry = list_hypotheses(conn)
     progress = _progress_reader(
         conn, registry, starting_equity=starting_equity,
         budget_seconds=budget_seconds)
     nights: list[DecisionNight] = []
-    for _key, cid, run_id, bucket, session, asof in offered:
-        cited = fetch_candidate_by_id(conn, cid)
+    for row in night.offered:
+        cited = fetch_candidate_by_id(conn, row.candidate_id)
         label = (None if cited is None else label_for_candidate(
             cited.candidate, registry=registry, progress=progress))
         nights.append(DecisionNight(
-            candidate_id=cid, evaluation_run_id=run_id,
-            action_session_date=session, data_asof_date=asof,
-            bucket=bucket, label=label))
+            candidate_id=row.candidate_id,
+            evaluation_run_id=row.evaluation_run_id,
+            action_session_date=row.action_session_date,
+            data_asof_date=row.data_asof_date, bucket=row.bucket,
+            label=label))
     return nights

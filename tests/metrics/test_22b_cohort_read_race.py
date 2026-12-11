@@ -319,7 +319,12 @@ def test_trade_entry_prefill_degrades_and_the_entry_proceeds_b22_235(
 
     from tests.cli.test_cli_trade import _PRE_TRADE_OK_FLAGS
 
-    monkeypatch.setattr(cli_mod, "lookup_active_recommendation_label", _raise_raced)
+    # D108: the CLI's prefill reads `list_decision_nights` for the entry date
+    # (the deleted latest-night lookup's job is the default night's label),
+    # imported at the call -- so it is patched on its module.
+    import swing.recommendations.hypothesis_prefill as prefill_mod
+
+    monkeypatch.setattr(prefill_mod, "list_decision_nights", _raise_raced)
     result = CliRunner().invoke(cli_mod.trade_entry_cmd, [
         "--ticker", "AAPL", "--entry-date", "2026-04-15",
         "--entry-price", "180.0", "--shares", "5",
