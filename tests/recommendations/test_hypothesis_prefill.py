@@ -2,7 +2,12 @@
 
 Lifted helper from swing/cli.py:_lookup_active_recommendation_label
 (pre-Phase-4.5) to swing/recommendations/hypothesis_prefill.py.
-Public name; both CLI and web VM consume it.
+
+D108 (`L-ENC-IC6`): ``lookup_active_recommendation_label`` is DELETED -- its
+job (the label an operator who does not choose gets) collapsed into the
+DEFAULT night of ``list_decision_nights``, read for the entry date. These
+tests are moved onto that read (``_default_label`` below); every expected
+label is unchanged.
 
 Test seed pattern mirrors tests/cli/test_cli_trade_entry_hypothesis_prefill.py
 so the helper-side and CLI-side tests exercise identical fixture shape.
@@ -16,10 +21,26 @@ from click.testing import CliRunner
 
 from swing.cli import main
 from swing.data.db import connect
-from swing.recommendations.hypothesis_prefill import (
-    lookup_active_recommendation_label,
-)
+from swing.recommendations.hypothesis_prefill import list_decision_nights
 from tests.cli.test_cli_eval import _minimal_config
+
+
+# The seeded run's action session (both seeders below).
+ENTRY_DATE = "2026-04-20"
+
+
+def _default_label(conn, *, ticker: str, starting_equity: float):
+    """The default night's label for ``ticker`` on ``ENTRY_DATE`` (None when
+    there is no default night) -- what the deleted lookup returned."""
+    out: list = []
+    nights = list_decision_nights(
+        conn, ticker=ticker, entry_date=ENTRY_DATE,
+        starting_equity=starting_equity, night_out=out)
+    default = out[0].default_night
+    if default is None:
+        return None
+    return next(n.label for n in nights
+                if n.candidate_id == default.candidate_id)
 
 
 def _setup(tmp_path: Path) -> Path:
@@ -110,7 +131,7 @@ def test_lookup_active_recommendation_label_returns_exact_matcher_label(
     db_path = Path(cfg_data["paths"]["db_path"])
     conn = connect(db_path)
     try:
-        label = lookup_active_recommendation_label(
+        label = _default_label(
             conn, ticker="AAPL", starting_equity=1200.0,
         )
     finally:
@@ -142,7 +163,7 @@ def test_lookup_active_recommendation_label_returns_None_for_non_matching(
     db_path = Path(cfg_data["paths"]["db_path"])
     conn = connect(db_path)
     try:
-        label = lookup_active_recommendation_label(
+        label = _default_label(
             conn, ticker="ZZZ", starting_equity=1200.0,
         )
     finally:
@@ -206,7 +227,7 @@ def test_lookup_returns_broad_watch_label_for_watch_candidate(tmp_path: Path):
     db_path = Path(cfg_data["paths"]["db_path"])
     conn = connect(db_path)
     try:
-        label = lookup_active_recommendation_label(
+        label = _default_label(
             conn, ticker="WCH", starting_equity=1200.0,
         )
     finally:
@@ -230,7 +251,7 @@ def test_lookup_returns_narrow_label_for_aplus_candidate(tmp_path: Path):
     db_path = Path(cfg_data["paths"]["db_path"])
     conn = connect(db_path)
     try:
-        label = lookup_active_recommendation_label(
+        label = _default_label(
             conn, ticker="AAPL", starting_equity=1200.0,
         )
     finally:
@@ -253,7 +274,7 @@ def test_an_aplus_candidate_with_NO_risk_row_prefills_NOTHING(tmp_path: Path):  
     db_path = Path(cfg_data["paths"]["db_path"])
     conn = connect(db_path)
     try:
-        label = lookup_active_recommendation_label(
+        label = _default_label(
             conn, ticker="AAPL", starting_equity=1200.0,
         )
     finally:

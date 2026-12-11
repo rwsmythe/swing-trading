@@ -21,16 +21,11 @@ from tests.web.test_view_models.test_trade_entry_form_hypothesis import (
 def _plant_prefill_race(monkeypatch) -> None:
     import swing.recommendations.hypothesis_prefill as prefill_mod
 
-    def raced(conn, *, ticker, starting_equity, budget_seconds=None):
-        from swing.metrics.cohort import CohortReadRacedError
-        raise CohortReadRacedError((3,))
-
-    monkeypatch.setattr(prefill_mod, "lookup_active_recommendation_label", raced)
-
-    # sg-label T2.2 (D102): the GET now reads the offered nights FIRST
-    # (`list_decision_nights`), through the same memoized governed read. The
-    # race is planted at THAT read too, so the degrade is exercised on the
-    # path the form actually takes.
+    # sg-label T2.2 (D102) / D108: the GET reads the entry date's offered
+    # nights (`list_decision_nights`) through the memoized governed read --
+    # the ONLY label read left on the form (D108 deleted the latest-night
+    # lookup, `L-ENC-IC6`). The race is planted at THAT read, the path the
+    # form actually takes.
     def raced_reader(conn, registry, *, starting_equity, budget_seconds):
         def read():
             from swing.metrics.cohort import CohortReadRacedError

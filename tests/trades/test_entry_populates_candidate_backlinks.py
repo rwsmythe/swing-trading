@@ -2,8 +2,8 @@
 
 Per plan §G.4 Step 7(d) + §C.5 Layer 3 + OQ-11 + OQ-12 closure:
 - Pipeline-origin trade (hyp-recs / watch / aplus) populates candidate_id via
-  Path 1 (evaluation_run_id filter) when _latest_complete_evaluation_run_id
-  returns a matching value.
+  Path 1 (evaluation_run_id filter): the entry date's DEFAULT night (D108,
+  ``EntryNight.default_night``) carries the matching row.
 - Pattern_evaluation_id populated from server-derived value passed through
   EntryRequest (NOT operator-submitted hidden input verbatim; route handler
   re-derives + 5-tier-validates before threading to record_entry).

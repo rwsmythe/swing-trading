@@ -87,7 +87,7 @@
         <div><label>Ticker</label>
           <span>{{ vm.ticker }}</span></div>
         <div><label>Entry date</label>
-          <input type="date" name="entry_date" value="{{ vm.entry_date }}" required></div>
+          <input type="date" name="entry_date" value="{{ vm.entry_date }}" required><input type="hidden" name="decision_entry_date" value="{{ vm.decision_entry_date }}"><input type="hidden" name="decision_entry_arm" value="{{ vm.decision_arm }}"></div>
         <div><label>Entry price</label>
           <input type="number" step="0.01" min="0" name="entry_price"
                  value="{{ '%.2f' | format(vm.entry_price) }}" required></div>
@@ -156,14 +156,27 @@
               against it AND re-derives the offer and the label server-side
               (the submitted set is a claim, never the authority). When the
               anchor is present the POST ignores the hidden hypothesis_label
-              below, which stays for the anchor-less path. -#}
+              below, which stays for the anchor-less path.
+              D108: the nights are the ENTRY DATE's (the hidden
+              decision_entry_date beside the date field names it). On the
+              RESTING arm (the last word does not carry the ticker as aplus
+              or watch; a bounded fire is in the window) the chooser renders
+              "no decision night" SELECTED beside the fire, plus one line
+              saying why: the fire is offered, never the default. The watch
+              and aplus choosers are unchanged (no "none" choice). -#}
           {% if vm.decision_nights %}
           <select name="decision_candidate_id">
+            {% if vm.decision_arm == 'resting_fire' %}
+            <option value="none"{% if vm.selected_decision_candidate_id is none %} selected{% endif %}>no decision night (off-pipeline)</option>
+            {% endif %}
             {% for n in vm.decision_nights %}
             <option value="{{ n.candidate_id }}"{% if n.candidate_id == vm.selected_decision_candidate_id %} selected{% endif %}>{{ n.action_session_date }} (eval {{ n.evaluation_run_id }}, {{ n.bucket }}): {{ n.label or "(no hypothesis match)" }}</option>
             {% endfor %}
           </select>
           <input type="hidden" name="decision_nights_anchor" value="{{ vm.decision_nights_anchor_json }}">
+          {% if vm.decision_why_text %}
+          <span class="muted decision-night-why">{{ vm.decision_why_text }}</span>
+          {% endif %}
           {% else %}
           <span>{{ vm.hypothesis_label or "(none)" }}</span>
           {% endif %}
@@ -172,6 +185,11 @@
               renders as a statement, never a silent blank. -#}
           {% if vm.hypothesis_suggestion_unavailable_text %}
           <span class="muted hypothesis-suggestion-unavailable">{{ vm.hypothesis_suggestion_unavailable_text }}</span>
+          {% endif %}
+          {#- D108 (`L-F8` = D): the entry date's night could not be read;
+              the entry records honest-unset keys and says so here. -#}
+          {% if vm.decision_night_note %}
+          <span class="muted decision-night-note">{{ vm.decision_night_note }}</span>
           {% endif %}
         </div>
         {#- Tuition-vs-error design-intent (Task 3 / spec §5 + §7.3). The

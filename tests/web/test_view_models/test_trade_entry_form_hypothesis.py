@@ -1,8 +1,9 @@
 """Phase 4.5 — TradeEntryFormVM.hypothesis_label resolution.
 
 build_entry_form_vm resolves the active hypothesis recommendation label
-at form-render time via lookup_active_recommendation_label (snapshot-
-at-entry-surface; ToCToU fix per spec §3.6 / Phase 5 lesson). The
+at form-render time as the entry date's DEFAULT night's label from
+list_decision_nights (D108; snapshot-at-entry-surface; ToCToU fix per spec
+§3.6 / Phase 5 lesson). The
 resolved value flows through a hidden form field to the POST handler
 in Task 4 and persists AS-IS via record_entry.
 
@@ -67,9 +68,9 @@ def test_build_entry_form_vm_populates_exact_matcher_label_when_recommendation_e
     catches a class of bugs where the VM transforms or truncates the
     label between helper-return and dataclass-construct.
 
-    Sanity: if build_entry_form_vm never calls
-    lookup_active_recommendation_label (e.g. the new resolution line is
-    missing or guarded behind an unreachable branch), the field stays
+    Sanity: if build_entry_form_vm never reads the default night's label
+    from list_decision_nights (e.g. the resolution line is missing or
+    guarded behind an unreachable branch), the field stays
     at its dataclass default (None) and this exact-equality assertion
     fails.
     """

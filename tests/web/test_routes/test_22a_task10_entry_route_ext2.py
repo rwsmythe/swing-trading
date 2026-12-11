@@ -117,7 +117,9 @@ def _build_route_world(
         conn.commit()
 
         from swing.trades.origin import EntryPath, derive_trade_origin
-        derived = derive_trade_origin(conn, TICKER, EntryPath.MANUAL_WEB_FORM)
+        derived = derive_trade_origin(
+            conn, TICKER, EntryPath.MANUAL_WEB_FORM,
+            entry_date=FILL_SESSION.isoformat())
         expected = (
             "pipeline_aplus" if ticker_in_todays_run else "manual_off_pipeline")
         assert derived == expected, (

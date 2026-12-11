@@ -4,9 +4,11 @@
 governed readers' OWN pages, not the pages that CONSUME them -- existence
 is not completeness (CHARC, owning the miss, RULING R1-3-SURFACES). This
 file is the census cell 12 was routed to state and cell 13 to record: every
-ONE-HOP caller of the four governed readers, plus ``lookup_active_
-recommendation_label`` (the prefill's own governed dependency), each
-classified by how this arc leaves it.
+ONE-HOP caller of the four governed readers, plus the prefill's own
+governed dependency, each classified by how this arc leaves it. (D108
+deleted the prefill's ``lookup_active_recommendation_label``, whose job
+collapsed into ``list_decision_nights``' default night, `L-ENC-IC6`; it left
+this roster with the function.)
 
 METHOD: ``grep -rn "<name>(" swing/ | grep -v ".pyc"`` per governed
 function, read by hand for the calling line + its containing function/
@@ -48,7 +50,6 @@ _GOVERNED_NAMES: tuple[str, ...] = (
     "compute_deviation_outcome",
     "compute_tripwire_status",
     "build_hypothesis_progress_card_vm",
-    "lookup_active_recommendation_label",
     "build_recommendation_progress",
     # sg-label T2.2-2.3 (D102): the per-night lister reads the governed
     # progress through the same memoized reader, so its callers are one-hop
@@ -151,25 +152,6 @@ _ONE_HOP_CALLERS: dict[str, list[tuple[str, str, str]]] = {
             "broad except plus this arc's cohort_read_raced_message check)",
         ),
     ],
-    "lookup_active_recommendation_label": [
-        (
-            "swing/recommendations/hypothesis_prefill.py",
-            "def lookup_active_recommendation_label(",
-            "DEFINITION",
-        ),
-        (
-            "swing/cli.py",
-            "prefilled = lookup_active_recommendation_label(",
-            "PREFILL_DEGRADED (CLI swing trade entry)",
-        ),
-        (
-            "swing/web/view_models/trades.py",
-            "lookup_active_recommendation_label(",
-            "PREFILL_DEGRADED (web entry-form GET; since sg-label T2.2 it "
-            "runs only when list_decision_nights offers no night, inside the "
-            "same CohortReadRacedError degrade)",
-        ),
-    ],
     "list_decision_nights": [
         (
             "swing/recommendations/hypothesis_prefill.py",
@@ -179,9 +161,21 @@ _ONE_HOP_CALLERS: dict[str, list[tuple[str, str, str]]] = {
         (
             "swing/web/view_models/trades.py",
             "decision_nights = tuple(list_decision_nights(",
-            "PREFILL_DEGRADED (web entry-form GET: a raced read renders no "
-            "chooser, no label and the PREFILL_UNAVAILABLE_TEXT line; the "
-            "entry proceeds)",
+            "PREFILL_DEGRADED (web entry-form GET, for the entry date's "
+            "night (D108): a raced read renders no chooser, no label and the "
+            "PREFILL_UNAVAILABLE_TEXT line; the night itself still keys the "
+            "form's anchors through night_out; the entry proceeds)",
+        ),
+        (
+            "swing/cli.py",
+            "_nights = list_decision_nights(",
+            "PREFILL_DEGRADED (CLI swing trade entry, D108 A7: on the "
+            "prefill path a raced read prints PREFILL_UNAVAILABLE_TEXT and "
+            "the entry proceeds unlabelled; with --decision-candidate the "
+            "named night cannot be validated, so the verdict carries "
+            "DECISION_NIGHTS_UNAVAILABLE_TEXT and record_entry REFUSES on "
+            "the ordinary path -- a ClickException, nothing written, never "
+            "an unvalidated night)",
         ),
         (
             "swing/web/routes/trades.py",
@@ -213,14 +207,14 @@ _ONE_HOP_CALLERS: dict[str, list[tuple[str, str, str]]] = {
         (
             "swing/recommendations/hypothesis_prefill.py",
             "_, summaries = build_recommendation_progress(",
-            "the DEFINITION of lookup_active_recommendation_label's (and, "
-            "since sg-label T2.1 / D102, list_decision_nights') shared "
-            "memoized `_progress_reader` -- their own one-hop dependency, not "
-            "a second call site. Both raise "
+            "the DEFINITION of list_decision_nights' shared memoized "
+            "`_progress_reader` (its one caller since D108 deleted "
+            "lookup_active_recommendation_label) -- its own one-hop "
+            "dependency, not a second call site. It raises "
             "CohortReadRacedError through it exactly as before; "
-            "list_decision_nights' callers (the entry-form GET degrades, the "
-            "POST refuses 400) are classified under list_decision_nights "
-            "below",
+            "list_decision_nights' callers (the entry-form GET and the CLI "
+            "prefill degrade; the POST and a CLI named night refuse) are "
+            "classified under list_decision_nights above",
         ),
     ],
 }

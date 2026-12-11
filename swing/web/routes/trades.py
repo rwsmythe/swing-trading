@@ -17,6 +17,9 @@ from swing.data.db import connect
 from swing.data.repos.cash import list_cash
 from swing.data.repos.fills import list_fills_for_trade
 from swing.data.repos.trades import get_trade, list_open_trades
+from swing.recommendations.hypothesis_prefill import (
+    DECISION_NIGHTS_UNAVAILABLE_TEXT,
+)
 from swing.recommendations.sizing import SizingResult
 from swing.trades.entry import (
     DecisionNightRefusedError,
@@ -53,7 +56,7 @@ from swing.trades.latched_origin import (
     ENVELOPE_REFUSED,
     canonical_envelope_identity,
 )
-from swing.trades.origin import EntryPath
+from swing.trades.origin import ENTRY_NIGHT_ARMS, EntryPath
 from swing.trades.stop_adjust import (
     StopAdjustRationale,
     StopAdjustRequest,
@@ -491,11 +494,25 @@ _DECISION_NIGHT_NOT_OFFERED_TEXT = (
 _DECISION_NIGHT_LABEL_CHANGED_TEXT = (
     "Trade entry rejected: the suggestion for {date} changed since the form "
     "was rendered." + _DECISION_ANCHOR_SUFFIX)
+# D108 A7: the sentence is single-sourced with the CLI's --decision-candidate
+# refusal; this surface appends its re-render suffix.
 _DECISION_NIGHTS_UNAVAILABLE_TEXT = (
-    "Trade entry rejected: the decision nights could not be re-read (the "
-    "cohort read raced an intent write), so the chosen night was not "
-    "validated." + _DECISION_ANCHOR_SUFFIX)
+    DECISION_NIGHTS_UNAVAILABLE_TEXT + _DECISION_ANCHOR_SUFFIX)
 _DECISION_ANCHOR_KEYS = ("candidate_id", "evaluation_run_id", "label")
+# D108 (`L-F6` = S, widened by CHARC): the form was built for one entry date
+# and submitted with another, and a date-dependent anchor is posted or would
+# be offered for the submitted date. ASCII.
+_DECISION_DATE_CHANGED_TEXT = (
+    "The entry date changed from {built} to {submitted} after this form was "
+    "built. The decision nights are recomputed for {submitted} below; review "
+    "the night and submit again.")
+# D108 Branch G, condition 2 (CHARC 20261211T111920Z): a posted arm claim
+# outside ENTRY_NIGHT_ARMS -- a value no rendered form carries. The
+# posted value is not echoed. ASCII.
+_DECISION_ENTRY_ARM_INVALID_TEXT = (
+    "Trade entry rejected: the form's decision-night arm claim is not one "
+    "of " + ", ".join(sorted(ENTRY_NIGHT_ARMS)) + "."
+    + _DECISION_ANCHOR_SUFFIX)
 
 
 def _in_sqlite_int_range(value: int) -> bool:
@@ -716,9 +733,12 @@ def _rerender_entry_form_with_error(
     back through `_with_entry_submission` (the D47 companion).
     """
     from dataclasses import replace as dc_replace
+    # D108 (plan A6, 5g): the recovery form is built for the SUBMITTED date,
+    # so its offer, its anchors and its `decision_entry_date` are that
+    # date's -- a resubmit of it carries no stale night.
     vm = build_entry_form_vm(
         ticker=ticker.upper(), cfg=cfg, cache=cache, executor=executor,
-        origin=origin,
+        origin=origin, entry_date=entry_date,
     )
     if vm is not None:
         vm = _with_entry_submission(
@@ -880,16 +900,15 @@ def entry_form(
     # Phase 13 T2.SB6c Codex R2 MAJOR #1 closure — explicit hyp-rec-
     # emitted ``?pipeline_run_id_at_form_render=<id>`` query param so
     # the form-render binds to the pipeline_run the operator SAW on the
-    # expanded card. Without this anchor, a fresh pipeline run completing
-    # between expanded-card render and form GET would silently rebind to
-    # the new run's highest-composite PE (reintroducing operator-intent
-    # drift through a new race path). When the explicit run id is present
-    # and matches the PE row's pipeline_run_id, the form pins to that
-    # operator-witnessed run. Validation failure (run mismatch, PE
-    # missing, ticker mismatch) falls back to the legacy
-    # latest_completed_pipeline_run() highest-composite path. When only
-    # an explicit PE id arrives WITHOUT this run anchor, behavior is
-    # unchanged (validation against latest_completed_pipeline_run); this
+    # expanded card. D108: the form reads the ENTRY DATE's night
+    # (`entry_form_night_anchors`), so the explicit PE is accepted only
+    # when its pipeline_run_id is that night's run AND, when this anchor
+    # is present, the anchor is that same run -- a card rendered off a
+    # different run than the entry date's night attaches nothing from it.
+    # Any validation failure (run mismatch, PE missing, ticker mismatch)
+    # falls back to the form night's highest-composite PE for the ticker,
+    # or none. When only an explicit PE id arrives WITHOUT this run
+    # anchor, it is validated against the form night's run alone; this
     # preserves backwards-compat for any external integration that links
     # without the run anchor.
     pipeline_run_id_at_form_render: int | None = Query(None),
@@ -1024,6 +1043,19 @@ def entry_post(
     # path verbatim. Both round-trip through the soft-warn form_values.
     decision_candidate_id: str = Form(""),
     decision_nights_anchor: str = Form(""),
+    # D108 -- the entry date the form's night was read for (the hidden
+    # field beside the date input). A CLAIM, never authority: the POST
+    # re-derives everything for the SUBMITTED date and reads this only to
+    # tell a changed date. Round-trips through the soft-warn form_values
+    # and every recovery form (each is built for the submitted date).
+    decision_entry_date: str = Form(""),
+    # D108 Branch G (CHARC 20261211T111920Z): the ARM of the read the form
+    # was built on, beside ``decision_entry_date`` with the same lifecycle: a
+    # CLAIM, never authority. Honoured only when ``decision_entry_date`` is
+    # present and equals the submitted date (condition 1); a value outside
+    # ``ENTRY_NIGHT_ARMS`` is a 400 here (condition 2). Round-trips through
+    # the soft-warn form_values; every recovery form carries its own read's.
+    decision_entry_arm: str = Form(""),
 ):
     cfg = apply_overrides(request.app.state.cfg)
     cache = request.app.state.price_cache
@@ -1227,8 +1259,9 @@ def entry_post(
             rationale=rationale, notes=notes,
             error_message=(
                 "Chart-pattern override requires a cached classification for "
-                f"{ticker.upper()}; ticker is out-of-scope for the latest "
-                "pipeline run. (V1 cached-only; manual fallback deferred to V2.)"
+                f"{ticker.upper()}; ticker is out-of-scope for the pipeline "
+                "run of the entry date's night. (V1 cached-only; manual "
+                "fallback deferred to V2.)"
             ),
             origin=origin_coerced,
             drafts=drafts,
@@ -1925,6 +1958,7 @@ def entry_post(
                 from swing.trades.origin import derive_trade_origin
                 _server_origin = derive_trade_origin(
                     _conn, ticker.upper(), _mapped_path,
+                    entry_date=entry_date,
                 )
             finally:
                 _conn.close()
@@ -1933,8 +1967,9 @@ def entry_post(
                     "Trade entry rejected: pattern_evaluation_id anchor "
                     "present but server-derived trade_origin is "
                     "manual_off_pipeline. The candidate row may have rolled "
-                    "out of the latest pipeline run; the form has been "
-                    "regenerated."
+                    "out of the entry date's night (the newest complete "
+                    "pipeline run for a session on or before the entry "
+                    "date); the form has been regenerated."
                 )
         resolved_pe_id = parsed_pe_id
 
@@ -1980,9 +2015,65 @@ def entry_post(
     # (`frozen_value_evidence.py`, REASON_CALLER_HOLDS_TRANSACTION) and must
     # not run git inside one; the service closes the pairing window instead
     # by refusing a night whose bucket disagrees with the origin it derived.
+    #
+    # D108 -- THE DATE THE FORM WAS BUILT FOR (plan A6). Everything above is
+    # re-derived for the SUBMITTED `entry_date`. Two things are read BEFORE
+    # the ladder, off ONE read of the submitted date's night and anchors:
+    #   * THE DATE-CHANGED VERDICT (`L-F6` = S, widened by CHARC): the form
+    #     was built for another date (`decision_entry_date`, a claim) AND a
+    #     date-dependent anchor is posted non-empty or would be non-empty for
+    #     the submitted date. The ladder is then SKIPPED; the verdict is
+    #     enforced by `record_entry` on the ordinary path only (LK7) as the
+    #     standing decision 400, whose recovery form is built for the
+    #     submitted date (drafts and auto-fill anchors kept).
+    #   * THE RESTING ARM'S "none" (`L-ENC-IC2`, `L-CHARC-C2`): honoured ONLY
+    #     when the submitted date's night is on `resting_fire` -- the anchor
+    #     is then ABSENT (no verdict) and `hypothesis_label=None` is passed
+    #     whatever was posted. On any other arm the ladder runs as today and
+    #     rung (d) refuses the non-integer choice.
     decision_verdict = None
     decision_anchor_present = bool(decision_nights_anchor.strip())
-    if decision_anchor_present:
+    resting_arm_none = False
+    # D108 round 1 (CHARC 20261211T104209Z item 2): the night THIS request
+    # read, whose arm rides on the request as `entry_night_arm`.
+    _route_night = None
+    _built_date = decision_entry_date.strip()
+    _date_changed = bool(_built_date) and _built_date != entry_date.strip()
+    _posted_choice = decision_candidate_id.strip()
+    if _date_changed or _posted_choice == "none":
+        from swing.trades.entry import DecisionNightVerdict
+        from swing.web.view_models.trades import entry_form_night_anchors
+        _conn = connect(cfg.paths.db_path)
+        try:
+            _submitted = entry_form_night_anchors(
+                _conn, ticker=ticker, entry_date=entry_date)
+        finally:
+            _conn.close()
+        _route_night = _submitted.night
+        # The date-dependent hidden fields (plan A6, enumerated by grep over
+        # the form and the chart-pattern partial, then read): the five
+        # carriers plus sector / industry / chart_pattern_algo; each
+        # companion is emitted only with its carrier.
+        _posted_date_dependent = any(str(v or "").strip() for v in (
+            decision_nights_anchor, pattern_evaluation_id,
+            chart_pattern_classification_pipeline_run_id,
+            sector_industry_evaluation_run_id, hypothesis_label,
+            sector, industry, chart_pattern_algo))
+        if _date_changed and (
+                _posted_date_dependent or _submitted.any_date_dependent):
+            try:
+                _changed_choice = int(_posted_choice)
+            except (TypeError, ValueError):
+                _changed_choice = None
+            decision_verdict = DecisionNightVerdict(
+                refusal=_DECISION_DATE_CHANGED_TEXT.format(
+                    built=_built_date, submitted=entry_date.strip()),
+                chosen_id=_changed_choice)
+        elif (_posted_choice == "none"
+                and _submitted.night.arm == "resting_fire"):
+            resting_arm_none = True
+    if (decision_anchor_present and decision_verdict is None
+            and not resting_arm_none):
         from swing.metrics.cohort import CohortReadRacedError
         from swing.recommendations.hypothesis_prefill import (
             list_decision_nights,
@@ -1992,6 +2083,7 @@ def entry_post(
             WEB_REPLAY_BUDGET_SECONDS,
         )
         _conn = connect(cfg.paths.db_path)
+        _ladder_night_out: list = []
         try:
             refusal, chosen_id, offered_claim = _decision_anchor_refusal(
                 decision_nights_anchor, decision_candidate_id,
@@ -1999,15 +2091,21 @@ def entry_post(
             server_nights = None
             if refusal is None:
                 try:
+                    # D108: the offer for the SUBMITTED date (the POST is
+                    # authoritative), never "the latest run".
                     server_nights = list_decision_nights(
-                        _conn, ticker=ticker.upper(),
+                        _conn, ticker=ticker.upper(), entry_date=entry_date,
                         starting_equity=cfg.account.starting_equity,
                         budget_seconds=WEB_REPLAY_BUDGET_SECONDS,
+                        night_out=_ladder_night_out,
                     )
                 except CohortReadRacedError:
                     refusal = _DECISION_NIGHTS_UNAVAILABLE_TEXT
         finally:
             _conn.close()
+        if _ladder_night_out:
+            # The read the ladder validated against is the request's read.
+            _route_night = _ladder_night_out[0]
         try:
             parsed_choice = int(decision_candidate_id.strip())
         except (TypeError, ValueError):
@@ -2046,6 +2144,26 @@ def entry_post(
             submitted_decision_candidate_id=None,
         )
 
+    # D108 Branch G (CHARC 20261211T111920Z). RD ruled that an arm change
+    # refuses the PREMISE THE FORM WAS BUILT ON; that premise is the GET-time
+    # read, and only the posted claim carries it. The date-changed verdict
+    # above is computed first and is unchanged.
+    #   CONDITION 2: a claim outside ENTRY_NIGHT_ARMS is refused HERE (the
+    #   hidden-anchor ladder's rule for an invalid value shape), never handed
+    #   to `EntryRequest`, whose `__post_init__` would raise from inside the
+    #   service. The recovery form carries its own read's arm.
+    #   CONDITION 1: the claim is a statement about ONE entry date; it is
+    #   honoured only when `decision_entry_date` is present and equals the
+    #   submitted date. Otherwise (absent, an older tab, or a changed date the
+    #   verdict did not refuse) the arm of this request's own read is passed,
+    #   as before G. The service's arm stays authoritative: a claim that
+    #   differs from it refuses (`record_entry`), it never writes.
+    _arm_claim = decision_entry_arm.strip()
+    if _arm_claim and _arm_claim not in ENTRY_NIGHT_ARMS:
+        return _reject_decision_anchor(_DECISION_ENTRY_ARM_INVALID_TEXT)
+    _arm_claim_bound = bool(_arm_claim) and bool(_built_date) and (
+        not _date_changed)
+
     req = EntryRequest(
         ticker=ticker.upper(),
         entry_date=entry_date,
@@ -2067,10 +2185,26 @@ def entry_post(
         # SERVER's for the named night, set by `record_entry` from
         # `decision_night` on the ordinary path only (the latch's own, or
         # honest-unset, everywhere else); the posted hidden label is ignored.
+        # D108 (`L-CHARC-C2`): the resting arm's "none" passes NO label
+        # whatever was posted -- empty by construction at GET is not empty
+        # at POST.
         hypothesis_label=(
-            None if decision_anchor_present else (hypothesis_label or None)),
+            None if (decision_anchor_present or resting_arm_none)
+            else (hypothesis_label or None)),
         candidate_id=None,
         decision_night=decision_verdict,
+        # D108 round 1 (RD Branch R; CHARC 20261211T104209Z items 2-3) and
+        # Branch G (CHARC 20261211T111920Z): the FORM's claim when it is bound
+        # to the submitted date (condition 1, above); else the ARM of this
+        # request's read, on EVERY arm (`off` included) -- the night the
+        # ladder or the date check read; when neither ran, it is read on the
+        # WRITE connection just before `record_entry` (below), so this path
+        # opens no connection of its own (22-A3's one-connection write
+        # premise). `record_entry` refuses on the ordinary path when the
+        # night its write reads is on another arm.
+        entry_night_arm=(
+            _arm_claim if _arm_claim_bound
+            else None if _route_night is None else _route_night.arm),
         # D86 T4.3 (form C): a refused anchor refuses the LABEL in
         # `record_entry` (honest-unset keys); the ENTRY is written.
         anchor_refused_by_authority=anchor_refused_by_authority,
@@ -2168,6 +2302,17 @@ def entry_post(
                 # than Bug-fix-AB removed it: `EntryResult` is a statement
                 # about the DURABLE STATE OF THE LEDGER, the refresh below is
                 # best-effort, and the degraded response must NAME the trade.
+                if req.entry_night_arm is None:
+                    # D108 round 1: the route's own read when neither the
+                    # ladder nor the date check read the night -- on the
+                    # write connection (no transaction is open: SELECTs only),
+                    # inside this guard, immediately before the write.
+                    from dataclasses import replace as _dc_replace
+
+                    from swing.trades.origin import resolve_entry_night
+                    req = _dc_replace(req, entry_night_arm=resolve_entry_night(
+                        conn, ticker=req.ticker,
+                        entry_date=req.entry_date).arm)
                 result = record_entry(
                     conn, req,
                     soft_warn=cfg.position_limits.soft_warn_open,
@@ -2192,9 +2337,11 @@ def entry_post(
                 # fall through to the banner-only error fragment — there's no
                 # form context to re-render against.
                 from dataclasses import replace as dc_replace
+                # D108 (plan A6, 5g): built for the SUBMITTED date.
                 vm = build_entry_form_vm(
                     ticker=ticker.upper(), cfg=cfg, cache=cache,
                     executor=executor, origin=origin_coerced,
+                    entry_date=entry_date,
                 )
                 error_message = (
                     "Missing required pre-trade fields: "
@@ -2451,6 +2598,14 @@ def entry_post(
                     # hidden-anchor round-trip gotcha).
                     "decision_candidate_id": decision_candidate_id,
                     "decision_nights_anchor": decision_nights_anchor,
+                    # D108: the date the form was built for round-trips
+                    # VERBATIM, so the force=true resubmit reads the same
+                    # date-changed verdict (here: none, the dates agreed).
+                    "decision_entry_date": decision_entry_date,
+                    # D108 Branch G: the arm claim round-trips VERBATIM
+                    # beside its date, so the force=true resubmit binds the
+                    # same claim to the same date.
+                    "decision_entry_arm": decision_entry_arm,
                     "open_count": actual_open,
                     "soft_warn": cfg.position_limits.soft_warn_open,
                     "hard_cap": cfg.position_limits.hard_cap_open,
@@ -2466,9 +2621,10 @@ def entry_post(
                 # re-render's colspan + Cancel target match the originating
                 # surface (hyp-recs vs watchlist).
                 from dataclasses import replace as dc_replace
+                # D108 (plan A6, 5g): built for the SUBMITTED date.
                 vm = build_entry_form_vm(
                     ticker=ticker.upper(), cfg=cfg, cache=cache, executor=executor,
-                    origin=origin_coerced,
+                    origin=origin_coerced, entry_date=entry_date,
                 )
                 fresh_vm = vm
                 if vm is not None:

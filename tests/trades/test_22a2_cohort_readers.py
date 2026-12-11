@@ -731,16 +731,19 @@ def test_charc_g_t10_1_cli_invocations_carry_no_budget(
 def test_the_trade_entry_prefill_threads_its_budget(tmp_path: Path, monkeypatch) -> None:
     """The prefill consumes the read and renders no count; the CLI prefill
     passes none, a web caller passes its budget through."""
-    from swing.recommendations.hypothesis_prefill import (
-        lookup_active_recommendation_label,
-    )
+    # D108: the latest-night lookup is deleted; its job is the default night
+    # of `list_decision_nights`, read for an ENTRY DATE. An entry date after
+    # every run makes the last word the latest complete run, the world this
+    # test was written against.
+    from swing.recommendations.hypothesis_prefill import list_decision_nights
 
     conn = _zero_world(tmp_path)
     try:
         budgets = _count_invocations(monkeypatch)
-        lookup_active_recommendation_label(conn, ticker="OII", starting_equity=1200.0)
-        lookup_active_recommendation_label(
-            conn, ticker="OII", starting_equity=1200.0,
+        list_decision_nights(conn, ticker="OII", entry_date="2026-12-31",
+                             starting_equity=1200.0)
+        list_decision_nights(
+            conn, ticker="OII", entry_date="2026-12-31", starting_equity=1200.0,
             budget_seconds=fve.WEB_REPLAY_BUDGET_SECONDS)
         assert budgets == [None, fve.WEB_REPLAY_BUDGET_SECONDS]
     finally:

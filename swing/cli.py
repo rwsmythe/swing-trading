@@ -52,7 +52,6 @@ from swing.evaluation.orchestration import (
 )
 from swing.evaluation.rs import load_universe, universe_version_hash
 from swing.prices import PriceFetcher
-from swing.recommendations.hypothesis_prefill import lookup_active_recommendation_label
 from swing.trades.equity import (
     current_equity,
     list_all_exitshape_via_fills,
@@ -745,6 +744,27 @@ def trade_group() -> None:
     """Trade lifecycle: entry, exit, list, stop adjust, advisory."""
 
 
+def _decision_night_verdict(night):
+    """D108: THE one builder of the CLI's validated decision-night verdict
+    (CHARC 20261211T121655Z, Branch V: one builder, two callers).
+
+    ``night`` is a ``DecisionNight`` from the command's ONE
+    ``list_decision_nights`` read. Its callers in ``trade_entry_cmd``: a night
+    named by ``--decision-candidate``, and the DEFAULT night when the command
+    prefills the label itself (neither ``--hypothesis`` nor
+    ``--decision-candidate``; the aplus and watch arms). The candidate and the
+    label travel together, so ``record_entry`` writes ONE night's keys (its
+    D102 block, bucket-paired) instead of the label from this read beside
+    the candidate of its own.
+    """
+    from swing.trades.entry import DecisionNightVerdict
+
+    return DecisionNightVerdict(
+        refusal=None, chosen_id=night.candidate_id,
+        candidate_id=night.candidate_id, label=night.label,
+        bucket=night.bucket)
+
+
 @trade_group.command("entry")
 @click.option("--ticker", required=True)
 @click.option("--entry-date", required=True, help="YYYY-MM-DD")
@@ -861,6 +881,16 @@ def trade_group() -> None:
 @click.option("--catalyst-other-description", default=None,
               help="Catalyst description (required if --catalyst other).")
 @click.option("--force", is_flag=True, help="Bypass soft-warn cap (still subject to hard cap)")
+# D108 (`L-FOLLOW-5`): declared LAST in the parameter manifest.
+@click.option("--decision-candidate", "decision_candidate_id", type=int,
+              default=None,
+              help="Name the decision night (a candidates row id) this "
+                   "entry was placed on. Validated against the nights "
+                   "offered for --entry-date; on the resting arm (the "
+                   "entry date's last word does not carry the ticker as "
+                   "aplus or watch, but a fire is inside the window) it is "
+                   "the only way to attach that fire. Its label is the one "
+                   "recorded, so it cannot be combined with --hypothesis.")
 @click.pass_context
 def trade_entry_cmd(ctx, ticker, entry_date, entry_price, shares, initial_stop,
                     watchlist_target, watchlist_stop, rationale, notes,
@@ -872,13 +902,15 @@ def trade_entry_cmd(ctx, ticker, entry_date, entry_price, shares, initial_stop,
                     event_type, event_date, gap_risk, gap_risk_handling,
                     emotional_state, manual_entry_confidence,
                     market_regime, catalyst, catalyst_other_description,
-                    force):
+                    force, decision_candidate_id):
     """Record a trade entry."""
     import json as _json
     from datetime import datetime as _dt
 
     from swing.data.db import connect
     from swing.trades.entry import (
+        DecisionNightRefusedError,
+        DecisionNightVerdict,
         DuplicateOpenPositionError,
         EntryRequest,
         HardCapError,
@@ -890,6 +922,14 @@ def trade_entry_cmd(ctx, ticker, entry_date, entry_price, shares, initial_stop,
         safe_text,
     )
     from swing.trades.origin import EntryPath
+
+    # D108 (`L-ENC-IC1`, CHARC-confirmed): the named night's SERVER label is
+    # the one recorded (the label rule), so a typed --hypothesis beside it
+    # would be discarded silently. Refused before any connection opens.
+    if hypothesis is not None and decision_candidate_id is not None:
+        raise click.UsageError(
+            "--hypothesis cannot be combined with --decision-candidate: the "
+            "named night's label is the one recorded. Pass one or the other.")
 
     # T4: --notes required when --rationale=other (parity with web form).
     if rationale == "other" and not (notes and notes.strip()):
@@ -911,31 +951,57 @@ def trade_entry_cmd(ctx, ticker, entry_date, entry_price, shares, initial_stop,
     try:
         conn = connect(cfg.paths.db_path)
         try:
-            # Phase 5 spec §3.6 ToCToU fix — resolve the chart-pattern
-            # cache row ONCE at command start (entry-surface). Snapshot
-            # then flows through EntryRequest and record_entry persists
-            # AS-IS. Phase 4 (Task 4): consume `latest_completed_pipeline_run`
-            # — pipeline-bound contract; chart-pattern resolve only fires
-            # when a completed pipeline exists.
+            # D108 -- THE ENTRY DATE'S NIGHT, read ONCE per invocation (plan
+            # A7): ``list_decision_nights`` when a label is needed (the
+            # prefill, or a named --decision-candidate), else
+            # ``resolve_entry_night``. The classification, its parity gate
+            # and the sector are read off THAT night's form night
+            # (``entry_form_night_anchors``, the entry form's own reads), so
+            # the CLI and the form agree by construction. A raced label read
+            # still hands the night back through ``night_out``.
+            from swing.metrics.cohort import CohortReadRacedError
+            from swing.recommendations.hypothesis_prefill import (
+                DECISION_NIGHTS_UNAVAILABLE_TEXT,
+                PREFILL_UNAVAILABLE_TEXT,
+                list_decision_nights,
+            )
+            from swing.trades.origin import resolve_entry_night
+            from swing.web.view_models.trades import entry_form_night_anchors
+            _ticker = ticker.upper()
+            _nights: list | None = None
+            if hypothesis is None or decision_candidate_id is not None:
+                _night_out: list = []
+                try:
+                    _nights = list_decision_nights(
+                        conn, ticker=_ticker, entry_date=entry_date,
+                        starting_equity=cfg.account.starting_equity,
+                        night_out=_night_out,
+                    )
+                except CohortReadRacedError:
+                    _nights = None
+                entry_night = _night_out[0]
+            else:
+                entry_night = resolve_entry_night(
+                    conn, ticker=_ticker, entry_date=entry_date)
+            _anchors = entry_form_night_anchors(
+                conn, ticker=_ticker, entry_date=entry_date,
+                night=entry_night)
+
+            # Phase 5 spec §3.6 ToCToU fix — the chart-pattern cache row is
+            # resolved ONCE at command start (entry-surface); the snapshot
+            # flows through EntryRequest and record_entry persists it AS-IS.
+            # D108: the classification of the pipeline run of the ENTRY
+            # DATE's night (the form night), never "the latest pipeline run".
             cp_algo: str | None = None
             cp_conf: float | None = None
             cp_anchor: int | None = None
             cp_evaluated = False
-            from swing.web.chart_scope import latest_completed_pipeline_run
-            binding = latest_completed_pipeline_run(conn)
-            if binding is not None and binding.run_id is not None:
-                from swing.data.repos.pattern_classifications import (
-                    get_classification,
-                )
-                cls = get_classification(
-                    conn, pipeline_run_id=binding.run_id,
-                    ticker=ticker.upper(),
-                )
-                if cls is not None and cls.pattern in ("flag", "none"):
-                    cp_algo = cls.pattern
-                    cp_conf = cls.confidence
-                    cp_anchor = cls.pipeline_run_id
-                    cp_evaluated = True
+            cls = _anchors.classification
+            if cls is not None and cls.pattern in ("flag", "none"):
+                cp_algo = cls.pattern
+                cp_conf = cls.confidence
+                cp_anchor = cls.pipeline_run_id
+                cp_evaluated = True
 
             # Spec §3.7 R1 C1 — CLI parity gate. Symmetric with the form's
             # "Not classified" stub gate (Task 5.3) and the POST handler's
@@ -945,66 +1011,98 @@ def trade_entry_cmd(ctx, ticker, entry_date, entry_price, shares, initial_stop,
             if chart_pattern_operator is not None and not cp_evaluated:
                 raise click.ClickException(
                     f"--chart-pattern-operator requires a cached classification "
-                    f"for {ticker.upper()}; ticker is out-of-scope for the "
-                    f"latest pipeline run. (V1 cached-only; manual fallback "
-                    f"deferred to V2.)"
+                    f"for {_ticker}; ticker is out-of-scope for the pipeline "
+                    f"run of the entry date's night. (V1 cached-only; manual "
+                    f"fallback deferred to V2.)"
                 )
 
-            # Pre-fill --hypothesis from the latest pipeline run's active
-            # recommendation when the operator did NOT pass --hypothesis
-            # explicitly (frontend brief §4.3). Empty-string is treated as an
-            # explicit override (operator-typed "no label"), preserved
-            # downstream by `canonicalize_hypothesis_label` → NULL. None means
-            # the flag was omitted, which is the only branch that triggers
-            # pre-fill.
-            if hypothesis is None:
-                # RULING R1-3-SURFACES item 2: the prefill DEGRADES -- a
-                # bookkeeping transient must never refuse a REAL TRADE
-                # (R1-1's asymmetry). A raced read here skips the
-                # suggestion and the entry PROCEEDS; the operator sees
-                # one ASCII line.
-                from swing.metrics.cohort import CohortReadRacedError
-                from swing.recommendations.hypothesis_prefill import (
-                    PREFILL_UNAVAILABLE_TEXT,
-                )
-                _night: list = []
-                try:
-                    prefilled = lookup_active_recommendation_label(
-                        conn, ticker=ticker.upper(),
-                        starting_equity=cfg.account.starting_equity,
-                        night_out=_night,
-                    )
-                except CohortReadRacedError:
+            # D108 (`L-FOLLOW-5`): --decision-candidate names a night,
+            # validated against the offer for --entry-date on EVERY arm; the
+            # verdict is enforced by `record_entry` (ordinary path). A raced
+            # offer read cannot validate the name: the verdict then carries
+            # the refusal, so the entry is refused, never written unchecked.
+            decision_night = None
+            if decision_candidate_id is not None:
+                if _nights is None:
+                    decision_night = DecisionNightVerdict(
+                        refusal=(DECISION_NIGHTS_UNAVAILABLE_TEXT
+                                 + " Nothing was recorded; run the command "
+                                 "again."),
+                        chosen_id=decision_candidate_id)
+                else:
+                    _named = next(
+                        (n for n in _nights
+                         if n.candidate_id == decision_candidate_id), None)
+                    if _named is None:
+                        _offered = ", ".join(
+                            str(n.candidate_id) for n in _nights) or "none"
+                        raise click.ClickException(ascii_safe(
+                            f"--decision-candidate {decision_candidate_id} "
+                            f"is not offered for {_ticker} on {entry_date}; "
+                            f"offered: {_offered}. Nothing was recorded."))
+                    decision_night = _decision_night_verdict(_named)
+            elif hypothesis is None:
+                # Pre-fill --hypothesis when the operator did NOT pass it
+                # (frontend brief §4.3). Empty-string is an explicit override
+                # (operator-typed "no label") -> NULL downstream; None means
+                # the flag was omitted, the only branch that pre-fills.
+                # RULING R1-3-SURFACES item 2: a raced read DEGRADES -- the
+                # suggestion is skipped, no verdict is passed (no label was
+                # read), and the entry PROCEEDS.
+                if _nights is None:
                     click.echo(PREFILL_UNAVAILABLE_TEXT)
                 else:
+                    # D108: the DEFAULT night of the entry date's read (the
+                    # last-word row on the aplus / watch arms; none on the
+                    # resting arm), NAMED on the line -- the night THIS read
+                    # handed back (Codex R1-6), never a second read.
+                    _default = entry_night.default_night
+                    _default_night = next(
+                        (n for n in _nights if _default is not None
+                         and n.candidate_id == _default.candidate_id), None)
+                    if _default_night is not None:
+                        # D108 R2-1, Branch V (CHARC 20261211T121655Z): the
+                        # default night travels as ONE bound night, the
+                        # verdict `--decision-candidate <default>` builds, so
+                        # its candidate and its label are written together.
+                        # Without it the service attached the candidate of
+                        # ITS read beside this read's label: two nights in
+                        # one row on a same-session race. Not a night the
+                        # operator named (RD 20261211T121738Z).
+                        decision_night = _decision_night_verdict(
+                            _default_night)
+                    prefilled = (None if _default_night is None
+                                 else _default_night.label)
                     if prefilled is not None:
                         hypothesis = prefilled
-                        # D102 T2.4 (F7 = A): the CLI keeps the LATEST night
-                        # (no chooser; banked) and NAMES it on the line: the
-                        # night the LOOKUP read, handed back by it (Codex
-                        # R1-6), never a second read of "the latest".
-                        _night_eval, _night_session = _night[0]
                         click.echo(
                             f"Pre-filled --hypothesis: {prefilled} "
-                            f"(eval {_night_eval}, session "
-                            f"{_night_session or 'unknown'})")
+                            f"(eval {_default.evaluation_run_id}, session "
+                            f"{_default.action_session_date})")
+                    elif (entry_night.arm == "resting_fire"
+                            and entry_night.fire is not None):
+                        # The resting arm records unset unless the operator
+                        # names the fire (RD F3 (ii): never the default);
+                        # the line names it and the option (`L-FOLLOW-5`).
+                        _fire = next(
+                            n for n in _nights if n.candidate_id
+                            == entry_night.fire.row.candidate_id)
+                        click.echo(ascii_safe(
+                            f"No --hypothesis pre-filled: the last word for "
+                            f"{entry_night.entry_date} (eval "
+                            f"{entry_night.last_word.evaluation_run_id}) does "
+                            f"not carry {_ticker} as aplus or watch. The fire "
+                            f"{_fire.candidate_id} (eval "
+                            f"{_fire.evaluation_run_id}, session "
+                            f"{_fire.action_session_date}): {_fire.label} is "
+                            f"inside the window; pass --decision-candidate "
+                            f"{_fire.candidate_id} to name it."))
 
-            # NEW (Task 7): sector/industry candidate-row lookup via the canonical
-            # helper, mirroring the entry-form VM (Task 6) for cross-surface
-            # consistency. Falls back to '' when no eval or ticker absent.
-            from swing.web.view_models.dashboard import latest_evaluation_run_id
-            cli_sector = ""
-            cli_industry = ""
-            sector_eval_id = latest_evaluation_run_id(conn)
-            if sector_eval_id is not None:
-                cand_row = conn.execute(
-                    """SELECT sector, industry FROM candidates
-                       WHERE evaluation_run_id = ? AND ticker = ?""",
-                    (sector_eval_id, ticker.upper()),
-                ).fetchone()
-                if cand_row is not None:
-                    cli_sector = cand_row[0] or ""
-                    cli_industry = cand_row[1] or ""
+            # Task 7 sector/industry snapshot, mirroring the entry form (D108:
+            # the ticker's row in the entry date's form night; '' when the
+            # ticker is absent from it).
+            cli_sector = _anchors.sector
+            cli_industry = _anchors.industry
 
             # Phase 7 Sub-B B.8 — convert click-string inputs to EntryRequest
             # value types: yes/no -> int (0|1), tuple -> JSON-list TEXT, path
@@ -1034,6 +1132,15 @@ def trade_entry_cmd(ctx, ticker, entry_date, entry_price, shares, initial_stop,
                 chart_pattern_classification_pipeline_run_id=cp_anchor,
                 sector=cli_sector,
                 industry=cli_industry,
+                # D108: the night named by --decision-candidate, or (R2-1,
+                # Branch V) the default night the command prefilled the label
+                # from, or None (resting / off arm, --hypothesis typed, a
+                # raced prefill read).
+                decision_night=decision_night,
+                # D108 round 1 (RD condition c): the arm of this command's ONE
+                # night read; `record_entry` refuses an arm change (ordinary
+                # path) exactly as for the web form.
+                entry_night_arm=entry_night.arm,
                 entry_path=EntryPath(entry_path),
                 thesis=thesis,
                 why_now=why_now,
@@ -1099,6 +1206,28 @@ def trade_entry_cmd(ctx, ticker, entry_date, entry_price, shares, initial_stop,
                 ) from exc
             except (SoftWarnError, HardCapError, DuplicateOpenPositionError) as exc:
                 raise click.ClickException(ascii_safe(str(exc))) from exc
+            except DecisionNightRefusedError as exc:
+                # D108: the named night's refusal, or (round 1) the arm
+                # change, enforced by `record_entry` (not a ValueError, so
+                # mapped here; no CLI path raised it before D108). Nothing was
+                # written.
+                if exc.text:
+                    _refusal_text = exc.text
+                elif decision_candidate_id is not None:
+                    _refusal_text = (
+                        f"--decision-candidate {decision_candidate_id} is no "
+                        f"longer offered for {ticker.upper()} on "
+                        f"{entry_date} (a run completed between the check "
+                        "and the write). Nothing was recorded.")
+                else:
+                    _refusal_text = (
+                        f"The decision night for {ticker.upper()} on "
+                        f"{entry_date} changed between the check and the "
+                        "write (a run completed), so the night this command "
+                        "read is not the night the entry would be recorded "
+                        "against. Nothing was recorded; run the command "
+                        "again.")
+                raise click.ClickException(ascii_safe(_refusal_text)) from exc
         finally:
             # THE DURABILITY BOUNDARY IS THE BINDING OF `result`. Before the
             # durable fact exists an error is the honest answer, so

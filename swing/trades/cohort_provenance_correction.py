@@ -475,6 +475,14 @@ DERIVATION_RULE_HISTORY: tuple[tuple[str, str], ...] = (
     # the guard hashes SOURCE. Appended, never edited.
     ("2026-11-12.1",
      "b8a4e795a1c0ff643dfccde8e8b8cf7ab02d684c7d7f15590d2bad38b6187a5d"),
+    # D108 A1 (plan 1.5 step 5): `_derive_last_fire`'s FINAL refusal raises
+    # `NoFireInWindowError`, a subclass of the surface's refusal, with its
+    # text unchanged, so the entry path can tell "no fire" from an unreadable
+    # row. Kind 2 is byte-identical in behaviour (its callers catch the base
+    # class; the message is the same); the guard hashes SOURCE. Appended,
+    # never edited; the three live rows keep their own versions.
+    ("2026-12-11.1",
+     "07eb54188c23fd92ad8986a09374cbf82dfa87e1a9309ffddcb5cefdaf5e3f61"),
 )
 DERIVATION_RULE_VERSION: str = DERIVATION_RULE_HISTORY[-1][0]
 DERIVATION_RULE_SOURCE_SHA256: str = DERIVATION_RULE_HISTORY[-1][1]
@@ -491,6 +499,15 @@ class CohortProvenanceCorrectionError(ValueError):
 
 class CallerHeldTransactionError(CohortProvenanceCorrectionError):
     """The outer function was called with a transaction already open."""
+
+
+class NoFireInWindowError(CohortProvenanceCorrectionError):
+    """D108 (plan 1.5 step 5): the last-fire walk's FINAL refusal -- no window
+    row has exactly one narrow match (including a ticker with no candidates
+    rows at all). Raised with the walk's text unchanged; kind 2's callers
+    catch the base class, so kind 2 is byte-identical in behaviour. The entry
+    path's resolver reads THIS class as "no fire" (arm ``off``, no note), and
+    every other refusal of the walk as a degrade."""
 
 
 def _refuse(message: str) -> CohortProvenanceCorrectionError:
@@ -3452,12 +3469,12 @@ def _derive_last_fire(
             action_session_date=anchor.isoformat(),
             hypothesis_id=int(match.hypothesis_id),
             hypothesis_name=str(match.hypothesis_name))
-    raise _refuse(
+    raise NoFireInWindowError(
         f"no row among the {len(window)} newest {ticker} candidates rows at "
         f"or before the entry fill's session ({fill_session}; window "
         f"{WATCH_FIRE_WINDOW_ROWS}) has exactly one narrow hypothesis match "
         "against the registry as of its run, so there is no fire to relabel "
-        "this trade to.")
+        "this trade to. Nothing was written.")
 
 
 def _derive_watch_fire(

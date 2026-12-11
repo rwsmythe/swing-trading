@@ -1,10 +1,18 @@
 """CLI: `swing trade entry` pre-fills --hypothesis from active recommendation.
 
 Frontend brief §4.3: when the operator names a ticker that has an active
-hypothesis match in the latest pipeline run, the CLI auto-fills the
+hypothesis match on the ENTRY DATE's night, the CLI auto-fills the
 --hypothesis flag with the matcher's suggested label and prints what was
 chosen. Explicit --hypothesis still wins as an override; tickers with no
 match proceed without pre-fill (current behavior preserved).
+
+D108: the night is the newest complete run whose action session is at or
+before --entry-date, never the latest run at typing time. The seeded run's
+action session is 2026-04-20, so every entry below in a world WITH a run is
+dated on or after it (they were dated 2026-04-15, BEFORE their world's only
+run, which only a "latest run" reader could key -- moved by design, plan
+section 1; the explicit-override test was moved in round 2, R2-2). The two
+entries still dated 2026-04-15 are in worlds with no run at all.
 """
 from __future__ import annotations
 
@@ -95,7 +103,7 @@ def test_entry_pre_fills_hypothesis_from_active_recommendation(tmp_path: Path):
 
     result = runner.invoke(main, [
         "--config", str(cfg), "trade", "entry",
-        "--ticker", "AAPL", "--entry-date", "2026-04-15",
+        "--ticker", "AAPL", "--entry-date", "2026-04-20",
         "--entry-price", "180.0", "--shares", "5",
         "--initial-stop", "170.0", "--rationale", "aplus-setup",
         *cli_entry_pre_trade_args(),
@@ -115,14 +123,41 @@ def test_entry_pre_fills_hypothesis_from_active_recommendation(tmp_path: Path):
 
 def test_entry_explicit_hypothesis_wins_over_pre_fill(tmp_path: Path):
     """When operator passes --hypothesis explicitly, it overrides the
-    pre-fill — even when a recommendation exists for the ticker."""
+    pre-fill — even when a recommendation exists for the ticker.
+
+    D108 Reviewer A round 2 (R2-2): dated on the run's session, 2026-04-20,
+    where the same world DOES offer a suggestion (asserted first). Dated
+    2026-04-15 (before the world's only run) there was no competing
+    suggestion under D108, and the test passed against a CLI that overwrote
+    an explicit label whenever a suggestion existed (measured: a mutant
+    pre-filling regardless of --hypothesis passed at 2026-04-15 and fails
+    here)."""
+    from swing.config import load
+    from swing.recommendations.hypothesis_prefill import list_decision_nights
+
     runner, cfg = _setup(tmp_path)
     _seed_aplus_pipeline(cfg, ticker="AAPL")
+    loaded = load(cfg)
+    conn = connect(loaded.paths.db_path)
+    try:
+        night_out: list = []
+        offered = list_decision_nights(
+            conn, ticker="AAPL", entry_date="2026-04-20",
+            starting_equity=loaded.account.starting_equity,
+            night_out=night_out)
+    finally:
+        conn.close()
+    default = night_out[0].default_night
+    assert default is not None
+    suggestion = next(n.label for n in offered
+                      if n.candidate_id == default.candidate_id)
+    assert suggestion is not None
 
     explicit = "Operator-overridden hypothesis label"
+    assert explicit != suggestion
     result = runner.invoke(main, [
         "--config", str(cfg), "trade", "entry",
-        "--ticker", "AAPL", "--entry-date", "2026-04-15",
+        "--ticker", "AAPL", "--entry-date", "2026-04-20",
         "--entry-price", "180.0", "--shares", "5",
         "--initial-stop", "170.0", "--rationale", "aplus-setup",
         "--hypothesis", explicit,
@@ -160,7 +195,7 @@ def test_entry_pre_fill_idempotent_across_re_runs(tmp_path: Path):
 
     r1 = runner.invoke(main, [
         "--config", str(cfg), "trade", "entry",
-        "--ticker", "MSFT", "--entry-date", "2026-04-15",
+        "--ticker", "MSFT", "--entry-date", "2026-04-20",
         "--entry-price", "180.0", "--shares", "5",
         "--initial-stop", "170.0", "--rationale", "aplus-setup",
         *cli_entry_pre_trade_args(),
@@ -195,14 +230,17 @@ def test_entry_pre_fill_idempotent_across_re_runs(tmp_path: Path):
     assert label1 == label2
 
 
-def test_entry_pre_fill_falls_back_to_standalone_eval_when_no_pipeline_FK(
+def test_entry_pre_fill_does_not_fall_back_to_a_standalone_eval_d108(
     tmp_path: Path,
 ):
-    """Cross-surface consistency (adversarial review R1 Major 1): when the
-    latest pipeline run has NULL `evaluation_run_id` (legacy / drift), the
-    dashboard falls back to the most recent `evaluation_runs` row by
-    `run_ts`. The CLI MUST follow the same fallback so an operator who
-    sees a recommendation on the dashboard can pre-fill from it.
+    """D108 (plan limitation 9, packet D9, CHARC-accepted): the entry
+    path's night is an evaluation run OWNED by a complete pipeline row, so
+    the standalone-eval fallback the deleted latest-night lookup used (a
+    complete pipeline row with a NULL ``evaluation_run_id`` -> the newest
+    ``evaluation_runs`` row) leaves the entry path. Live: 13 such pipeline
+    rows (ids 8-20), the last 2026-04-24, 0 since. This test inverted from
+    the R1-Major-1 fallback it pinned before D108: same world, entry dated
+    on the eval's session, and NO prefill.
     """
     runner, cfg = _setup(tmp_path)
     # Seed a complete pipeline_run with NULL evaluation_run_id (legacy) +
@@ -250,14 +288,14 @@ def test_entry_pre_fill_falls_back_to_standalone_eval_when_no_pipeline_FK(
 
     result = runner.invoke(main, [
         "--config", str(cfg), "trade", "entry",
-        "--ticker", "AAPL", "--entry-date", "2026-04-15",
+        "--ticker", "AAPL", "--entry-date", "2026-04-20",
         "--entry-price", "180.0", "--shares", "5",
         "--initial-stop", "170.0", "--rationale", "aplus-setup",
         *cli_entry_pre_trade_args(),
     ])
     assert result.exit_code == 0, result.output
-    # Pre-fill must trigger via the fallback path.
-    assert "Pre-filled --hypothesis" in result.output
+    # The standalone eval is not the entry path's night: no pre-fill.
+    assert "Pre-filled --hypothesis" not in result.output
 
 
 def test_entry_pre_fill_when_no_pipeline_run_yet(tmp_path: Path):
@@ -276,9 +314,9 @@ def test_entry_pre_fill_when_no_pipeline_run_yet(tmp_path: Path):
 
 
 def test_t24_the_prefill_line_names_the_night_it_used(tmp_path: Path):
-    """D102 T2.4 (F7 = A): `swing trade entry` keeps the LATEST night and
-    the prefill line now NAMES it -- `eval <id>, session <date>` -- so the
-    operator can see which night's suggestion he is accepting."""
+    """D102 T2.4: the prefill line NAMES the night -- `eval <id>, session
+    <date>` -- so the operator can see which night's suggestion he is
+    accepting. D108: that night is the ENTRY DATE's (its default night)."""
     import tomllib
 
     runner, cfg = _setup(tmp_path)
@@ -294,7 +332,7 @@ def test_t24_the_prefill_line_names_the_night_it_used(tmp_path: Path):
 
     result = runner.invoke(main, [
         "--config", str(cfg), "trade", "entry",
-        "--ticker", "AAPL", "--entry-date", "2026-04-15",
+        "--ticker", "AAPL", "--entry-date", "2026-04-20",
         "--entry-price", "180.0", "--shares", "5",
         "--initial-stop", "170.0", "--rationale", "aplus-setup",
         *cli_entry_pre_trade_args(),
@@ -310,13 +348,16 @@ def test_t24_the_prefill_line_names_the_night_it_used(tmp_path: Path):
     line[0].encode("ascii")
 
 
-def test_r1_6_the_prefill_line_names_the_night_the_LOOKUP_read(
+def test_r1_6_the_prefill_line_names_the_night_the_read_handed_back(
         tmp_path: Path, monkeypatch):
     """Codex R1-6 (sg-label exec round 1): the line must name the night the
-    label came from, not a SECOND read of "the latest run". A run landing
-    between the lookup and a re-read would pair one night's label with
-    another night's id. Planted: every call AFTER the first answers a
-    different (newer) run id."""
+    label came from, not a SECOND read of "the latest run". D108: the CLI
+    makes ONE night read (the entry date's, handed back through
+    ``night_out``) and NO read of "the latest" at all -- so the dashboard's
+    latest-run reader is planted to RAISE, and the line still names the
+    night the label came from. (Before D108 the plant raced that reader's
+    second call; the reader is no longer on this path, so a racing plant
+    would be vacuous.)"""
     import tomllib
 
     import swing.web.view_models.dashboard as dash
@@ -331,18 +372,13 @@ def test_r1_6_the_prefill_line_names_the_night_the_LOOKUP_read(
         ).fetchone()[0]
     finally:
         conn.close()
-    real = dash.latest_evaluation_run_id
-    calls: list[int] = []
+    def _no_latest_read(c):
+        raise AssertionError("the entry path read 'the latest run'")
 
-    def _racing(c):
-        calls.append(1)
-        got = real(c)
-        return got if len(calls) == 1 else got + 999
-
-    monkeypatch.setattr(dash, "latest_evaluation_run_id", _racing)
+    monkeypatch.setattr(dash, "latest_evaluation_run_id", _no_latest_read)
     result = runner.invoke(main, [
         "--config", str(cfg), "trade", "entry",
-        "--ticker", "AAPL", "--entry-date", "2026-04-15",
+        "--ticker", "AAPL", "--entry-date", "2026-04-20",
         "--entry-price", "180.0", "--shares", "5",
         "--initial-stop", "170.0", "--rationale", "aplus-setup",
         *cli_entry_pre_trade_args(),

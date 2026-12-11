@@ -26,7 +26,7 @@ from swing.data.repos.watchlist import (
     archive_watchlist_entry,
     get_watchlist_entry,
 )
-from swing.trades.origin import EntryPath, derive_trade_origin
+from swing.trades.origin import ENTRY_NIGHT_ARMS, EntryPath, resolve_trade_origin
 from swing.trades.state import (
     MissingPreTradeFieldsException,
     validate_for_operation,
@@ -553,9 +553,11 @@ class DecisionNightVerdict:
         return f"named night candidate {self.candidate_id}"
 
 
-# The bucket the derived origin implies (the row `derive_trade_origin` read).
-# A validated night whose bucket disagrees came from a different latest run
-# than the origin did: refused as "no longer offered" rather than paired.
+# The bucket the derived origin implies (the night `resolve_trade_origin` read
+# for the entry date: the last-word row on the aplus / watch arms, the NAMED
+# fire on the resting arm). A validated night whose bucket disagrees came from
+# a different read than the origin did: refused as "no longer offered" rather
+# than paired.
 _ORIGIN_NIGHT_BUCKET = {
     "pipeline_aplus": "aplus",
     "pipeline_watch_manual": "watch",
@@ -635,8 +637,8 @@ class EntryRequest:
     # ``pattern_evaluation_id`` is the server-re-derived value from the
     # web POST handler's 5-tier rejection ladder (NOT the operator-
     # submitted hidden input verbatim). ``candidate_id`` is derived
-    # inside record_entry from the latest-complete-evaluation-run
-    # candidate lookup (pipeline-origin) or left NULL (manual_off_pipeline).
+    # inside record_entry from the entry date's DEFAULT night (D108;
+    # pipeline-origin) or left NULL (manual_off_pipeline).
     # Both default None so legacy callers (CLI tests, bare cURL) keep
     # working — record_entry's candidate-id resolution still fires.
     pattern_evaluation_id: int | None = None
@@ -659,6 +661,13 @@ class EntryRequest:
     # `_record_entry_inner` after the latch outcome. None = no chooser posted
     # (the CLI, bare cURL, a latched form): today's path.
     decision_night: DecisionNightVerdict | None = None
+    # D108 Reviewer A round 1 (RD 20261211T104226Z Branch R; CHARC's encoding
+    # 20261211T104209Z): the ARM of the night the CALLER read (the route's
+    # own read, or the CLI's one read), set on every arm, `off` included. A
+    # CLAIM about the read the form was built on, never authority. None = no
+    # claim; such a caller is unchanged. `_record_entry_inner` refuses an arm
+    # change on the ordinary path and logs it on a latched entry.
+    entry_night_arm: str | None = None
 
     def __post_init__(self) -> None:
         from swing.data.models import (
@@ -679,6 +688,14 @@ class EntryRequest:
             raise ValueError(
                 f"EntryRequest.entry_intent must be None or one of "
                 f"{sorted(ENTRY_INTENTS_ASSERTABLE)}; got {self.entry_intent!r}"
+            )
+        # A typo here would make every comparison differ and refuse every
+        # entry, so the claim is checked against the resolver's one arm set.
+        if (self.entry_night_arm is not None
+                and self.entry_night_arm not in ENTRY_NIGHT_ARMS):
+            raise ValueError(
+                f"EntryRequest.entry_night_arm must be None or one of "
+                f"{sorted(ENTRY_NIGHT_ARMS)}; got {self.entry_night_arm!r}"
             )
 
 
@@ -1201,6 +1218,17 @@ def _settle_by_attempt_identity(
         return None
 
 
+def _named_night_id(req: EntryRequest) -> int | None:
+    """D108: the night the operator NAMED on this submission -- the
+    verdict's server-validated ``candidate_id`` when ``req.decision_night`` is
+    set and carries no refusal, else None. An input to the origin (plan 1.8:
+    on the resting arm only a named, offered fire takes a pipeline origin)."""
+    night = getattr(req, "decision_night", None)
+    if night is None or night.refusal is not None:
+        return None
+    return night.candidate_id
+
+
 def record_entry(
     conn: sqlite3.Connection, req: EntryRequest, *,
     soft_warn: int, hard_cap: int, force: bool,
@@ -1236,10 +1264,18 @@ def record_entry(
     # B.2: `trade_origin` is now derived BEFORE validation via the origin
     # service so the validator and the eventual INSERT see the same value
     # the row will be persisted with. The 4-value enum returned by
-    # derive_trade_origin always satisfies the validator's required-field
+    # `resolve_trade_origin` always satisfies the validator's required-field
     # check (non-NULL string), so this preserves the gate-fires-first
     # discipline regardless of (bucket × entry_path) combo.
-    derived_origin = derive_trade_origin(conn, req.ticker, req.entry_path)
+    #
+    # D108: the origin AND the night it was read from come from ONE read of
+    # the ENTRY DATE's night (never "the latest run at typing time"), with
+    # the night the operator named on this submission as an input (plan 1.8).
+    # The resolver never raises on the date: a malformed one is refused by
+    # `_entry_date_to_iso` below, at the same point as before (LK1, LK3).
+    derived_origin, entry_night = resolve_trade_origin(
+        conn, req.ticker, req.entry_path, entry_date=req.entry_date,
+        named_candidate_id=_named_night_id(req))
     req_view: dict = {
         f: getattr(req, f, None)
         for f in (
@@ -1312,17 +1348,16 @@ def record_entry(
         warning = f"Soft warn exceeded: {open_count} open positions (soft={soft_warn})"
 
     # Phase 13 T2.SB6c T-A.6c.4 §C.5 Layer 3 + OQ-11 lifecycle —
-    # resolve candidate_id from the latest-complete-evaluation-run
-    # candidate row for pipeline-origin trades. NULL for
+    # resolve candidate_id for pipeline-origin trades. NULL for
     # manual_off_pipeline (no candidate row exists) OR when the
-    # caller already provided one (CLI / E2E paths). Path 1
-    # (evaluation_run_id filter) per plan §B.1; we leverage the
-    # existing _latest_complete_evaluation_run_id helper.
+    # caller already provided one (CLI / E2E paths). D108: the row is the
+    # entry date's DEFAULT night (`EntryNight.default_night`, the same read
+    # the origin came from), never a second read of "the latest" run.
     #
     # Codex R1 MAJOR #3 closure: when ``req.pattern_evaluation_id`` is
     # non-NULL, resolve ``candidate_id`` via the PE row's
     # ``pipeline_run_id → pipeline_runs.evaluation_run_id`` chain
-    # rather than the latest-complete fallback. Without this, a fresh
+    # rather than the entry night's default (D108). Without this, a fresh
     # pipeline run landing between form render and POST would corrupt
     # paired backlink semantics: ``pattern_evaluation_id`` validates
     # against the form-render run's id, but ``candidate_id`` would
@@ -1481,6 +1516,7 @@ def record_entry(
                 conn, req,
                 cfg=cfg,
                 derived_origin=derived_origin,
+                entry_night=entry_night,
                 entry_iso=entry_iso,
                 warning=warning,
                 reserve=_reserve,
@@ -2090,6 +2126,7 @@ def _record_entry_inner(
     conn: sqlite3.Connection, req: EntryRequest, *,
     cfg,
     derived_origin: str,
+    entry_night=None,
     entry_iso: str,
     warning: str | None,
     reserve: bool,
@@ -2104,8 +2141,6 @@ def _record_entry_inner(
         LatchedProvenance,
         resolve_latched_provenance,
     )
-    from swing.trades.origin import _latest_complete_evaluation_run_id
-
     resolved_candidate_id: int | None = req.candidate_id
 
     if reserve:
@@ -2127,7 +2162,12 @@ def _record_entry_inner(
         #
         # ONLY the reserved path re-derives.  The unreserved path is the
         # pre-arc path byte-for-byte and takes no reservation to be inside of.
-        derived_origin = derive_trade_origin(conn, req.ticker, req.entry_path)
+        #
+        # D108: the origin AND the entry night are replaced from ONE read
+        # (LK2), so the fallback below reads the night this origin came from.
+        derived_origin, entry_night = resolve_trade_origin(
+            conn, req.ticker, req.entry_path, entry_date=req.entry_date,
+            named_candidate_id=_named_night_id(req))
 
     # THE AUTHORITATIVE RESOLUTION, inside the reservation.  The preliminary
     # answer computed outside it is DISCARDED -- it exists only to decide
@@ -2153,8 +2193,8 @@ def _record_entry_inner(
             "envelope BY CONSTRUCTION, and its envelope is ABSENT (%r); no "
             "production writer produces that pair, so the envelope was "
             "stripped, tampered with or corrupted. The entry records with "
-            "honest-unset cohort keys rather than with the latest run's "
-            "candidate. WARRANTS INVESTIGATION",
+            "honest-unset cohort keys rather than with the ordinary chain's "
+            "candidate (the entry date's night). WARRANTS INVESTIGATION",
             req.ticker, getattr(req, "fill_origin", None), _envelope)
         latched = LatchedProvenance(
             admitted=False, recognised_but_underivable=True,
@@ -2175,9 +2215,10 @@ def _record_entry_inner(
     #
     # INSIDE THE TRANSACTION IS THE WHOLE POINT, AND IT IS ONLY TRUE BECAUSE
     # OF THE RE-DERIVATION ABOVE (Codex 22A-R4-01): the guard's input is
-    # `derive_trade_origin`, which reads the latest evaluation run -- the same
-    # world the race can move.  Relocating the guard inside the transaction
-    # while it judged the value computed OUTSIDE bought nothing; the comment
+    # `resolve_trade_origin`, which reads the entry date's night (D108) from
+    # the complete runs -- the same world the race can move.  Relocating the
+    # guard inside the transaction while it judged the value computed OUTSIDE
+    # bought nothing; the comment
     # read true and the code did not hold it.  What makes the claim honest is
     # that `derived_origin` is re-read under the reservation, so the value the
     # guard judges is the value the row is written with.
@@ -2238,14 +2279,14 @@ def _record_entry_inner(
     elif latched.recognised_but_underivable:
         # THE HONEST-UNSET ROW, and the ordinary candidate/origin chain is
         # SUPPRESSED rather than allowed to fall back.  For a ticker that is
-        # `aplus` in TODAY's latest run the ordinary chain would write
-        # `pipeline_aplus` plus TODAY's candidate -- a DIFFERENT mandate from
+        # `aplus` on the entry date's night the ordinary chain would write
+        # `pipeline_aplus` plus that night's candidate -- a DIFFERENT mandate from
         # the one this fill demonstrably came from.  Silent-wrong, not
         # honest-NULL (case 12).
         log.warning(
             "22-A: a latched mandate was RECOGNISED for %s (order %s) and "
             "REFUSED (%s); the entry records honest-unset cohort keys rather "
-            "than the latest run's candidate, and the submitted "
+            "than the ordinary chain's candidate, and the submitted "
             "hypothesis_label %r is discarded -- a non-NULL label would make "
             "the row permanently uncorrectable",
             req.ticker,
@@ -2303,6 +2344,15 @@ def _record_entry_inner(
                     "differs from the latched fire %s for %s; THE LATCH WINS "
                     "-- the night choice is not evaluated on a latched entry",
                     _night.chosen_id, latched.candidate_id, req.ticker)
+            elif _night.refusal is not None:
+                # D108 (`L-ENC-IC11`): a verdict carrying a refusal (the
+                # date-changed verdict reaches a latched entry with no
+                # choice) is LOGGED, never refused -- LK7 on every
+                # non-ordinary path.
+                log.warning(
+                    "D102: the submitted decision night was refused (%s) for "
+                    "%s, a latched entry; THE LATCH WINS and the refusal "
+                    "blocks nothing", _night.refusal, req.ticker)
         elif (latched.recognised_but_underivable
                 or getattr(req, "anchor_refused_by_authority", False)):
             log.warning(
@@ -2319,6 +2369,29 @@ def _record_entry_inner(
             resolved_candidate_id = _night.candidate_id
             hypothesis_label = _night.label
 
+    # D108 Reviewer A round 1 -- THE ARM CHANGE (RD 20261211T104226Z, Branch
+    # R; CHARC 20261211T104209Z, the encoding). The caller built its form (or
+    # the CLI its line) on the arm of ITS read; when the night this write
+    # reads -- the derivation authoritative for the write, re-derived inside
+    # the reservation when reserving -- is on another arm, no posted value (a
+    # named night, the resting arm's "none", or nothing at all) means what the
+    # operator saw. Ordinary path: the existing "no longer offered" refusal,
+    # nothing written. Latched or refused anchor: LOGGED, never refused (LK7).
+    # No claim (None): no check. Beside the pairing check, so the reservation
+    # ordering (LK1, LK2) does not move and no `try` is added (LK3).
+    _claimed_arm = getattr(req, "entry_night_arm", None)
+    if (_claimed_arm is not None and entry_night is not None
+            and _claimed_arm != entry_night.arm):
+        if (latched.admitted or latched.recognised_but_underivable
+                or getattr(req, "anchor_refused_by_authority", False)):
+            log.warning(
+                "D108: arm change for %s on %s -- the caller read the %r arm "
+                "and this write reads %r; the entry is latched or its anchor "
+                "was refused, so the change is LOGGED and refuses nothing",
+                req.ticker, req.entry_date, _claimed_arm, entry_night.arm)
+        else:
+            raise DecisionNightRefusedError(None)
+
     if (latched.admitted or latched.recognised_but_underivable
             or getattr(req, "anchor_refused_by_authority", False)):
         pass                      # the ordinary chain is not consulted
@@ -2333,8 +2406,6 @@ def _record_entry_inner(
             ).fetchone()
             if _chain_row is not None and _chain_row[0] is not None:
                 _eval_run_for_candidate = int(_chain_row[0])
-        if _eval_run_for_candidate is None:
-            _eval_run_for_candidate = _latest_complete_evaluation_run_id(conn)
         if _eval_run_for_candidate is not None:
             _cand_row = conn.execute(
                 "SELECT id FROM candidates "
@@ -2344,6 +2415,25 @@ def _record_entry_inner(
             ).fetchone()
             if _cand_row is not None:
                 resolved_candidate_id = int(_cand_row[0])
+        elif (entry_night is not None
+                and entry_night.default_night is not None):
+            # D108: the entry date's DEFAULT night ONLY (`L-FOLLOW-1`) -- on
+            # the resting arm there is none, so nothing is attached unless
+            # the operator named the fire (the D102 block above).
+            resolved_candidate_id = entry_night.default_night.candidate_id
+
+    if (not (latched.admitted or latched.recognised_but_underivable
+             or getattr(req, "anchor_refused_by_authority", False))
+            and derived_origin == "manual_off_pipeline"
+            and entry_night is not None
+            and entry_night.degrade_note is not None):
+        # D108 (`L-F8` = D, `L-ENC-IC9`): ONE warning, at the write -- the
+        # entry is written honest-unset because a read the night needed
+        # could not be made. The form renders the same note beside the field.
+        log.warning(
+            "D108: the entry night for %s on %s could not be read (%s); the "
+            "entry records honest-unset cohort keys", req.ticker,
+            entry_night.entry_date or req.entry_date, entry_night.degrade_note)
 
     trade = Trade(
         id=None, ticker=req.ticker, entry_date=req.entry_date,
@@ -2368,7 +2458,7 @@ def _record_entry_inner(
         sector=req.sector,
         industry=req.industry,
         # Phase 7 lifecycle fields (NOT NULL in schema). `trade_origin`
-        # comes from derive_trade_origin (B.2); `pre_trade_locked_at`
+        # comes from resolve_trade_origin (B.2, D108); `pre_trade_locked_at`
         # comes from entry_date-derived ISO datetime (Codex R4 M1 fix —
         # was req.event_ts which is the command time, not the actual entry
         # chronology — back-recorded entries broke aggregation).
@@ -2394,8 +2484,8 @@ def _record_entry_inner(
         catalyst=req.catalyst,
         catalyst_other_description=req.catalyst_other_description,
         # Phase 13 T2.SB6c T-A.6c.4 OQ-11 + OQ-12 lifecycle backlinks.
-        # candidate_id: resolved above via the latest-complete-evaluation-
-        # run lookup (Path 1 per plan §B.1); NULL for manual_off_pipeline.
+        # candidate_id: resolved above from the entry date's default night
+        # (D108) or the PE chain; NULL for manual_off_pipeline.
         # pattern_evaluation_id: server-re-derived value from the route
         # handler's 5-tier rejection ladder (T3.SB3 R1 M#2 LOCK).
         candidate_id=resolved_candidate_id,
@@ -2514,6 +2604,7 @@ _PE_ANCHOR_MESSAGE = (
     "Trade entry rejected: pattern_evaluation_id anchor "
     "present but server-derived trade_origin is "
     "manual_off_pipeline. The candidate row may have rolled "
-    "out of the latest pipeline run; the form has been "
-    "regenerated."
+    "out of the entry date's night (the newest complete "
+    "pipeline run for a session on or before the entry "
+    "date); the form has been regenerated."
 )

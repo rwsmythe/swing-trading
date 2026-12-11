@@ -355,9 +355,13 @@ def test_post_entry_rationale_fail_re_render_preserves_resolved_label(
     with TestClient(app) as client:
         # Test discriminates the rationale=other ⇒ notes-required guard;
         # omit `notes` (helper supplies a default that would mask the gate).
+        # D108: the recovery form is built for the SUBMITTED date, so the
+        # entry is dated on the seeded run's action session (2026-04-20);
+        # 2026-04-15 preceded the world's only run, which only a "latest
+        # run" reader could key (moved by design, plan A6 5g).
         payload = full_phase7_entry_payload(
             ticker="AAPL",
-            entry_date="2026-04-15",
+            entry_date="2026-04-20",
             entry_price="180.0",
             shares="1",
             initial_stop="170.0",

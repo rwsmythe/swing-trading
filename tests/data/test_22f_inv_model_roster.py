@@ -198,6 +198,13 @@ LATER_ARC_ROSTER: dict[str, str] = {
     # CHECK and the kind-CASE `cited_candidate_snapshot_json` CHECK.
     "data.models.ProvenanceCorrection._validate_recommendation_snapshot": "persisted",
     "data.models.ProvenanceCorrection._validate_remaining_snapshots": "persisted",
+    # D108 A1: `EntryNight.__post_init__` validates `arm` against
+    # `ENTRY_NIGHT_ARMS`. Built only by `origin.resolve_entry_night` from the
+    # complete runs and the ticker's candidates rows at or before the entry
+    # date (computed, never itself a DB row; no column stores an arm); reached
+    # from `record_entry`, the entry form's GET / POST, the CLI and
+    # `list_decision_nights`.
+    "trades.origin.EntryNight.__post_init__": "computed",
 }
 
 UNREACHED: dict[str, str] = {

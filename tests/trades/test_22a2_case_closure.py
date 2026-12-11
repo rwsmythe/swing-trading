@@ -84,8 +84,20 @@ _W4 = "tests/trades/test_22a_task4_authorization_ladder.py"
 SIX_CASE_PINS: dict[tuple[str, str], str] = {
     (_W9, "test_a_latched_fill_labels_from_the_fire_case_1"):
         "5948e3b13b265a66ed3eaac4e2616b3d96ff6bd581440102bcf652a427894c61",
+    # **AMENDED BY D108 PACKAGE A (CHARC ruling 2026-12-11T10:01:26Z, branch
+    # 1), AND THE AMENDMENT IS CONSTRAINED: the comparison is NOT SOFTENED.**
+    # THE EDIT: in this one function the fixture PRECONDITION's call
+    # `derive_trade_origin(conn, TICKER, EntryPath.MANUAL_WEB_FORM)` gains
+    # `entry_date=FILL_SESSION.isoformat()` (D108 A2, `0a6b5242`). AUTHORITY:
+    # CHARC's F5 (`L-F5`) -- `entry_date` keyword-only and REQUIRED -- so the
+    # byte-original call is a `TypeError`; a default `entry_date` (branch 2)
+    # is the silent "latest" F5 exists to remove and stays refused. The case's
+    # ASSERTIONS are byte-identical; only the precondition's call signature
+    # moved. The pin is still a full sha256 equality of `inspect.getsource`,
+    # re-pinned from `9fb2d47c128c845a325a6d8e9f69a61d53614b8613521f1d8ab623987dd8652a`
+    # (base `74c85d8a`) to the hash below. Every other pin is untouched.
     (_W9, "test_bucket_drift_is_not_death_case_1"):
-        "9fb2d47c128c845a325a6d8e9f69a61d53614b8613521f1d8ab623987dd8652a",
+        "e1cf138f3afbddfe975d9d5c50bae9566d4e53326bde0f037d8d1d692bac973c",
     (_W9, "test_a_pre_barrier_fire_records_honest_unset_case_1_pre"):
         "235401b9d1c4e55ecef4d66c79b533f45a010415973492ee985fc4120e94a4d5",
     (_W9, "test_a_fill_with_no_latch_rows_falls_through_case_2"):

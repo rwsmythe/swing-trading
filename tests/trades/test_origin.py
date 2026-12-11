@@ -10,9 +10,13 @@ from swing.trades.origin import EntryPath, derive_trade_origin
 
 
 def _seed_v14(tmp_path) -> sqlite3.Connection:
+    """D108: migrated to HEAD (was ``target_version=16``). An off-pipeline
+    bucket now consults the resting arm (plan 1.6), whose as-of read needs
+    the hypothesis registry's head columns; v16 predates them. The name is
+    kept so the diff shows the one-line change."""
     db = tmp_path / "test.db"
     conn = sqlite3.connect(db)
-    run_migrations(conn, target_version=16, backup_dir=tmp_path)
+    run_migrations(conn, backup_dir=tmp_path)
     return conn
 
 
@@ -119,7 +123,8 @@ def test_derive_trade_origin_per_cell(tmp_path, bucket, entry_path, expected):
         _insert_evaluation_run(conn, eval_id=10)
         _insert_pipeline_run(conn, run_id=1, eval_run_id=10)
         _insert_candidate(conn, ticker="TST", bucket=bucket, eval_run_id=10)
-    assert derive_trade_origin(conn, "TST", entry_path) == expected
+    assert derive_trade_origin(
+        conn, "TST", entry_path, entry_date="2026-05-04") == expected
 
 
 def test_derive_trade_origin_ticker_absent_returns_manual_off_pipeline(tmp_path):
@@ -130,7 +135,8 @@ def test_derive_trade_origin_ticker_absent_returns_manual_off_pipeline(tmp_path)
         _insert_pipeline_run(conn, run_id=1, eval_run_id=10)
         # No candidate row for TST.
     assert (
-        derive_trade_origin(conn, "TST", EntryPath.MANUAL_WEB_FORM)
+        derive_trade_origin(conn, "TST", EntryPath.MANUAL_WEB_FORM,
+                            entry_date="2026-05-04")
         == "manual_off_pipeline"
     )
 
@@ -146,7 +152,8 @@ def test_derive_trade_origin_no_completed_pipeline_returns_manual(tmp_path):
         )
         _insert_candidate(conn, ticker="TST", bucket="aplus", eval_run_id=10)
     assert (
-        derive_trade_origin(conn, "TST", EntryPath.HYP_RECS_BUTTON)
+        derive_trade_origin(conn, "TST", EntryPath.HYP_RECS_BUTTON,
+                            entry_date="2026-05-04")
         == "manual_off_pipeline"
     )
 
@@ -174,6 +181,7 @@ def test_derive_trade_origin_falls_back_to_yesterday_run(tmp_path):
             finished_ts=None, started_ts="2026-05-04T08:00:00",
         )
     assert (
-        derive_trade_origin(conn, "TST", EntryPath.HYP_RECS_BUTTON)
+        derive_trade_origin(conn, "TST", EntryPath.HYP_RECS_BUTTON,
+                            entry_date="2026-05-04")
         == "pipeline_aplus"
     )

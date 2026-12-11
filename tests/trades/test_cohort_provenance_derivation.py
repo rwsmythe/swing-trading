@@ -144,7 +144,9 @@ def test_origin_mapping_does_not_drift_from_derive_trade_origin(conn) -> None:
     ids = build_cadl_case(conn)
     conn.commit()
     for path in EntryPath:
-        assert derive_trade_origin(conn, "CADL", path) == APLUS_TRADE_ORIGIN
+        assert derive_trade_origin(
+            conn, "CADL", path, entry_date="2026-08-12",
+        ) == APLUS_TRADE_ORIGIN
     assert _preview(conn, ids).post_values[
         "trades.trade_origin"] == APLUS_TRADE_ORIGIN
 
@@ -628,6 +630,12 @@ DERIVATION_CLOSURE_EXCLUSIONS: dict[str, str] = {
         "_derive is hashed wholesale.",
     "swing.trades.cohort_provenance_correction:CohortProvenanceCorrectionError":
         "the exception TYPE raised by refusals; carries no derivation logic.",
+    "swing.trades.cohort_provenance_correction:NoFireInWindowError":
+        "D108 A1: the exception TYPE of the last-fire walk's final refusal "
+        "(a subclass of CohortProvenanceCorrectionError, text unchanged); "
+        "carries no derivation logic. Its one raise site is inside "
+        "_derive_last_fire, which the digest hashes wholesale (rule version "
+        "2026-12-11.1).",
     # Frozen dataclass containers: they CARRY computed values and compute
     # none. A field rename breaks loudly at the attribute access rather than
     # silently altering a stored value.

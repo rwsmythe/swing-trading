@@ -336,7 +336,13 @@ def test_2d_forged_row_outside_the_window_is_refused(seeded_db, monkeypatch):
 def test_2d_a_window_shift_between_get_and_post_is_refused(
         seeded_db, monkeypatch):
     """An HONEST shift: a run completes between GET and POST and pushes the
-    chosen last night out of the window."""
+    chosen last night out of the window.
+
+    D108: the racing run is a SAME-SESSION re-run (action session 2026-11-06
+    = the entry date, a later run_ts). A later-session run no longer moves
+    an entry dated 11-06 at all -- the D108 fix, plan limitation 13 -- so a
+    run for session 11-09 (this test's world before D108) no longer shifts
+    the window."""
     from swing.recommendations import hypothesis_prefill
     from swing.web.routes.trades import _DECISION_NIGHT_NOT_OFFERED_TEXT
 
@@ -346,7 +352,9 @@ def test_2d_a_window_shift_between_get_and_post_is_refused(
     with TestClient(create_app(cfg, cfg_path)) as client:
         anchor, opts = _get_form(client)
         assert [o[0] for o in opts] == [NEWEST, FIRE, OLDER]
-        _add_run(cfg, run_id=195, pr_id=209, sg_bucket="watch")
+        _add_run(cfg, run_id=195, pr_id=209, sg_bucket="watch",
+                 asof="2026-11-05", action="2026-11-06",
+                 run_ts="2026-11-06T03:30:00")
         resp = _post(client, decision_nights_anchor=anchor,
                      decision_candidate_id=OLDER)
     assert resp.status_code == 400, resp.text
@@ -461,18 +469,33 @@ def test_2i_option_text_and_every_new_message_encode_cp1252(
 # ---------------------------------------------------------------------------
 # 2k -- the F6 edge, both halves
 # ---------------------------------------------------------------------------
-def test_2k_no_row_in_the_latest_run_renders_no_chooser_and_posts_today(
+def test_2k_no_row_in_the_last_word_renders_the_resting_arm_and_none_posts_unset(
         seeded_db, monkeypatch):
+    """MOVED BY DESIGN (D108, RD's absence change `L-RD-F1`; the lister twin
+    is `test_decision_nights.py::test_2k_...`). The entry date's last word
+    (eval 195, session 11-09) holds no SG row. Before D108 the form rendered
+    no chooser and posted today's off-pipeline keys; absence is now the
+    RESTING arm: "no decision night" SELECTED beside the in-window fire
+    15901, and posting that default records the same off-pipeline keys."""
+    from tests.web._d108_web import freeze_today
+
     cfg, cfg_path = seeded_db
     _world(cfg, monkeypatch)
     _add_run(cfg, run_id=195, pr_id=209, sg_bucket=None)
+    freeze_today(monkeypatch, "2026-11-09")
     with TestClient(create_app(cfg, cfg_path)) as client:
         resp = client.get("/trades/entry/form?ticker=SG")
         assert resp.status_code == 200
-        assert 'name="decision_candidate_id"' not in resp.text
-        assert 'name="decision_nights_anchor"' not in resp.text
+        assert '<option value="none" selected>' in resp.text
+        anchor = _hidden(resp.text, "decision_nights_anchor")
+        assert [e["candidate_id"] for e in json.loads(anchor)] == [FIRE]
         label = _hidden(resp.text, "hypothesis_label")
-        post = _post(client, hypothesis_label=label)
+        assert label == ""
+        post = _post(client, entry_date="2026-11-09",
+                     decision_nights_anchor=anchor,
+                     decision_candidate_id="none",
+                     decision_entry_date="2026-11-09",
+                     hypothesis_label=label)
     assert post.status_code in (200, 204), post.text
     assert _written(cfg) == [("SG", "manual_off_pipeline", None, None)]
 
@@ -510,7 +533,8 @@ def test_2f_latched_entry_has_no_chooser_and_the_latch_wins(
     conn = connect(cfg.paths.db_path)
     try:
         nights = list_decision_nights(
-            conn, ticker=TICKER, starting_equity=cfg.account.starting_equity)
+            conn, ticker=TICKER, entry_date=FILL_SESSION.isoformat(),
+            starting_equity=cfg.account.starting_equity)
     finally:
         conn.close()
     assert nights, "the world must offer nights, or the omission is vacuous"

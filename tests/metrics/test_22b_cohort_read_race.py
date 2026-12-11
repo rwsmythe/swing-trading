@@ -319,7 +319,25 @@ def test_trade_entry_prefill_degrades_and_the_entry_proceeds_b22_235(
 
     from tests.cli.test_cli_trade import _PRE_TRADE_OK_FLAGS
 
-    monkeypatch.setattr(cli_mod, "lookup_active_recommendation_label", _raise_raced)
+    # D108: the CLI's prefill reads `list_decision_nights` for the entry date
+    # (the deleted latest-night lookup's job is the default night's label),
+    # imported at the call -- so it is patched on its module. The plant keeps
+    # the function's CONTRACT: the night is read and handed back through
+    # `night_out` BEFORE the governed label read, which is the only read that
+    # can race (the resolver makes no cohort read). A plant raising before the
+    # night is handed back is a shape the production function never produces.
+    import swing.recommendations.hypothesis_prefill as prefill_mod
+
+    def _raced_after_the_night_read(conn, *, ticker, entry_date,
+                                    night_out=None, **_kw):
+        from swing.trades.origin import resolve_entry_night
+        night = resolve_entry_night(conn, ticker=ticker, entry_date=entry_date)
+        if night_out is not None:
+            night_out.append(night)
+        _raise_raced()
+
+    monkeypatch.setattr(prefill_mod, "list_decision_nights",
+                        _raced_after_the_night_read)
     result = CliRunner().invoke(cli_mod.trade_entry_cmd, [
         "--ticker", "AAPL", "--entry-date", "2026-04-15",
         "--entry-price", "180.0", "--shares", "5",
