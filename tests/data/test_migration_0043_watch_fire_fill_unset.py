@@ -847,7 +847,8 @@ def _probe_envelopes(base_label: str, cited: int):
                     "trades.trade_origin": origin}
 
 
-def test_m8_the_table_and_the_model_agree_row_by_row(tmp_path: Path) -> None:
+def test_m8_the_table_and_the_model_agree_except_two_pinned_kind_1_cells(
+        tmp_path: Path) -> None:
     """M8's BEHAVIOUR half, and what it asserts is AGREEMENT EXCEPT THE TWO
     PINNED KIND-1 CELLS (``_KIND1_PINNED_CELLS``; U1-F1, `L-CHARC-U1F1`).
     Every probe envelope runs, per kind, through the bare 0043 table and
