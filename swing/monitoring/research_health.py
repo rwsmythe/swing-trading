@@ -2331,7 +2331,7 @@ def _check_per_run_detections(
         return f"{ticker} missing [{', '.join(miss)}]"
 
     shown = "; ".join(_missing_text(t) for t in uncovered[:_UNCOVERED_NAME_CAP])
-    more =(f" (+{len(uncovered) - _UNCOVERED_NAME_CAP} more)"
+    more = (f" (+{len(uncovered) - _UNCOVERED_NAME_CAP} more)"
             if len(uncovered) > _UNCOVERED_NAME_CAP else "")
     return [ResearchHealthCheck(
         key=key, status="yellow",
