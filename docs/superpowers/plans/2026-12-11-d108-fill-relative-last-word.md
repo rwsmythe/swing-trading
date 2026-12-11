@@ -615,10 +615,10 @@ In the same commit:
   set/unset, candidate set/unset) and the two shapes this flag admits. Every refusal raised
   after detection is prefixed "detected kind <k> (trade N: origin X, label set|unset,
   candidate set|unset): ".
-- Kind 2's eligibility (a) text changes in the SAME commit as its pinned tests
-  (`tests/trades/test_cohort_provenance_watch_fire.py`): an unset trade is now
-  `watch_fire_fill_unset`'s shape (and `fill_unset_provenance`'s for an aplus record). No other
-  kind-2 byte changes; `derive_cohort_keys_for_fire` is UNCHANGED (`L-C2` choice).
+- Kind 2's eligibility (a) text (an unset trade is now `watch_fire_fill_unset`'s shape, and
+  `fill_unset_provenance`'s for an aplus record) and kind 1's last-word sentence (FLAG-2: kind 3's
+  one shape, nothing wider; kind 2's (e) quotes it) change in ONE commit with their pinned tests.
+  No other kind-1/kind-2 code changes; `derive_cohort_keys_for_fire` is UNCHANGED (`L-C2` choice).
 - The derivation-rule pin (`L-CHARC-B0F1`, branch (i)): `swing.trades.origin:resolve_entry_night`
   is its THIRD closure root, beside `_derive` and `_derive_watch_fire`. The members of its
   closure that decide the night, the arm, the fire and its bound (`_bounded_watch_fire`,
@@ -836,7 +836,7 @@ the 22-A latch suites, the kind-2 and D102 suites, and
 | M5 `BEFORE INSERT` barrier | `INSERT OR REPLACE` over row 3 | refused (v42) | refused (v43) |
 | M6 kinds 1 and 2 verbatim | the kind-1/kind-2 CASE arms and the kind-2 tier disjunct extracted from 0042 and 0043 | n/a | byte-equal |
 | M7 rows 1-3 carried | migrate a v42 copy holding rows 1-3 | n/a | every column byte-equal; kinds 1,1,2 |
-| M8 the drift test (THE comparator; test 1m extended) | TEXT: SQL kind IN-list, coupling, presence, bucket CASE, corrected-fields arms, and the applied-origin and pre-state literals per kind vs `PROVENANCE_CORRECTION_KINDS`, `_TIERS_BY_KIND`, `_KINDS_CITING_NO_RECOMMENDATION`, `_CITED_BUCKET_BY_KIND`, `_CORRECTED_FIELDS_BY_KIND`, `_APPLIED_ORIGIN_BY_KIND`, `_PRE_STATE_BY_KIND`. BEHAVIOUR: a probe matrix, per kind, of pre/applied envelopes (unset vs set pre-state; each origin; empty and whitespace-only label; integer vs text candidate; candidate == / != cited) run through BOTH 0043's table-only CREATE (no triggers, 0042 test 1j's `_table_only` form) and `ProvenanceCorrection.__post_init__`, asserting the same accept/refuse verdict row by row | 2 kinds agree (text only) | 3 kinds agree in text AND behaviour; each member grepped separately |
+| M8 the drift test (THE comparator; test 1m extended) | TEXT: SQL kind IN-list, coupling, presence, bucket CASE, corrected-fields arms, and the applied-origin and pre-state literals per kind vs `PROVENANCE_CORRECTION_KINDS`, `_TIERS_BY_KIND`, `_KINDS_CITING_NO_RECOMMENDATION`, `_CITED_BUCKET_BY_KIND`, `_CORRECTED_FIELDS_BY_KIND`, `_APPLIED_ORIGIN_BY_KIND`, `_PRE_STATE_BY_KIND`. BEHAVIOUR: a probe matrix, per kind, of pre/applied envelopes (unset vs set pre-state; each origin; empty and whitespace-only label; integer vs text candidate; candidate == / != cited) run through BOTH 0043's table-only CREATE (no triggers, 0042 test 1j's `_table_only` form) and `ProvenanceCorrection.__post_init__`, asserting the same accept/refuse verdict row by row except kind 1's two pinned cells, each held to its direction and reason (`L-CHARC-U1F1`) | 2 kinds agree (text only) | kinds 2 and 3 agree in text and behaviour; kind 1 agrees in text and in behaviour except the two pinned cells; each member grepped separately |
 | M9 manifest | `schema_manifest_head.tsv` diff | n/a | 3 changed line pairs, 0 deletions |
 | M10 backup gate | migrate v42 -> 43 | no gate | `swing-pre-d108-migration-<UTC>Z.db` written first; not written for v41 -> 42 alone |
 | M11 head version | `test_expected_schema_version_is_head` | 42 | 43 |
