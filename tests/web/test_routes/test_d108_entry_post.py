@@ -23,7 +23,11 @@ from fastapi.testclient import TestClient
 
 from swing.config import load
 from swing.data.db import connect, ensure_schema
-from swing.trades.entry import EntryInputDomainError, _entry_date_to_iso
+from swing.trades.entry import (
+    _PE_ANCHOR_MESSAGE,
+    EntryInputDomainError,
+    _entry_date_to_iso,
+)
 from swing.web.app import create_app
 from tests.trades._d108_worlds import (
     APLUS_H1,
@@ -57,6 +61,13 @@ NOT_OFFERED = ("Trade entry rejected: the night you chose is no longer "
                "offered")
 D_PLUS_2 = "2026-12-14"          # the next NYSE session after Fri 12-11
 OFF = ("manual_off_pipeline", None, None, None)
+# Tier (e)'s text after the ONE LK5 amendment (W10): names the entry date's
+# night, never "the latest pipeline run".
+_TIER_E_TEXT = ("Trade entry rejected: pattern_evaluation_id anchor present "
+                "but server-derived trade_origin is manual_off_pipeline. The "
+                "candidate row may have rolled out of the entry date's night "
+                "(the newest complete pipeline run for a session on or "
+                "before the entry date); the form has been regenerated.")
 
 
 def _client(cfg, cfg_path):
@@ -324,8 +335,14 @@ def test_w9_none_on_a_watch_arm_runs_the_ladder(seeded_db, monkeypatch):
 # --- W10 -----------------------------------------------------------------
 def test_w10_tier_e_reads_the_submitted_date(seeded_db, monkeypatch):
     """J1's world, entry D, a D+1 PE anchor posted, no envelope. PRE-FIX:
-    recorded (the latest run had MGNI as watch). POST-FIX: tier (e)'s
-    unchanged 400, and the recovery form, built for D, carries no PE."""
+    recorded (the latest run had MGNI as watch). POST-FIX: tier (e)'s 400,
+    and the recovery form, built for D, carries no PE.
+
+    THE ONE LK5 AMENDMENT (CHARC 2026-12-11T10:01:26Z, wording only): the
+    rung, its condition, its order and its status code are unchanged; its
+    sentence now names the entry date's night instead of "the latest pipeline
+    run" (a read the code no longer makes, #31 in a user-facing string). The
+    route's text and `record_entry`'s `_PE_ANCHOR_MESSAGE` stay one text."""
     cfg, cfg_path = seeded_db
     build(cfg, monkeypatch, _mirror_world)
     freeze_today(monkeypatch, D_PLUS_1)
@@ -335,8 +352,10 @@ def test_w10_tier_e_reads_the_submitted_date(seeded_db, monkeypatch):
                          pipeline_run_id_at_form_render="233",
                          decision_entry_date=D)
     assert resp.status_code == 400, resp.text
-    assert ("pattern_evaluation_id anchor present but server-derived "
-            "trade_origin is manual_off_pipeline") in resp.text
+    assert _TIER_E_TEXT in html.unescape(resp.text)
+    assert "latest pipeline run" not in html.unescape(resp.text)
+    assert _PE_ANCHOR_MESSAGE == _TIER_E_TEXT
+    assert _TIER_E_TEXT.isascii()
     assert hidden(resp.text, "pattern_evaluation_id") is None
     assert hidden(resp.text, "decision_entry_date") == D
     assert written(cfg) == []

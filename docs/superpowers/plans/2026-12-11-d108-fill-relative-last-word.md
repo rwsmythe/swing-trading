@@ -62,7 +62,12 @@ the template's sizing hint (`trade_entry_form.html.j2:98`) and D47.
   amendment is NAMED inside the test in 22-A4's form (the comparison never softened) and
   reported;
 - LK5 the anchor ladders (PE 5-tier, decision 4-tier, sector anchor) judge posted ids exactly
-  as today; no rung and no rung message changes;
+  as today; no rung changes, and no rung message changes but ONE, ruled (CHARC
+  2026-12-11T10:01:26Z, wording only): tier (e)'s sentence names the entry date's night
+  instead of "the latest pipeline run" (a read the code no longer makes, #31 in a
+  user-facing string), at both copies of the text (`routes/trades.py` tier (e) and
+  `entry._PE_ANCHOR_MESSAGE`); the rung, its condition, its order and its status code
+  unchanged; ASCII; W10 pins the new text;
 - LK6 the recovery-form rules (D86 form C, D102 re-select-if-fresh);
 - LK7 the entry-refusal rule: a guard refuses the ENTRY only where the operator explicitly
   asserted the value AND the write would use it (ordinary path only);
@@ -361,7 +366,8 @@ report the measured list.
 - 5g: `_rerender_entry_form_with_error` and the two direct builders (`:2195`, `:2469`) pass
   `entry_date=entry_date` into `build_entry_form_vm`.
 - Tier (e) (`:1926`): `derive_trade_origin(..., entry_date=entry_date)` with no named night (it
-  runs before the decision ladder validates any choice). Rung and message unchanged (LK5).
+  runs before the decision ladder validates any choice). Rung unchanged; message amended in
+  wording only, naming the entry date's night (LK5's one amendment).
 - **The date-changed verdict** (`L-F6` S, widened by CHARC), computed BEFORE the decision
   ladder. When `decision_entry_date.strip()` is non-empty and differs from
   `entry_date.strip()`, AND any date-dependent hidden field is posted non-empty OR would be
@@ -695,7 +701,7 @@ correction 3's shape. **W7** = section 7: session D `watch` with the narrow fire
 | W13 A4 edge worlds through the wiring | POST and CLI | R2 (before every run), R3 (weekend), R4 (aplus-after-watch, entry D) | each keyed by the newest run at typing time | R2: off, NULL keys; R3: Friday's night's keys; R4: `pipeline_aplus`, the D aplus night |
 | W14 no fire in the window, POST and CLI | POST, CLI | R10 world, entry D+1 | NULL keys, off | NULL keys, off, nothing offered -- a fire test of "any watch row" would attach one |
 | W9 "none" on a watch arm runs the ladder | POST `decision_candidate_id=none` | W0 | rung (d) 400 | rung (d) 400 (unchanged) |
-| W10 tier (e) uses the submitted date | POST with a D+1 PE anchor, entry D, no envelope | J1 world | records (latest = watch) | tier (e) 400, text unchanged; recovery form built for D carries no PE |
+| W10 tier (e) uses the submitted date | POST with a D+1 PE anchor, entry D, no envelope | J1 world | records (latest = watch) | tier (e) 400, text = LK5's one amendment (names the entry date's night; equal to `entry._PE_ANCHOR_MESSAGE`; ASCII); recovery form built for D carries no PE |
 | W11 malformed date, same raiser | POST `entry_date="2026-12-10T16:00"` | W0 | `EntryInputDomainError` 400 text T | the identical 400 text T; nothing written |
 | W12 recovery re-render is built for the submitted date (5g) | POST that fails rationale validation, entry D | W0 (today D+1) | recovery offer computed for today (none) beside date D | offer for D (the D night) |
 | D1 date changed, decision anchor posted | POST of the form built for D+1 (resting arm, fire offered; that form carries NO PE anchor -- the tier-(e)-first case is W10 and limitation 11), entry_date edited to D | W0 | no date-changed verdict (the field does not exist) | 400 with the date-changed text; fresh offer for D (watch arm, D night default); drafts kept; `decision_entry_date`=D |
@@ -813,7 +819,7 @@ the 22-A latch suites, the kind-2 and D102 suites, and
 10. **A latched entry with a changed date (`L-F6`, LK7):** the date-changed verdict is logged,
     not refused; the posted date-dependent anchors persist as their own ladders validate them.
 11. **Tier (e) can answer a date change first:** when a changed date makes the submitted date
-    off-pipeline and a PE anchor was posted, tier (e) refuses with its unchanged text before the
+    off-pipeline and a PE anchor was posted, tier (e) refuses with its text (LK5) before the
     date-changed verdict is read; it is the same single round trip, and the recovery form is
     built for the submitted date. A malformed (tampered; the input is `type=date`) date with a
     PE anchor can likewise surface tier (e)'s text; no row is written either way.

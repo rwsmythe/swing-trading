@@ -1953,8 +1953,9 @@ def entry_post(
                     "Trade entry rejected: pattern_evaluation_id anchor "
                     "present but server-derived trade_origin is "
                     "manual_off_pipeline. The candidate row may have rolled "
-                    "out of the latest pipeline run; the form has been "
-                    "regenerated."
+                    "out of the entry date's night (the newest complete "
+                    "pipeline run for a session on or before the entry "
+                    "date); the form has been regenerated."
                 )
         resolved_pe_id = parsed_pe_id
 
