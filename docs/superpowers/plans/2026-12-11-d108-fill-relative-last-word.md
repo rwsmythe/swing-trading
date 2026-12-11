@@ -619,7 +619,16 @@ In the same commit:
   (`tests/trades/test_cohort_provenance_watch_fire.py`): an unset trade is now
   `watch_fire_fill_unset`'s shape (and `fill_unset_provenance`'s for an aplus record). No other
   kind-2 byte changes; `derive_cohort_keys_for_fire` is UNCHANGED (`L-C2` choice).
-- Tests: S1-S16 (with S4a, S4b, S9b).
+- The derivation-rule pin (`L-CHARC-B0F1`, branch (i)): `swing.trades.origin:resolve_entry_night`
+  is its THIRD closure root, beside `_derive` and `_derive_watch_fire`. The members of its
+  closure that decide the night, the arm, the fire and its bound (`_bounded_watch_fire`,
+  `_complete_runs_at_or_before`, `_ticker_rows_in`, `_PIPELINE_BUCKETS`) and the date it is
+  read on (`entry._entry_date_to_iso`, `exit._normalize_trade_event_date_to_iso`) are
+  manifested, every other member is excluded with its reason, and ONE rule version is appended
+  in the commit that adds the root (`2026-12-11.2`). A consequence, not a limitation: from B on,
+  an edit to the entry path's resolver or to any of those members, including a docstring,
+  moves the derivation-rule digest and needs a version appended.
+- Tests: S1-S17 (with S4a, S4b, S9b).
 
 ### B3 -- the reader (`read_provenance_corrections` and its helpers)
 - `:4183` origin/bucket expectation and `:4500` recommendation-snapshot dispatch move to the
@@ -846,11 +855,12 @@ the 22-A latch suites, the kind-2 and D102 suites, and
 | S9b aplus stop with an older watch fire (R9 world, filled D+1; RD test 2, B's half) | apply citing the D-1 fire | refused (a) | refused (no fire: the walk stops on the aplus row) |
 | S10 applied origin is never `keys.trade_origin` (`L-C2` pin, B) | S1 | n/a | applied origin `pipeline_watch_manual` != `pipeline_aplus` |
 | S11 SELECT-first after apply | replay S1 with the same id, `reason=None` | n/a | the existing id; detected kind printed from the stored row (kind 3), not re-detected as kind 2 |
-| S12 kind 2 unchanged | correction 3's world | admitted as kind 2 | admitted as kind 2; `derivation_rule_version` is the ONE expected difference (the stamped head moved to `2026-12-11.1` in A1, CHARC 20261211T084532Z item 2), every other column byte-equal to the pre-arc result |
+| S12 kind 2 unchanged | correction 3's world | admitted as kind 2 | admitted as kind 2; `derivation_rule_version` is the ONE expected difference, its value B's head `2026-12-11.2` (`L-CHARC-B0F1` item 4); the reason's server clause carries that value as text and is compared with the token restored; every other column byte-equal to the pre-arc result (frozen by executing `5bc1e693`) |
 | S13 neither shape | `pipeline_aplus`; `manual_off_pipeline` with a label | refused (a) | refused naming the shape found and both admitted shapes |
 | S14 D106 shape | `pipeline_watch_hyp_recs` + label + after-fill candidate | refused (a) | refused (not kind 3's pre-state; kind 2 refuses the origin) |
 | S15 kind-2 (a) text moved | the pinned kind-2 test | old text | new text names `watch_fire_fill_unset` for the unset shape |
 | S16 degrade at B | R11 world filled D+1 | refused (a) | refused with the walk's text (A and B never diverge) |
+| S17 the third closure root (`L-CHARC-B0F1`) | the closure walk from `swing.trades.origin:resolve_entry_night` | no root there (the resolver in neither the manifest nor the exclusions) | every member manifested or excluded with its reason; the walk reaches the selection through the resolver's `cpc` alias; row 3 reads clean under B's head |
 | R-D1 reader clean | S1 then read | n/a | no drift lines |
 | R-D2 reader drift | S1, then a newer narrow fire planted inside the bound | n/a | `CITATION DRIFT` naming the new fire |
 | R-D3 reader unverifiable | S1, then the fire's pipeline row made non-complete | n/a | `CITATION ANCHOR UNVERIFIABLE` |
