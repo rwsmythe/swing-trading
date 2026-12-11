@@ -2201,8 +2201,9 @@ def _record_entry_inner(
     # INSIDE THE TRANSACTION IS THE WHOLE POINT, AND IT IS ONLY TRUE BECAUSE
     # OF THE RE-DERIVATION ABOVE (Codex 22A-R4-01): the guard's input is
     # `resolve_trade_origin`, which reads the entry date's night (D108) from
-    # the complete runs -- the same world the race can move.  Relocating the guard inside the transaction
-    # while it judged the value computed OUTSIDE bought nothing; the comment
+    # the complete runs -- the same world the race can move.  Relocating the
+    # guard inside the transaction while it judged the value computed OUTSIDE
+    # bought nothing; the comment
     # read true and the code did not hold it.  What makes the claim honest is
     # that `derived_origin` is re-read under the reservation, so the value the
     # guard judges is the value the row is written with.
