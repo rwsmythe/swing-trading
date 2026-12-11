@@ -797,12 +797,16 @@ read against the code before encoding (recipe, plan-stage rule 1).
   2026-12-11 (plain `sqlite3`, `mode=ro`, v42): excluded rows carry no criteria (429 of 429;
   27 of 27 since eval 200), error rows none (46 of 46) -- the emitter writes both with
   `criteria=()` (`swing/evaluation/orchestration.py:265-293`); skip rows carry criteria (17,882
-  of 17,882), and 2,231 of them have an H3-SHAPED non-pass set (would match H3 if their bucket
-  were watch; the newest, candidate 22199, eval 219: {proximity_20ma, tightness,
-  vcp_volume_contraction}). Encoded: R6 and R13's skip rows copy 22199's real criteria (the
-  discriminating real shape: a bucket-blind matcher would stop on it); R7's excluded/error rows
-  are emitter-shaped (`criteria=()`), with a counterfactual variant planting the D row's H2
-  criteria on the excluded row; R13's excluded row is the held-name shape (`notes='open
+  of 17,882), and 0 of 17,882 carry the H2 shape (non-pass exactly {proximity_20ma}: the
+  emitter buckets that watch); 2,231 carry an H3-shaped set, but H3 is `closed-target-met`
+  since 2026-06-04 (live registry), so under the live registry no real skip row could
+  narrow-match even through a bucket-blind matcher. Real-shape rows therefore cannot
+  discriminate the bucket test; COUNTERFACTUAL variants do. Encoded: R6's skip row is MGNI's
+  own 22294 (real criteria) and R13's skip row copies it; R6 and R7 each carry a
+  counterfactual variant planting the D row's H2 criteria on the skip / excluded row; R7's
+  excluded/error rows are otherwise emitter-shaped (`criteria=()`). (Correction, same day:
+  this note first named 22199's H3 shape as discriminating; the registry read refuted it,
+  the cell's own incidental-fact error, caught before any test was written.) R13's excluded row is the held-name shape (`notes='open
   position'`).
 - **`L-CHARC-C2`**: plan A6's "none" bullet now passes `hypothesis_label=None` on the resting
   arm with "none" whatever was posted; test W4b. CHARC's "(W7, ...)" names the WORLD W7, so the
