@@ -496,6 +496,13 @@ _DECISION_NIGHTS_UNAVAILABLE_TEXT = (
     "cohort read raced an intent write), so the chosen night was not "
     "validated." + _DECISION_ANCHOR_SUFFIX)
 _DECISION_ANCHOR_KEYS = ("candidate_id", "evaluation_run_id", "label")
+# D108 (`L-F6` = S, widened by CHARC): the form was built for one entry date
+# and submitted with another, and a date-dependent anchor is posted or would
+# be offered for the submitted date. ASCII.
+_DECISION_DATE_CHANGED_TEXT = (
+    "The entry date changed from {built} to {submitted} after this form was "
+    "built. The decision nights are recomputed for {submitted} below; review "
+    "the night and submit again.")
 
 
 def _in_sqlite_int_range(value: int) -> bool:
@@ -716,9 +723,12 @@ def _rerender_entry_form_with_error(
     back through `_with_entry_submission` (the D47 companion).
     """
     from dataclasses import replace as dc_replace
+    # D108 (plan A6, 5g): the recovery form is built for the SUBMITTED date,
+    # so its offer, its anchors and its `decision_entry_date` are that
+    # date's -- a resubmit of it carries no stale night.
     vm = build_entry_form_vm(
         ticker=ticker.upper(), cfg=cfg, cache=cache, executor=executor,
-        origin=origin,
+        origin=origin, entry_date=entry_date,
     )
     if vm is not None:
         vm = _with_entry_submission(
@@ -1024,6 +1034,12 @@ def entry_post(
     # path verbatim. Both round-trip through the soft-warn form_values.
     decision_candidate_id: str = Form(""),
     decision_nights_anchor: str = Form(""),
+    # D108 -- the entry date the form's night was read for (the hidden
+    # field beside the date input). A CLAIM, never authority: the POST
+    # re-derives everything for the SUBMITTED date and reads this only to
+    # tell a changed date. Round-trips through the soft-warn form_values
+    # and every recovery form (each is built for the submitted date).
+    decision_entry_date: str = Form(""),
 ):
     cfg = apply_overrides(request.app.state.cfg)
     cache = request.app.state.price_cache
@@ -1981,9 +1997,61 @@ def entry_post(
     # (`frozen_value_evidence.py`, REASON_CALLER_HOLDS_TRANSACTION) and must
     # not run git inside one; the service closes the pairing window instead
     # by refusing a night whose bucket disagrees with the origin it derived.
+    #
+    # D108 -- THE DATE THE FORM WAS BUILT FOR (plan A6). Everything above is
+    # re-derived for the SUBMITTED `entry_date`. Two things are read BEFORE
+    # the ladder, off ONE read of the submitted date's night and anchors:
+    #   * THE DATE-CHANGED VERDICT (`L-F6` = S, widened by CHARC): the form
+    #     was built for another date (`decision_entry_date`, a claim) AND a
+    #     date-dependent anchor is posted non-empty or would be non-empty for
+    #     the submitted date. The ladder is then SKIPPED; the verdict is
+    #     enforced by `record_entry` on the ordinary path only (LK7) as the
+    #     standing decision 400, whose recovery form is built for the
+    #     submitted date (drafts and auto-fill anchors kept).
+    #   * THE RESTING ARM'S "none" (`L-ENC-IC2`, `L-CHARC-C2`): honoured ONLY
+    #     when the submitted date's night is on `resting_fire` -- the anchor
+    #     is then ABSENT (no verdict) and `hypothesis_label=None` is passed
+    #     whatever was posted. On any other arm the ladder runs as today and
+    #     rung (d) refuses the non-integer choice.
     decision_verdict = None
     decision_anchor_present = bool(decision_nights_anchor.strip())
-    if decision_anchor_present:
+    resting_arm_none = False
+    _built_date = decision_entry_date.strip()
+    _date_changed = bool(_built_date) and _built_date != entry_date.strip()
+    _posted_choice = decision_candidate_id.strip()
+    if _date_changed or _posted_choice == "none":
+        from swing.trades.entry import DecisionNightVerdict
+        from swing.web.view_models.trades import entry_form_night_anchors
+        _conn = connect(cfg.paths.db_path)
+        try:
+            _submitted = entry_form_night_anchors(
+                _conn, ticker=ticker, entry_date=entry_date)
+        finally:
+            _conn.close()
+        # The date-dependent hidden fields (plan A6, enumerated by grep over
+        # the form and the chart-pattern partial, then read): the five
+        # carriers plus sector / industry / chart_pattern_algo; each
+        # companion is emitted only with its carrier.
+        _posted_date_dependent = any(str(v or "").strip() for v in (
+            decision_nights_anchor, pattern_evaluation_id,
+            chart_pattern_classification_pipeline_run_id,
+            sector_industry_evaluation_run_id, hypothesis_label,
+            sector, industry, chart_pattern_algo))
+        if _date_changed and (
+                _posted_date_dependent or _submitted.any_date_dependent):
+            try:
+                _changed_choice = int(_posted_choice)
+            except (TypeError, ValueError):
+                _changed_choice = None
+            decision_verdict = DecisionNightVerdict(
+                refusal=_DECISION_DATE_CHANGED_TEXT.format(
+                    built=_built_date, submitted=entry_date.strip()),
+                chosen_id=_changed_choice)
+        elif (_posted_choice == "none"
+                and _submitted.night.arm == "resting_fire"):
+            resting_arm_none = True
+    if (decision_anchor_present and decision_verdict is None
+            and not resting_arm_none):
         from swing.metrics.cohort import CohortReadRacedError
         from swing.recommendations.hypothesis_prefill import (
             list_decision_nights,
@@ -2000,8 +2068,10 @@ def entry_post(
             server_nights = None
             if refusal is None:
                 try:
+                    # D108: the offer for the SUBMITTED date (the POST is
+                    # authoritative), never "the latest run".
                     server_nights = list_decision_nights(
-                        _conn, ticker=ticker.upper(),
+                        _conn, ticker=ticker.upper(), entry_date=entry_date,
                         starting_equity=cfg.account.starting_equity,
                         budget_seconds=WEB_REPLAY_BUDGET_SECONDS,
                     )
@@ -2068,8 +2138,12 @@ def entry_post(
         # SERVER's for the named night, set by `record_entry` from
         # `decision_night` on the ordinary path only (the latch's own, or
         # honest-unset, everywhere else); the posted hidden label is ignored.
+        # D108 (`L-CHARC-C2`): the resting arm's "none" passes NO label
+        # whatever was posted -- empty by construction at GET is not empty
+        # at POST.
         hypothesis_label=(
-            None if decision_anchor_present else (hypothesis_label or None)),
+            None if (decision_anchor_present or resting_arm_none)
+            else (hypothesis_label or None)),
         candidate_id=None,
         decision_night=decision_verdict,
         # D86 T4.3 (form C): a refused anchor refuses the LABEL in
@@ -2193,9 +2267,11 @@ def entry_post(
                 # fall through to the banner-only error fragment — there's no
                 # form context to re-render against.
                 from dataclasses import replace as dc_replace
+                # D108 (plan A6, 5g): built for the SUBMITTED date.
                 vm = build_entry_form_vm(
                     ticker=ticker.upper(), cfg=cfg, cache=cache,
                     executor=executor, origin=origin_coerced,
+                    entry_date=entry_date,
                 )
                 error_message = (
                     "Missing required pre-trade fields: "
@@ -2452,6 +2528,10 @@ def entry_post(
                     # hidden-anchor round-trip gotcha).
                     "decision_candidate_id": decision_candidate_id,
                     "decision_nights_anchor": decision_nights_anchor,
+                    # D108: the date the form was built for round-trips
+                    # VERBATIM, so the force=true resubmit reads the same
+                    # date-changed verdict (here: none, the dates agreed).
+                    "decision_entry_date": decision_entry_date,
                     "open_count": actual_open,
                     "soft_warn": cfg.position_limits.soft_warn_open,
                     "hard_cap": cfg.position_limits.hard_cap_open,
@@ -2467,9 +2547,10 @@ def entry_post(
                 # re-render's colspan + Cancel target match the originating
                 # surface (hyp-recs vs watchlist).
                 from dataclasses import replace as dc_replace
+                # D108 (plan A6, 5g): built for the SUBMITTED date.
                 vm = build_entry_form_vm(
                     ticker=ticker.upper(), cfg=cfg, cache=cache, executor=executor,
-                    origin=origin_coerced,
+                    origin=origin_coerced, entry_date=entry_date,
                 )
                 fresh_vm = vm
                 if vm is not None:
