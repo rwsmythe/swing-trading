@@ -1,4 +1,4 @@
-"""D108 -- correction row 3 reads CLEAN under the new derivation-rule head.
+"""D108 -- correction row 3 reads CLEAN under the derivation-rule head.
 
 CHARC (20261211T084532Z, item 2): rule version ``2026-12-11.1`` is accepted
 ("appended, never edited, stored rows keep their own versions, the drift
@@ -10,13 +10,17 @@ OLDER-stamped row reads clean. This test writes correction 3's shape (trade
 29 SG, fire 15901, eval 193, run 207, fill 2026-11-06: ``build_sg_case``,
 trade 29's live shape) stamped with row 3's LIVE version ``2026-11-12.1``
 (read 2026-12-11, plain ``sqlite3``, ``mode=ro``), then reads it under the
-D108 head.
+head.
 
-The D108 change the head records (``_derive_last_fire``'s final refusal now
-raises ``NoFireInWindowError``, a subclass with the text unchanged) reaches
-this reader through ``_last_fire_drift``, which catches the BASE class; on
-row 3's shape the walk FINDS the fire, so the re-derivation names 15901 and
-no line is emitted.
+The head is package B's ``2026-12-11.2`` (CHARC 20261211T154317Z, B0-F1 item
+4: "The row-3 no-drift test from A is re-run under the new head and stays
+green"). It records the entry-night resolver joining the manifest as the
+third closure root; it changed no code, so kind 2's reader is untouched. The
+D108 A change ``2026-12-11.1`` recorded (``_derive_last_fire``'s final
+refusal raises ``NoFireInWindowError``, a subclass with the text unchanged)
+reaches this reader through ``_last_fire_drift``, which catches the BASE
+class; on row 3's shape the walk FINDS the fire, so the re-derivation names
+15901 and no line is emitted.
 """
 from __future__ import annotations
 
@@ -46,9 +50,10 @@ def _sg(tmp_path: Path) -> sqlite3.Connection:
 
 def test_row_3_stamped_under_its_own_version_reads_clean_under_the_head(
         tmp_path, monkeypatch) -> None:
-    # Not vacuous: the head MOVED past row 3's version (D108's append), and
-    # row 3's version is still in the history (appended, never edited).
-    assert cpc.DERIVATION_RULE_VERSION == "2026-12-11.1"
+    # Not vacuous: the head MOVED past row 3's version (D108's appends, A's
+    # 2026-12-11.1 then B's 2026-12-11.2), and row 3's version is still in
+    # the history (appended, never edited).
+    assert cpc.DERIVATION_RULE_VERSION == "2026-12-11.2"
     assert ROW_3_LIVE_VERSION in dict(cpc.DERIVATION_RULE_HISTORY)
     conn = _sg(tmp_path)
     # The row is WRITTEN under row 3's version (the writer reads the module
@@ -61,7 +66,7 @@ def test_row_3_stamped_under_its_own_version_reads_clean_under_the_head(
     stored = get_correction_for_trade(conn, SG_TRADE_ID)
     assert stored.derivation_rule_version == ROW_3_LIVE_VERSION
     assert stored.derivation_rule_version != cpc.DERIVATION_RULE_VERSION
-    # ... and READ under the D108 head: no drift line.
+    # ... and READ under the head: no drift line.
     (report,) = cpc.read_provenance_corrections(conn, trade_id=SG_TRADE_ID)
     assert report.correction.correction_kind == "watch_fire_relabel"
     assert report.correction.cited_candidate_id == SG_FIRE_CANDIDATE_ID

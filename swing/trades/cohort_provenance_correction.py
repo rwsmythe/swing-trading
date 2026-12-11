@@ -363,6 +363,24 @@ DERIVATION_RULE_DEPENDENCIES: tuple[tuple[str, str], ...] = (
     # And the two values this surface itself writes.
     ("constant", "swing.metrics.funnel:APLUS_TRADE_ORIGIN"),
     ("constant", "swing.trades.cohort_provenance_correction:APLUS_BUCKET"),
+    # D108 B (`L-CHARC-B0F1`, branch (i)) -- THE THIRD ROOT. Kind 3
+    # (`watch_fire_fill_unset`) cites the fire the ENTRY-NIGHT RESOLVER
+    # selects at the fill session, and is admitted or refused by the ARM the
+    # resolver reads (aplus and off refuse; watch and resting_fire admit);
+    # kind 3 writes the head version. So the resolver and the members of its
+    # closure that decide the night, the arm, the fire and its bound are in
+    # the pin, checked by a THIRD closure root
+    # (`tests/trades/test_cohort_provenance_watch_fire_fill_unset.py`).
+    # The entry-date parser is a member because the date it returns IS the
+    # key the night is read on (`_require_session_date`'s precedent: a
+    # parser that decides the key the selection reads is in the pin).
+    ("function", "swing.trades.origin:resolve_entry_night"),
+    ("function", "swing.trades.origin:_bounded_watch_fire"),
+    ("function", "swing.trades.origin:_complete_runs_at_or_before"),
+    ("function", "swing.trades.origin:_ticker_rows_in"),
+    ("constant", "swing.trades.origin:_PIPELINE_BUCKETS"),
+    ("function", "swing.trades.entry:_entry_date_to_iso"),
+    ("function", "swing.trades.exit:_normalize_trade_event_date_to_iso"),
 )
 
 
@@ -483,6 +501,21 @@ DERIVATION_RULE_HISTORY: tuple[tuple[str, str], ...] = (
     # never edited; the three live rows keep their own versions.
     ("2026-12-11.1",
      "07eb54188c23fd92ad8986a09374cbf82dfa87e1a9309ffddcb5cefdaf5e3f61"),
+    # D108 B (`L-CHARC-B0F1`, branch (i)): the THIRD closure root. Kind 3
+    # (`watch_fire_fill_unset`) cites the fire the entry-night resolver
+    # selects at the fill session and is admitted or refused by the arm it
+    # reads, so `swing.trades.origin:resolve_entry_night` and the members of
+    # its closure that decide the night, the arm, the fire and its bound
+    # (`_bounded_watch_fire`, `_complete_runs_at_or_before`,
+    # `_ticker_rows_in`, `_PIPELINE_BUCKETS`) and the date it is read on
+    # (`entry._entry_date_to_iso`, `exit._normalize_trade_event_date_to_iso`)
+    # joined the manifest. WHY: kind 3 writes the head version, and a
+    # version that did not hash the resolver would stamp a rule over the
+    # wrong code. No code changed: kinds 1 and 2 are behaviour-identical
+    # (their two closures are unchanged, measured). Appended, never edited;
+    # correction rows 1-3 keep their own versions.
+    ("2026-12-11.2",
+     "b493cd7d30855417c03598787e1d426d64819298ea41527a56974cd79593130a"),
 )
 DERIVATION_RULE_VERSION: str = DERIVATION_RULE_HISTORY[-1][0]
 DERIVATION_RULE_SOURCE_SHA256: str = DERIVATION_RULE_HISTORY[-1][1]
