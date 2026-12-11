@@ -1119,26 +1119,58 @@ def test_a_missing_trade_is_refused_before_anything_is_detected(
 
 def test_a_kind_1_row_is_no_fire_kind_so_the_trade_is_detected_by_shape(
         tmp_path) -> None:
-    """Plan B2 reads the existing correction FIRST, and a stored kind-2 or
-    kind-3 row is answered by its own kind; a kind-1 row is neither, so the
-    trade is DETECTED, and kind 1's applied shape (``pipeline_aplus``, label
-    and candidate set) is neither admitted shape."""
+    """The existing-correction read comes first for EVERY kind
+    (`L-CHARC-U3` item 4, E3 overturned). A trade already carrying a kind-1
+    correction is NOT refused as "neither shape" -- true and useless: V1
+    admits ONE correction per trade (``ux_provenance_corrections_trade``), so
+    it is refused with the once-per-trade text, the stored row named, behind
+    the stored kind's prefix. Before the ruling this read "detected kind
+    none (<shape>): ..." (kind 1's applied shape is neither admitted
+    shape)."""
     root = tmp_path / "cadl"
     root.mkdir()
     conn = ensure_schema(root / "swing.db", backup_dir=root / "bak")
     ids = build_cadl_case(conn)
     conn.commit()
-    cpc.correct_cohort_provenance(
+    applied = cpc.correct_cohort_provenance(
         conn, trade_id=ids["trade_id"], cited_candidate_id=ids["candidate_id"],
         cited_recommendation_id=ids["daily_recommendation_id"], reason=REASON)
-    shape = (f"trade {ids['trade_id']}: origin pipeline_aplus, label set, "
-             "candidate set")
+    stored = get_correction_for_trade(conn, ids["trade_id"])
+    expected = (
+        "correction kind fill_unset_provenance (already applied): "
+        f"trade {ids['trade_id']} already has provenance correction "
+        f"{applied.correction_id} (correction_kind fill_unset_provenance, "
+        f"admission tier {stored.admission_tier}), which cites candidate "
+        f"{ids['candidate_id']} and daily_recommendations row "
+        f"{ids['daily_recommendation_id']} -- not the watch fire candidate "
+        f"{ids['candidate_id']}. V1 records provenance ONCE per trade and "
+        "there is no supersession path: re-deciding provenance is a "
+        "different authority question. Nothing was written.")
     for entry in (cpc.correct_fire_provenance, cpc.preview_fire_correction):
         with pytest.raises(CohortProvenanceCorrectionError) as exc:
             entry(conn, trade_id=ids["trade_id"],
                   fire_candidate_id=ids["candidate_id"], reason=REASON)
-        assert str(exc.value) == f"detected kind none ({shape}): {NEITHER}"
+        assert str(exc.value) == expected
+        assert "detected kind none" not in str(exc.value)
+        assert not conn.in_transaction
     assert _row_count(conn) == 1
+    conn.close()
+
+
+def test_e4_an_empty_string_label_is_set_and_refused_as_neither_shape(
+        tmp_path) -> None:
+    """E4 (`L-CHARC-U3` item 5), a DECISION, not an accident: "label set"
+    means ``hypothesis_label IS NOT NULL`` -- the predicate the schema's
+    unset pre-state arm uses -- so an EMPTY-STRING label is SET. A
+    ``manual_off_pipeline`` trade carrying ``''`` is therefore not kind 3's
+    unset shape and is refused as neither shape, naming "label set"."""
+    conn = _w0_31(tmp_path)
+    conn.execute("UPDATE trades SET hypothesis_label = '' WHERE id = ?",
+                 (TRADE_31,))
+    conn.commit()
+    shape = "trade 31: origin manual_off_pipeline, label set, candidate unset"
+    message = _detect_refused(conn, shape)
+    assert message == f"detected kind none ({shape}): {NEITHER}"
     conn.close()
 
 
@@ -1310,7 +1342,10 @@ def test_the_readers_bucket_and_origin_expectation_is_the_by_kind_maps(
     and ``PROVENANCE_APPLIED_ORIGIN_BY_KIND``, never a kind-1-vs-else
     branch kind 3 fell into by luck. Pinned by substitution: kind 3's
     entries swapped for kind 1's turn the SAME row into bucket and origin
-    drift; the real maps read clean (R-D1)."""
+    drift; the real maps read clean (R-D1). The pin SUBSTITUTES the
+    bindings because kind 3's output was already right by luck before the
+    change, so no behavioural test on the real maps can be red before it
+    (E8, `L-CHARC-U4` E)."""
     conn = _w0_31(tmp_path)
     _apply(conn)
     monkeypatch.setattr(cpc, "PROVENANCE_CITED_BUCKET_BY_KIND", {
@@ -1332,7 +1367,10 @@ def test_the_readers_recommendation_dispatch_is_the_no_recommendation_set(
     """C-18: whether a row's recommendation snapshot is compared is read off
     ``PROVENANCE_KINDS_CITING_NO_RECOMMENDATION``. Pinned by substitution:
     with kind 3 removed from the set the reader reaches for kind 3's NULL
-    snapshot (and fails on it); with the real set it never does."""
+    snapshot (and fails on it); with the real set it never does. The pin
+    SUBSTITUTES the binding because kind 3's output was already right by
+    luck before the change, so no behavioural test on the real set can be
+    red before it (E8, `L-CHARC-U4` E)."""
     conn = _w0_31(tmp_path)
     _apply(conn)
     monkeypatch.setattr(cpc, "PROVENANCE_KINDS_CITING_NO_RECOMMENDATION",
@@ -1347,7 +1385,10 @@ def test_c10_the_once_per_trade_refusal_names_kind_3s_citation(
         tmp_path) -> None:
     """C-10: ``_existing_correction_refusal`` names kind 3's citation in its
     OWN words (three-way), not kind 2's by luck. Kind 3's own apply, and the
-    detecting entry point with U3's E1 prefix composed in front."""
+    detecting entry point with U3's E1 prefix composed in front. The tail
+    names the candidate THIS REQUEST cites, without a kind beside it
+    (`L-CHARC-U4` A: the kind is already the prefix's and the stored row's
+    clause's; a third mention read as if the asked candidate had a kind)."""
     conn = _w0_31(tmp_path)
     first = _apply(conn)
     cid = first.correction_id
@@ -1355,8 +1396,8 @@ def test_c10_the_once_per_trade_refusal_names_kind_3s_citation(
         f"trade 31 already has provenance correction {cid} (correction_kind "
         f"{KIND3}, admission tier last_fire), which cites the bounded watch "
         f"fire candidate {MGNI_FIRE_ID} (read by the entry-night resolver at "
-        f"the fill session {D}) and no daily_recommendations row -- not the "
-        f"watch fire candidate {MGNI_SKIP_ID} ({KIND3}). V1 records "
+        f"the fill session {D}) and no daily_recommendations row -- not "
+        f"candidate {MGNI_SKIP_ID}, which this request cites. V1 records "
         "provenance ONCE per trade and there is no supersession path: "
         "re-deciding provenance is a different authority question. "
         "Nothing was written.")

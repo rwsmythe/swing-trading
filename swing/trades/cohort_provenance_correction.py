@@ -2360,7 +2360,8 @@ def _authorize(
         raise _refuse(_existing_correction_refusal(
             existing, trade_id=trade_id,
             asked=(f"candidate {cited_candidate_id} / row "
-                   f"{cited_recommendation_id}")))
+                   f"{cited_recommendation_id}"),
+            asked_candidate_id=cited_candidate_id))
 
     # THE UNSET-STATE VERDICT PRECEDES THE REASON INSTRUCTION (Codex R3 Minor
     # 7). It is TERMINAL and true whatever payload arrives, while "supply a
@@ -2411,15 +2412,18 @@ def _authorize(
 
 
 def _existing_correction_refusal(
-    existing: Any, *, trade_id: int, asked: str,
+    existing: Any, *, trade_id: int, asked: str, asked_candidate_id: Any,
 ) -> str:
     """The once-per-trade refusal, naming the existing row by KIND.
 
     All three kinds share ``ux_provenance_corrections_trade`` (one index on
     ``trade_id``), so a trade carries at most one correction of any kind,
     and the operator is told which one he already has and what it cites --
-    each kind's citation in its own words (D108 B3)."""
+    each kind's citation in its own words (D108 B3). Against a stored kind-3
+    row the tail names the candidate the request cites and no kind beside it
+    (`L-CHARC-U4` A); kinds 1 and 2 keep the caller's ``asked`` words."""
     kind = existing.correction_kind
+    tail = f"not {asked}"
     if kind == PROVENANCE_CORRECTION_KIND_FILL_UNSET:
         cites = (f"candidate {existing.cited_candidate_id} and "
                  "daily_recommendations row "
@@ -2433,13 +2437,15 @@ def _existing_correction_refusal(
                  "resolver at the fill session "
                  f"{existing.entry_fill_session_date}) and no "
                  "daily_recommendations row")
+        tail = (f"not candidate {asked_candidate_id}, which this request "
+                "cites")
     else:  # pragma: no cover -- the model's kind validator and the CHECK
         cites = f"candidate {existing.cited_candidate_id}"
     return (
         f"trade {trade_id} already has provenance correction "
         f"{existing.provenance_correction_id} (correction_kind "
         f"{existing.correction_kind}, admission tier "
-        f"{existing.admission_tier}), which cites {cites} -- not {asked}. "
+        f"{existing.admission_tier}), which cites {cites} -- {tail}. "
         "V1 records provenance ONCE per trade and there is no supersession "
         "path: re-deciding provenance is a different authority question."
     )
@@ -3687,7 +3693,8 @@ def _authorize_watch_fire(
             return _WatchFireAuthorized(trade=trade, already_applied=existing)
         raise _refuse(_existing_correction_refusal(
             existing, trade_id=trade_id,
-            asked=f"the watch fire candidate {fire_candidate_id}"))
+            asked=f"the watch fire candidate {fire_candidate_id}",
+            asked_candidate_id=fire_candidate_id))
 
     # Step 3 -- eligibility, (a)-(d) then (e).
     _gate_watch_fire_eligibility(trade)
@@ -4094,7 +4101,8 @@ def _authorize_watch_fire_fill_unset(
                 trade=trade, already_applied=existing)
         raise _refuse(_existing_correction_refusal(
             existing, trade_id=trade_id,
-            asked=f"the watch fire candidate {fire_candidate_id} ({kind})"))
+            asked=f"the watch fire candidate {fire_candidate_id} ({kind})",
+            asked_candidate_id=fire_candidate_id))
 
     # Step 3 -- eligibility: the unset pre-state (kind 1's gate), RD's
     # by-design gate (`L-RD-F3` (iv)), and the fill session EQUAL to
@@ -4492,10 +4500,10 @@ class FireCorrectionDetection:
     the kind's ladder then runs in (the dry run's savepoint, the apply's
     ``BEGIN IMMEDIATE``), so the kind detected is the kind the ladder sees.
 
-    ``stored_correction_id`` is set when a stored kind-2 or kind-3 row
-    answered the request: then the STORED kind is the kind, whatever the
-    trade's shape. ``first_line`` is the line the CLI prints first;
-    ``refusal_prefix`` heads every refusal raised after detection."""
+    ``stored_correction_id`` is set when a stored row answered the request:
+    then the STORED kind is the kind, whatever the trade's shape.
+    ``first_line`` is the line the CLI prints first; ``refusal_prefix``
+    heads every refusal raised after detection."""
 
     trade_id: int
     correction_kind: str
@@ -4528,11 +4536,18 @@ class FireCorrectionDetection:
 
 
 def _detect_fire_correction(
-    conn: sqlite3.Connection, *, trade_id: int,
+    conn: sqlite3.Connection, *, trade_id: int, fire_candidate_id: Any,
 ) -> FireCorrectionDetection:
     """Plan B2's detection: the trade, then its existing correction, then
     the shape. A missing trade is refused before anything is detected (no
-    prefix); a shape neither kind admits is refused HERE, naming it."""
+    prefix); a shape neither kind admits is refused HERE, naming it.
+
+    The existing-correction read comes first for EVERY kind (`L-CHARC-U3`
+    item 4): a stored kind-2 or kind-3 row is answered by its own kind's
+    idempotency or refusal; a stored KIND-1 row is refused HERE with the
+    once-per-trade text, naming it, behind the stored kind's prefix -- the
+    reason nothing can be applied is that V1 admits ONE correction per
+    trade, not that the trade's shape is neither kind's."""
     from swing.data.repos.provenance_corrections import get_correction_for_trade
 
     trade = _load_trade_or_refuse(conn, trade_id)
@@ -4541,13 +4556,18 @@ def _detect_fire_correction(
     label_set = trade.hypothesis_label is not None
     candidate_set = trade.candidate_id is not None
     existing = get_correction_for_trade(conn, trade_id)
-    if (existing is not None
-            and existing.correction_kind in _FIRE_CORRECTION_KINDS):
-        return FireCorrectionDetection(
+    if existing is not None:
+        stored = FireCorrectionDetection(
             trade_id=tid, correction_kind=str(existing.correction_kind),
             trade_origin=origin, label_set=label_set,
             candidate_set=candidate_set,
             stored_correction_id=int(existing.provenance_correction_id))
+        if existing.correction_kind in _FIRE_CORRECTION_KINDS:
+            return stored
+        raise _refuse(stored.refusal_prefix + _existing_correction_refusal(
+            existing, trade_id=tid,
+            asked=f"the watch fire candidate {fire_candidate_id}",
+            asked_candidate_id=fire_candidate_id))
     if origin == UNSET_TRADE_ORIGIN and not label_set and not candidate_set:
         kind = PROVENANCE_CORRECTION_KIND_WATCH_FIRE_FILL_UNSET
     elif origin == PROVENANCE_WATCH_FIRE_ORIGIN:
@@ -4592,7 +4612,8 @@ def preview_fire_correction(
     ``preview_watch_fire_fill_unset``, whose savepoint nests inside this one)
     under ONE unconditionally-unwound savepoint, so both read one snapshot."""
     def _work() -> Any:
-        detection = _detect_fire_correction(conn, trade_id=trade_id)
+        detection = _detect_fire_correction(
+            conn, trade_id=trade_id, fire_candidate_id=fire_candidate_id)
         if detection.correction_kind == PROVENANCE_CORRECTION_KIND_WATCH_FIRE:
             kind_preview = preview_watch_fire_label
         else:
@@ -4640,7 +4661,8 @@ def _correct_fire_provenance_inner(
     """Never commits: the detection, then the detected kind's own inner
     apply (``_correct_watch_fire_label_inner`` /
     ``_correct_watch_fire_fill_unset_inner``), unchanged."""
-    detection = _detect_fire_correction(conn, trade_id=trade_id)
+    detection = _detect_fire_correction(
+        conn, trade_id=trade_id, fire_candidate_id=fire_candidate_id)
     if detection.correction_kind == PROVENANCE_CORRECTION_KIND_WATCH_FIRE:
         kind_inner = _correct_watch_fire_label_inner
     else:
