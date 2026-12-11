@@ -41,7 +41,16 @@ from swing.data.db import (
     ensure_schema,
     open_connection,
 )
-from swing.data.models import PROVENANCE_CORRECTED_FIELDS, UNINTENDED_EXECUTION
+from swing.data.models import (
+    PROVENANCE_ADMISSION_TIER_LAST_FIRE,
+    PROVENANCE_ADMISSION_TIER_LAST_WORD,
+    PROVENANCE_CORRECTED_FIELDS,
+    PROVENANCE_CORRECTION_KIND_FILL_UNSET,
+    PROVENANCE_CORRECTION_KIND_WATCH_FIRE,
+    PROVENANCE_CORRECTION_KIND_WATCH_FIRE_FILL_UNSET,
+    PROVENANCE_KINDS_CITING_NO_RECOMMENDATION,
+    UNINTENDED_EXECUTION,
+)
 from swing.data.repos.candidates import insert_candidates, insert_evaluation_run
 from swing.data.yfinance_audit_context import set_yfinance_audit_base_context
 from swing.evaluation.orchestration import (
@@ -3742,20 +3751,22 @@ def _echo_admission_tier(view) -> None:
     ASCII only -- Windows cp1252 stdout crashes on the arrows and section
     signs that would otherwise be natural here.
     """
-    tier = getattr(view, "admission_tier", "last_word")
-    kind = getattr(view, "correction_kind", "fill_unset_provenance")
+    tier = getattr(view, "admission_tier", PROVENANCE_ADMISSION_TIER_LAST_WORD)
+    kind = getattr(view, "correction_kind",
+                   PROVENANCE_CORRECTION_KIND_FILL_UNSET)
     click.echo(f"  correction kind               {kind}")
     click.echo(f"  admission tier                {tier}")
-    if tier == "last_word":
+    if tier == PROVENANCE_ADMISSION_TIER_LAST_WORD:
         click.echo(
             "                                (the framework's LAST WORD "
             "before the fill; no accepted latch order)")
         return
-    # sg-label T1.3 (D104): a kind-2 `last_fire` row cites NO latch -- every
-    # latch column is NULL by 0042's citation trigger -- so it must not fall
-    # through to the latch rows below, which would print it as a latch
-    # admission with four `None`s.
-    if tier == "last_fire":
+    # sg-label T1.3 (D104): a `last_fire` row (kinds 2 and 3) cites NO latch
+    # -- every latch column is NULL by the citation trigger (0042, 0043) --
+    # so it must not fall through to the latch rows below, which would print
+    # it as a latch admission with four `None`s. The line is shared by both
+    # kinds (plan B4).
+    if tier == PROVENANCE_ADMISSION_TIER_LAST_FIRE:
         click.echo(
             "                                (the ticker's LAST narrow-rule "
             "fire before the fill; no accepted latch order; no "
@@ -3791,15 +3802,62 @@ def _echo_tier2_note(view) -> None:
         click.echo(f"  NOTE: {note}")
 
 
+# What a kind that cites NO daily_recommendations row prints in its place
+# (D108 B4). Keyed by the models constants, so the set it covers is checked
+# against PROVENANCE_KINDS_CITING_NO_RECOMMENDATION at import.
+_NO_RECOMMENDATION_CITATION: dict[str, str] = {
+    PROVENANCE_CORRECTION_KIND_WATCH_FIRE: "(none: watch-fire relabel)",
+    PROVENANCE_CORRECTION_KIND_WATCH_FIRE_FILL_UNSET: "(none: watch-fire fill)",
+}
+if set(_NO_RECOMMENDATION_CITATION) != PROVENANCE_KINDS_CITING_NO_RECOMMENDATION:
+    raise AssertionError(
+        "_NO_RECOMMENDATION_CITATION must cover exactly "
+        "PROVENANCE_KINDS_CITING_NO_RECOMMENDATION")
+
+
 def _recommendation_citation(kind, rec_id, rec_date) -> str:
     """The recommendation half of a citation, by KIND (sg-label T1.3).
 
-    A kind-2 (`watch_fire_relabel`) row cites NO daily_recommendations row
-    (0042's presence CHECK), and printing its NULLs would read as a citation
-    of row `None`. ASCII only."""
-    if kind == "watch_fire_relabel":
-        return "(none: watch-fire relabel)"
+    Kinds 2 and 3 cite NO daily_recommendations row (the presence CHECK,
+    0042 and 0043), and printing their NULLs would read as a citation of row
+    `None`. ASCII only."""
+    if kind in PROVENANCE_KINDS_CITING_NO_RECOMMENDATION:
+        return _NO_RECOMMENDATION_CITATION[kind]
     return f"{rec_id} (action session {rec_date})"
+
+
+_CURRENT_REGISTRY_LABEL_LINE = (
+    "  current-registry label for this night (the entry form's; not "
+    "written): ")
+
+
+def _kind3_current_registry_label(
+    conn, cfg, *, trade_id: int, fill_session: str, fire_candidate_id: int,
+) -> str:
+    """`L-RD-F14` (D108 B4): the label the ENTRY FORM offers today for the
+    night kind 3 cites -- ``list_decision_nights`` at the fill session, the
+    night whose candidate is the fire -- printed beside the AS-OF label kind
+    3 writes, so the copy pre-run can compare the two. Called with NO
+    transaction open (the progress read refuses a caller-held one); a raced
+    read prints the prefill text in the label's place. Never written."""
+    from swing.data.repos.trades import get_trade
+    from swing.metrics.cohort import CohortReadRacedError
+    from swing.recommendations import hypothesis_prefill
+
+    trade = get_trade(conn, trade_id)
+    try:
+        nights = hypothesis_prefill.list_decision_nights(
+            conn, ticker=str(trade.ticker), entry_date=fill_session,
+            starting_equity=cfg.account.starting_equity)
+    except CohortReadRacedError:
+        return hypothesis_prefill.PREFILL_UNAVAILABLE_TEXT
+    night = next((n for n in nights if n.candidate_id == fire_candidate_id),
+                 None)
+    if night is None:
+        return "(the entry form offers no night for this fire)"
+    if night.label is None:
+        return "(no current-registry match)"
+    return night.label
 
 
 @journal_group.command("correct-cohort-provenance")
@@ -3875,11 +3933,14 @@ def _recommendation_citation(kind, rec_id, rec_date) -> str:
     "--cite-fire-candidate", "cite_fire_candidate_id", type=int,
     required=False, default=None,
     help=(
-        "WATCH-FIRE RELABEL mode (instead of --cited-candidate + "
+        "WATCH-FIRE mode (instead of --cited-candidate + "
         "--cited-recommendation): the candidates.id of the watch fire this "
-        "pipeline_watch_manual, by-design trade was entered on. The service "
-        "DERIVES the ticker's last narrow-rule fire before the fill and "
-        "refuses unless this id IS that row; the label is the fire's own."
+        "by-design trade was entered on. The KIND is DETECTED from the "
+        "trade and printed first: a pipeline_watch_manual trade is the "
+        "watch-fire relabel, a manual_off_pipeline trade with no label and "
+        "no candidate is the watch-fire fill. The service DERIVES the fire "
+        "and refuses unless this id IS that row; the label is the fire's "
+        "own."
     ),
 )
 @click.pass_context
@@ -3930,15 +3991,24 @@ def journal_correct_cohort_provenance_cmd(
     recommendation is cited, the origin is unchanged, and --reason is
     required on every path that is not a replay, --dry-run included. The
     two-id options and --frozen-value-evidence do not combine with it.
+
+    WATCH-FIRE FILL (D108, migration 0043): the same flag, the kind DETECTED
+    from the trade and printed as the first line. A manual_off_pipeline,
+    by-design trade with no label and no candidate gets all three keys from
+    the bounded watch fire the entry-night resolver reads at the fill
+    session: the fire's as-of label, its candidate, and origin
+    pipeline_watch_manual. The current-registry label the entry form would
+    offer for that night is printed beside it and is not written.
     """
     from swing.config_overrides import apply_overrides
     from swing.data.db import connect
+    from swing.data.repos.provenance_corrections import get_correction_for_trade
     from swing.trades.cohort_provenance_correction import (
         CohortProvenanceCorrectionError,
         correct_cohort_provenance,
-        correct_watch_fire_label,
+        correct_fire_provenance,
         preview_cohort_provenance_correction,
-        preview_watch_fire_label,
+        preview_fire_correction,
     )
     from swing.trades.entry import ascii_safe
 
@@ -3961,6 +4031,11 @@ def journal_correct_cohort_provenance_cmd(
 
     cfg = apply_overrides(ctx.obj["config"])
     conn = connect(cfg.paths.db_path)
+    # D108 B4: the fire mode wraps ANY service ValueError as a refusal (the
+    # CLAUDE.md gotcha); the two-id mode keeps its typed catch, unchanged.
+    refusals: tuple[type[BaseException], ...] = (
+        (ValueError,) if fire_mode else (CohortProvenanceCorrectionError,))
+    registry_label: str | None = None
     # 22-F T-G1 (F4, S-B02): `durable` is bound at `correct_cohort_provenance`'s OWN
     # return; `pending_refusal` is whichever typed refusal is in flight.
     durable = False
@@ -3969,7 +4044,9 @@ def journal_correct_cohort_provenance_cmd(
         if dry_run:
             try:
                 if fire_mode:
-                    preview = preview_watch_fire_label(
+                    # The DETECTING entry point (D108 B4): kind 2 or kind 3,
+                    # detected from the trade, never chosen.
+                    preview = preview_fire_correction(
                         conn, trade_id=trade_id,
                         fire_candidate_id=cite_fire_candidate_id,
                         reason=reason, cfg=cfg)
@@ -3987,8 +4064,19 @@ def journal_correct_cohort_provenance_cmd(
                         cfg=cfg,
                         frozen_value_evidence=frozen_value_evidence,
                     )
-            except CohortProvenanceCorrectionError as exc:
+            except refusals as exc:
                 raise click.ClickException(ascii_safe(str(exc))) from exc
+            # The savepoint is unwound: the registry read runs with no
+            # transaction open (kind 3 only).
+            if (preview.correction_kind
+                    == PROVENANCE_CORRECTION_KIND_WATCH_FIRE_FILL_UNSET):
+                registry_label = _kind3_current_registry_label(
+                    conn, cfg, trade_id=preview.trade_id,
+                    fill_session=preview.entry_fill_session_date,
+                    fire_candidate_id=preview.cited_candidate_id)
+            detection = getattr(preview, "detection", None)
+            if detection is not None:
+                click.echo(detection.first_line)
             if preview.already_applied_correction_id is not None:
                 click.echo(
                     f"DRY RUN -- trade {preview.trade_id} ALREADY has "
@@ -4051,6 +4139,10 @@ def journal_correct_cohort_provenance_cmd(
                     f"  {fname:<28} {preview.pre_values[fname]!r} -> "
                     f"{preview.post_values[fname]!r}"
                 )
+                if (fname == "trades.hypothesis_label"
+                        and registry_label is not None):
+                    click.echo(ascii_safe(
+                        _CURRENT_REGISTRY_LABEL_LINE + registry_label))
             if preview.na_criterion_suffix_note:
                 click.echo("")
                 click.echo(f"  NOTE: {preview.na_criterion_suffix_note}")
@@ -4064,7 +4156,7 @@ def journal_correct_cohort_provenance_cmd(
 
         try:
             if fire_mode:
-                result = correct_watch_fire_label(
+                result = correct_fire_provenance(
                     conn, trade_id=trade_id,
                     fire_candidate_id=cite_fire_candidate_id,
                     reason=reason, cfg=cfg)
@@ -4077,11 +4169,20 @@ def journal_correct_cohort_provenance_cmd(
                     cfg=cfg,
                     frozen_value_evidence=frozen_value_evidence,
                 )
-        except CohortProvenanceCorrectionError as exc:
+        except refusals as exc:
             raise click.ClickException(ascii_safe(str(exc))) from exc
         # 22-F R1-05 (CHARC): an already-applied correction is a no-op
         # the service REPORTS; nothing was written.
         durable = not result.already_applied
+        # The apply has COMMITTED: the registry read runs with no
+        # transaction open, on the session the row froze (kind 3 only).
+        if (durable and result.correction_kind
+                == PROVENANCE_CORRECTION_KIND_WATCH_FIRE_FILL_UNSET):
+            stored = get_correction_for_trade(conn, result.trade_id)
+            registry_label = _kind3_current_registry_label(
+                conn, cfg, trade_id=result.trade_id,
+                fill_session=str(stored.entry_fill_session_date),
+                fire_candidate_id=int(result.cited_candidate_id))
     except click.ClickException as exc:
         pending_refusal = exc
         raise
@@ -4089,13 +4190,17 @@ def journal_correct_cohort_provenance_cmd(
         _close_after_writes(conn, durable=durable,
                             pending_refusal=pending_refusal)
 
+    detection = getattr(result, "detection", None)
+    if detection is not None:
+        click.echo(detection.first_line)
     if result.already_applied:
         click.echo(
             f"ALREADY APPLIED -- trade {result.trade_id} already carries "
             f"provenance correction {result.correction_id} citing candidate "
             f"{result.cited_candidate_id} and daily_recommendations row "
             + (_recommendation_citation(result.correction_kind, None, None)
-               if result.correction_kind == "watch_fire_relabel"
+               if result.correction_kind
+               in PROVENANCE_KINDS_CITING_NO_RECOMMENDATION
                else str(result.cited_daily_recommendation_id))
             + ". Nothing was written."
         )
@@ -4115,7 +4220,8 @@ def journal_correct_cohort_provenance_cmd(
             f"  cited candidates {result.cited_candidate_id} + "
             "daily_recommendations "
             + (_recommendation_citation(result.correction_kind, None, None)
-               if result.correction_kind == "watch_fire_relabel"
+               if result.correction_kind
+               in PROVENANCE_KINDS_CITING_NO_RECOMMENDATION
                else str(result.cited_daily_recommendation_id))
         )
         _echo_admission_tier(result)
@@ -4124,6 +4230,10 @@ def journal_correct_cohort_provenance_cmd(
                 f"  {fname:<28} {result.pre_values[fname]!r} -> "
                 f"{result.applied_values[fname]!r}"
             )
+            if (fname == "trades.hypothesis_label"
+                    and registry_label is not None):
+                click.echo(ascii_safe(
+                    _CURRENT_REGISTRY_LABEL_LINE + registry_label))
     click.echo("")
     click.echo("Read it back with:")
     click.echo("")
