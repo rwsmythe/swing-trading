@@ -37,7 +37,6 @@ from swing.trades.intent import (
 )
 from swing.trades.review import ReviewPriors
 from swing.trades.stop_adjust import stop_adjust_rationale_options
-from swing.web.chart_scope import latest_completed_pipeline_run
 from swing.web.price_cache import PriceCache
 
 # 3e.16 — re-export TradeActivitySummary under the VM-layer name. The
@@ -244,8 +243,8 @@ class TradeEntryFormVM:
     rationale_options: tuple[tuple[str, str], ...] = ()
     # Phase 5 spec §3.6 — chart-pattern algo display + override snapshot.
     # ``chart_pattern_algo_evaluated`` is True only when a non-error
-    # classification row exists for this ticker under the latest
-    # complete pipeline_run; the template gates the override dropdown
+    # classification row exists for this ticker under the pipeline run of
+    # the entry date's night (D108); the template gates the override dropdown
     # on this flag (out-of-scope tickers see the "Not classified" stub
     # so the operator cannot submit an override that the CLI parity
     # gate would have refused — spec §1.1 #5 + §3.7 R1 C1).
@@ -255,9 +254,9 @@ class TradeEntryFormVM:
     chart_pattern_algo_computed_at: str | None = None
     chart_pattern_classification_pipeline_run_id: int | None = None
     # Task 6 — sector/industry snapshot resolved at form-render time from
-    # the candidate row anchored on ``latest_evaluation_run_id()`` (same
-    # helper the dashboard candidates_by_ticker binding uses, so the form
-    # sees the same run). Hidden inputs flow these through POST →
+    # the ticker's candidate row in the entry date's night (D108:
+    # ``entry_form_night_anchors``, the form night). Hidden inputs flow
+    # these through POST →
     # EntryRequest → record_entry. Empty strings = off-pipeline entry
     # (graceful degradation per brief §5.8).
     sector: str = ""
@@ -296,9 +295,10 @@ class TradeEntryFormVM:
     # entry-surface (ToCToU fix per spec §3.6 / Phase 5 lesson): the
     # value flows through a hidden form field to the POST handler and
     # persists AS-IS via record_entry's canonicalize_hypothesis_label
-    # boundary. None when the ticker has no active recommendation in
-    # the latest evaluation run — template renders "(none)" display
-    # and emits an empty hidden input value.
+    # boundary. D108: the DEFAULT night's label (the entry date's last-word
+    # row on the aplus / watch arms), None when there is no default night
+    # -- template renders "(none)" display and emits an empty hidden input
+    # value.
     hypothesis_label: str | None = None
     # Arc 22-B RULING R1-3-SURFACES item 2: set when the prefill's governed
     # read raced -- the form renders WITHOUT a suggestion and WITH this
@@ -306,18 +306,32 @@ class TradeEntryFormVM:
     # CLI prefill prints). None on the ordinary path.
     hypothesis_suggestion_unavailable_text: str | None = None
     # D102 T2.2 -- the DECISION NIGHT chooser. ``decision_nights`` is the
-    # server's offer (``list_decision_nights``, newest first);
-    # ``decision_nights_anchor_json`` is that offer as the hidden anchor the
-    # POST ladder validates (``[{"candidate_id", "evaluation_run_id",
-    # "label"}]``); ``selected_decision_candidate_id`` is the pre-selected
-    # night (default: the newest -- today's behaviour). All three stay
-    # empty when the chooser is OMITTED: no offered night (the F6 edge,
-    # origin manual_off_pipeline) or a latched entry (the latch decides the
-    # night). ``hypothesis_label`` above stays the newest night's label so
-    # every existing reader of it is unchanged.
+    # server's offer (``list_decision_nights`` for the entry date, newest
+    # first); ``decision_nights_anchor_json`` is that offer as the hidden
+    # anchor the POST ladder validates (``[{"candidate_id",
+    # "evaluation_run_id", "label"}]``); ``selected_decision_candidate_id``
+    # is the pre-selected night: the DEFAULT night (D108,
+    # ``EntryNight.default_night``), None on the resting arm, where nothing
+    # is selected. All three stay empty when the chooser is OMITTED: no
+    # offered night (origin manual_off_pipeline) or a latched entry (the
+    # latch decides the night). ``hypothesis_label`` above stays the default
+    # night's label.
     decision_nights: tuple = ()
     decision_nights_anchor_json: str | None = None
     selected_decision_candidate_id: int | None = None
+    # D108 -- the ENTRY DATE the form's night was read for (the given date,
+    # else the auto-fill's, else today), emitted as the hidden
+    # ``decision_entry_date`` beside the date field: a CLAIM the POST reads
+    # to tell a changed date (never authority). ``decision_arm`` is the
+    # night's arm (aplus / watch / resting_fire / off); on ``resting_fire``
+    # the chooser renders "no decision night" SELECTED beside the fire and
+    # ``decision_why_text`` says why (`L-FOLLOW-3`).
+    # ``decision_night_note`` is a degrade note (`L-F8` = D), rendered beside
+    # the field. A partial's VM, not a base-layout one.
+    decision_entry_date: str = ""
+    decision_arm: str = "off"
+    decision_why_text: str | None = None
+    decision_night_note: str | None = None
     # D84 T8 step 3 (RD's floor (1)): the STATED zero when the prices are
     # valid and the sizing comes out at zero shares -- the one formatter's
     # line on the "entry" basis. None otherwise, so "Enter a valid entry price
@@ -521,28 +535,164 @@ def entry_form_sizing(
     )
 
 
+@dataclass(frozen=True)
+class EntryFormNightAnchors:
+    """D108 (plan A5, `L-F7` = J): the entry form's DATE-DEPENDENT anchors,
+    labels excepted, all read off ONE night -- the FORM NIGHT of the entry
+    date's ``EntryNight`` (its default night when there is one, else the last
+    word, `L-FOLLOW-4`).
+
+    ``classification`` is the form night's pipeline run's classification row
+    for the ticker; ``sector`` / ``industry`` / ``pivot`` / ``initial_stop``
+    and ``sector_industry_evaluation_run_id`` come from the ticker's row in
+    the form night's run (absent ticker -> empty / None); the pattern-
+    evaluation anchor is a PE of the form night's pipeline run or None.
+    ``pipeline_finished_at`` is that run's ``finished_ts`` (the hyp-recs
+    freshness footer).
+    """
+
+    night: Any
+    classification: Any = None
+    sector: str = ""
+    industry: str = ""
+    pivot: float | None = None
+    initial_stop: float | None = None
+    sector_industry_evaluation_run_id: int | None = None
+    pattern_evaluation_id: int | None = None
+    pattern_evaluation_pipeline_run_id: int | None = None
+    pipeline_finished_at: str | None = None
+
+    @property
+    def classification_anchor(self) -> int | None:
+        """The classification's run id when the form EMITS it (only an
+        evaluated row, ``pattern in ('flag', 'none')``, renders the hidden
+        snapshot inputs)."""
+        cls = self.classification
+        if cls is not None and cls.pattern in ("flag", "none"):
+            return cls.pipeline_run_id
+        return None
+
+    @property
+    def any_date_dependent(self) -> bool:
+        """True when a form built for this date carries ANY date-dependent
+        anchor: a non-empty offer, a PE anchor, a classification anchor or
+        a sector row (a label is non-empty only with a default night, so the
+        offer covers it). The route's date-changed verdict reads it."""
+        return bool(
+            self.night.offered
+            or self.pattern_evaluation_id is not None
+            or self.classification_anchor is not None
+            or self.sector_industry_evaluation_run_id is not None)
+
+
+def entry_form_night_anchors(
+    conn, *, ticker: str, entry_date, night=None,
+    explicit_pattern_evaluation_id: int | None = None,
+    explicit_pipeline_run_id_at_form_render: int | None = None,
+) -> EntryFormNightAnchors:
+    """The entry form's date-dependent anchors for (``ticker``,
+    ``entry_date``), read off the FORM NIGHT (D108, plan A5).
+
+    ``night`` is the ``EntryNight`` the caller already read (the VM passes
+    the one ``list_decision_nights`` handed back through ``night_out``), so
+    each surface reads the night ONCE (`L-ENC-IC6`); None reads it here (the
+    route's date-changed check, for the SUBMITTED date).
+
+    The PE anchor: an explicit PE (the hyp-recs card's
+    ``?pattern_evaluation_id=``) is accepted only if it is the ticker's and
+    its ``pipeline_run_id`` is the form night's pipeline run -- and, when the
+    card pinned a run anchor, that anchor is the same run. Otherwise, and
+    when none is given, the highest-composite PE of the form night's run for
+    the ticker, or None. On the resting arm the form night is the last word,
+    whose row is not aplus / watch, and the PE writer's pool is aplus + watch
+    (`runner.py`), so no PE attaches there (`L-FOLLOW-4`).
+    """
+    from swing.data.repos.pattern_classifications import get_classification
+    from swing.trades.origin import resolve_entry_night
+
+    ticker = ticker.upper()
+    if night is None:
+        night = resolve_entry_night(conn, ticker=ticker, entry_date=entry_date)
+    form_night = night.form_night
+    if form_night is None:
+        return EntryFormNightAnchors(night=night)
+    run_id = form_night.pipeline_run_id
+    cls = get_classification(conn, pipeline_run_id=run_id, ticker=ticker)
+    sector = industry = ""
+    pivot = stop = None
+    si_eval_id: int | None = None
+    if form_night.candidate_id is not None:
+        row = conn.execute(
+            "SELECT sector, industry, pivot, initial_stop FROM candidates "
+            "WHERE id = ?", (form_night.candidate_id,)).fetchone()
+        if row is not None:
+            sector, industry = row[0] or "", row[1] or ""
+            pivot, stop = row[2], row[3]
+            si_eval_id = form_night.evaluation_run_id
+    pe_id: int | None = None
+    if explicit_pattern_evaluation_id is not None:
+        explicit = conn.execute(
+            "SELECT id, pipeline_run_id, ticker FROM pattern_evaluations "
+            "WHERE id = ?", (int(explicit_pattern_evaluation_id),)).fetchone()
+        if (explicit is not None and int(explicit[1]) == run_id
+                and (explicit[2] or "").upper() == ticker
+                and (explicit_pipeline_run_id_at_form_render is None
+                     or int(explicit_pipeline_run_id_at_form_render)
+                     == run_id)):
+            pe_id = int(explicit[0])
+    if pe_id is None:
+        best = conn.execute(
+            "SELECT id FROM pattern_evaluations "
+            "WHERE pipeline_run_id = ? AND ticker = ? "
+            "ORDER BY composite_score DESC, id DESC LIMIT 1",
+            (run_id, ticker)).fetchone()
+        if best is not None:
+            pe_id = int(best[0])
+    return EntryFormNightAnchors(
+        night=night, classification=cls, sector=sector, industry=industry,
+        pivot=pivot, initial_stop=stop,
+        sector_industry_evaluation_run_id=si_eval_id,
+        pattern_evaluation_id=pe_id,
+        pattern_evaluation_pipeline_run_id=(
+            None if pe_id is None else run_id),
+        pipeline_finished_at=form_night.pipeline_finished_ts)
+
+
+def _resting_why_text(night, ticker: str) -> str | None:
+    """`L-FOLLOW-3`'s one line beside the resting arm's chooser (ASCII)."""
+    if night.arm != "resting_fire" or night.last_word is None:
+        return None
+    return (f"The last word for {night.entry_date} (eval "
+            f"{night.last_word.evaluation_run_id}, session "
+            f"{night.last_word.action_session_date}) does not carry "
+            f"{ticker} as aplus or watch; this fire is inside the window.")
+
+
 def build_entry_form_vm(
     *, ticker: str, cfg: Config, cache: PriceCache, executor,
     origin: str = "watchlist",
     explicit_pattern_evaluation_id: int | None = None,
     explicit_pipeline_run_id_at_form_render: int | None = None,
+    entry_date: str | None = None,
 ) -> TradeEntryFormVM:
     """Build entry-form VM from: watchlist row, live price, open
-    positions, equity, and (Phase 5) the chart-pattern classification
-    snapshot for this ticker under the latest complete pipeline run.
+    positions, equity, and the ENTRY DATE's night (D108).
 
-    Spec §4.2 + §3.6. Cache resolution happens ONCE here at the
-    entry-surface — POST handler persists the snapshot AS-IS via
-    ``record_entry`` (no re-resolve at submit). Bug-7-family anchor
-    discipline: classification reads bind to the most-recent COMPLETE
-    pipeline_run via the single-round-trip
-    ``SELECT id, evaluation_run_id`` pattern; the ``id`` IS the
-    parent ``pipeline_run_id`` by construction.
+    The entry date ``D`` is ``entry_date`` when given (a recovery form is
+    built for the SUBMITTED date), else the Schwab auto-fill's date when it
+    is populated, else today (the default, unchanged). So the auto-fill runs
+    FIRST, on a connection holding no transaction (its precondition).
+
+    Every date-dependent anchor -- the decision chooser and its label, the
+    chart-pattern classification, the sector / industry / pivot / stop row
+    and the pattern-evaluation anchor -- is read off ONE read of ``D``'s
+    night (``list_decision_nights`` hands it back through ``night_out``;
+    ``entry_form_night_anchors`` reads the rest off it), never "the latest
+    run". Spec §4.2 + §3.6: resolution happens ONCE here at the entry
+    surface; the POST re-derives against the SUBMITTED date.
     """
     coerced_origin = _coerce_origin(origin)
     ticker = ticker.upper()
-    cls = None
-    pipeline_finished_at: str | None = None
     # Phase 13 T3.SB1 — banner-pin counters (read inside `with conn:` block
     # below; defaults preserved if discrepancies-helper not yet plumbed).
     unresolved_material_count: int = 0
@@ -550,6 +700,23 @@ def build_entry_form_vm(
     banner_resolve_link: str | None = None
     conn = connect(cfg.paths.db_path)
     try:
+        # D108: the auto-fill runs FIRST -- the entry date it resolves is the
+        # date the form's night is read for. The connection holds no
+        # transaction here (``resolve_entry_auto_fill`` ->
+        # ``audit_service.record_call_start`` requires
+        # ``conn.in_transaction == False`` and commits its own audit write;
+        # the "in_transaction auto-detect" + "Service-layer with conn:"
+        # gotchas).
+        from swing.trades.entry_auto_fill import resolve_entry_auto_fill
+        auto_fill = resolve_entry_auto_fill(
+            ticker=ticker, cfg=cfg, conn=conn,
+        )
+        if entry_date is not None:
+            form_date = entry_date
+        elif auto_fill.kind == "populated" and auto_fill.entry_date:
+            form_date = auto_fill.entry_date
+        else:
+            form_date = date.today().isoformat()
         with conn:
             wl = list_active_watchlist(conn)
             wl_entry = next((w for w in wl if w.ticker == ticker), None)
@@ -565,166 +732,56 @@ def build_entry_form_vm(
             # adapts non-entry fills via the C.9/C.10 _ExitShape pattern.
             exits = _list_all_exitshape_via_fills(conn)
             cash_movements = list_cash(conn)
-            # Phase 4 (Task 4): consume `latest_completed_pipeline_run`.
-            # Chart-pattern ALWAYS binds to the binding's run_id (both
-            # origins). hyp-recs origin ALSO uses binding.evaluation_run_id
-            # as the sector/industry/pivot/initial_stop anchor (Task 9
-            # R4-Major-2 — matches build_hyp_recs_expanded so the form
-            # does not split anchors across columns). The `id DESC`
-            # tiebreaker is centralized in the helper.
-            binding = latest_completed_pipeline_run(conn)
-            pipeline_run_id = binding.run_id if binding else None
-            pipeline_eval_id = binding.evaluation_run_id if binding else None
-            pipeline_finished_at = binding.finished_ts if binding else None
-            if pipeline_run_id is not None:
-                from swing.data.repos.pattern_classifications import (
-                    get_classification,
-                )
-                cls = get_classification(
-                    conn, pipeline_run_id=pipeline_run_id, ticker=ticker,
-                )
-            # Task 6 + Task 9 — sector/industry/pivot/initial_stop snapshot.
-            # Anchor selection branches on origin:
-            #   - hyp-recs: bind to the pipeline-bound eval (matches the
-            #     hyp-recs expansion's anchor so candidate-derived reads
-            #     don't split across columns; closes Task 9 R4-Major-2).
-            #   - watchlist: preserve the existing canonical
-            #     ``latest_evaluation_run_id()`` helper (R1 Codex Major 4)
-            #     so the watchlist surface keeps its existing anchor
-            #     contract — backward compat.
-            # Chart-pattern read above stays bound to ``pipeline_runs`` for
-            # BOTH origins (existing behavior; chart-pattern requires a
-            # completed pipeline).
+            # D108 -- THE ENTRY DATE'S NIGHT, read ONCE. The offered nights
+            # (``list_decision_nights``) hand the ``EntryNight`` back through
+            # ``night_out`` right after the read and BEFORE any label read,
+            # so a raced label read still hands it back; every other
+            # date-dependent anchor is read off that same night.
             #
-            # Codex R3 MAJOR #1 closure (mixed-context trade defense): for
-            # the hyp-recs origin, when the caller passes BOTH explicit
-            # ``pattern_evaluation_id`` AND
-            # ``pipeline_run_id_at_form_render`` query params AND the PE
-            # row's pipeline_run_id matches the submitted run anchor,
-            # the candidate-snapshot reads MUST anchor on the EXPLICIT
-            # run's evaluation_run_id — NOT on
-            # ``latest_completed_pipeline_run()``. Otherwise the form
-            # binds PE_1 (run-1) but reads sector/industry/pivot from
-            # run-2's candidate snapshot for the same ticker, yielding
-            # a "mixed-context" persisted trade (old PE backlink + new
-            # candidate-derived order defaults). Validation failure
-            # (run mismatch, ticker mismatch, PE missing) preserves the
-            # legacy permissive fallback to latest-completed-run snapshot
-            # so the operator never sees an empty form on tampered URLs.
-            cand_sector = ""
-            cand_industry = ""
-            cand_pivot: float | None = None
-            cand_initial_stop: float | None = None
-            # Resolve the explicit-anchor's evaluation_run_id up-front so
-            # candidate-snapshot reads can anchor on the operator-
-            # witnessed run when validation succeeds.
-            explicit_anchor_validates = False
-            explicit_anchor_eval_run_id: int | None = None
-            if (
-                coerced_origin == "hyp-recs"
-                and explicit_pattern_evaluation_id is not None
-                and explicit_pipeline_run_id_at_form_render is not None
-            ):
-                _anchor_row = conn.execute(
-                    "SELECT pipeline_run_id, ticker FROM "
-                    "pattern_evaluations WHERE id = ?",
-                    (int(explicit_pattern_evaluation_id),),
-                ).fetchone()
-                if _anchor_row is not None:
-                    _pe_run = int(_anchor_row[0])
-                    _pe_ticker = (_anchor_row[1] or "").upper()
-                    if (
-                        _pe_run
-                        == int(explicit_pipeline_run_id_at_form_render)
-                        and _pe_ticker == ticker.upper()
-                    ):
-                        explicit_anchor_validates = True
-                        _pr_row = conn.execute(
-                            "SELECT evaluation_run_id FROM pipeline_runs "
-                            "WHERE id = ?",
-                            (_pe_run,),
-                        ).fetchone()
-                        if _pr_row is not None and _pr_row[0] is not None:
-                            explicit_anchor_eval_run_id = int(_pr_row[0])
-            if coerced_origin == "hyp-recs":
-                if (
-                    explicit_anchor_validates
-                    and explicit_anchor_eval_run_id is not None
-                ):
-                    sector_eval_id = explicit_anchor_eval_run_id
-                else:
-                    sector_eval_id = pipeline_eval_id
-            else:
-                from swing.web.view_models.dashboard import (
-                    latest_evaluation_run_id,
-                )
-                sector_eval_id = latest_evaluation_run_id(conn)
-            cand_eval_id_for_si_anchor: int | None = None
-            if sector_eval_id is not None:
-                cand_row = conn.execute(
-                    """SELECT sector, industry, pivot, initial_stop FROM candidates
-                       WHERE evaluation_run_id = ? AND ticker = ?""",
-                    (sector_eval_id, ticker),
-                ).fetchone()
-                if cand_row is not None:
-                    cand_sector = cand_row[0] or ""
-                    cand_industry = cand_row[1] or ""
-                    cand_pivot = cand_row[2]
-                    cand_initial_stop = cand_row[3]
-                    # Phase 9 Bundle D Codex R2 Major #1 — capture the
-                    # exact eval anchor the form is rendering with so
-                    # POST validation reaches the same authoritative row.
-                    cand_eval_id_for_si_anchor = sector_eval_id
-            # Phase 4.5 — resolve active hypothesis recommendation label
-            # at form-render (snapshot-at-entry-surface). Same matcher
-            # chain the CLI uses (swing/cli.py:trade_entry_cmd via the
-            # extracted helper) — cross-surface consistency: dashboard
-            # recommendation, CLI prefill, and form prefill all converge
-            # on the same suggested label. None when the ticker has no
-            # active recommendation; template renders "(none)" + empty
-            # hidden input value.
-            from swing.metrics.cohort import CohortReadRacedError
-            from swing.recommendations.hypothesis_prefill import (
-                PREFILL_UNAVAILABLE_TEXT,
-                list_decision_nights,
-                lookup_active_recommendation_label,
-            )
-            from swing.trades.frozen_value_evidence import (
-                WEB_REPLAY_BUDGET_SECONDS,
-            )
             # 22-A2 Task 10 (CHARC G-T10-1 (2)): a WEB caller -> web budget.
             # RULING R1-3-SURFACES item 2: the prefill DEGRADES -- a
             # bookkeeping transient must never refuse a REAL TRADE (R1-1's
             # asymmetry). A raced read here skips the suggestion and the
             # form renders WITH that line visible beside the field; the
             # entry PROCEEDS.
-            #
-            # D102 T2.2: the OFFERED NIGHTS come first; when there are any,
-            # the newest night's label IS the suggestion (the same value the
-            # latest-night lookup returns, without a second cohort read).
-            # When there are none, the latest-night lookup runs exactly as
-            # before. Both degrade on a raced read: no chooser, no label.
+            from swing.metrics.cohort import CohortReadRacedError
+            from swing.recommendations.hypothesis_prefill import (
+                PREFILL_UNAVAILABLE_TEXT,
+                list_decision_nights,
+            )
+            from swing.trades.frozen_value_evidence import (
+                WEB_REPLAY_BUDGET_SECONDS,
+            )
             hypothesis_suggestion_unavailable_text: str | None = None
             decision_nights: tuple = ()
+            _night_out: list = []
             try:
                 decision_nights = tuple(list_decision_nights(
-                    conn, ticker=ticker,
+                    conn, ticker=ticker, entry_date=form_date,
                     starting_equity=cfg.account.starting_equity,
                     budget_seconds=WEB_REPLAY_BUDGET_SECONDS,
+                    night_out=_night_out,
                 ))
-                if decision_nights:
-                    resolved_hypothesis_label = decision_nights[0].label
-                else:
-                    resolved_hypothesis_label = (
-                        lookup_active_recommendation_label(
-                            conn, ticker=ticker,
-                            starting_equity=cfg.account.starting_equity,
-                            budget_seconds=WEB_REPLAY_BUDGET_SECONDS,
-                        ))
             except CohortReadRacedError:
                 decision_nights = ()
-                resolved_hypothesis_label = None
                 hypothesis_suggestion_unavailable_text = PREFILL_UNAVAILABLE_TEXT
+            entry_night = _night_out[0]
+            # The label and the selection are the DEFAULT night's ONLY
+            # (`L-FOLLOW-1`): the last-word row on the aplus / watch arms;
+            # none on the resting arm, where the fire is offered beside
+            # "no decision night" and never selected.
+            _default = entry_night.default_night
+            _default_offer = next(
+                (n for n in decision_nights if _default is not None
+                 and n.candidate_id == _default.candidate_id), None)
+            resolved_hypothesis_label = (
+                None if _default_offer is None else _default_offer.label)
+            anchors = entry_form_night_anchors(
+                conn, ticker=ticker, entry_date=form_date, night=entry_night,
+                explicit_pattern_evaluation_id=explicit_pattern_evaluation_id,
+                explicit_pipeline_run_id_at_form_render=(
+                    explicit_pipeline_run_id_at_form_render),
+            )
             # Phase 13 T3.SB1 dispatch brief §5 watch item 7 — banner-pin
             # counters mirror DashboardVM. Helper module already exists at
             # swing.metrics.discrepancies (Phase 10 + Phase 12.5 #1 + #2).
@@ -740,16 +797,6 @@ def build_entry_form_vm(
             banner_resolve_link = (
                 fetch_first_pending_ambiguity_resolve_link_path(conn)
             )
-        # `with conn:` block has exited (autocommit released); call the
-        # auto-fill resolver on the same conn since
-        # ``resolve_entry_auto_fill`` invokes
-        # ``audit_service.record_call_start`` which requires
-        # ``conn.in_transaction == False`` (per CLAUDE.md
-        # "in_transaction auto-detect" + "Service-layer with conn:" gotchas).
-        from swing.trades.entry_auto_fill import resolve_entry_auto_fill
-        auto_fill = resolve_entry_auto_fill(
-            ticker=ticker, cfg=cfg, conn=conn,
-        )
         # D102 T2.2 -- the chooser is OMITTED on a LATCHED entry: the
         # auto-filled envelope names an order (the ONE recognition trigger,
         # query-free) AND a mandate link exists for that order. The latch
@@ -780,7 +827,12 @@ def build_entry_form_vm(
              "evaluation_run_id": n.evaluation_run_id,
              "label": n.label}
             for n in decision_nights])
-        selected_decision_candidate_id = decision_nights[0].candidate_id
+        selected_decision_candidate_id = (
+            None if _default_offer is None else _default_offer.candidate_id)
+    cand_sector = anchors.sector
+    cand_industry = anchors.industry
+    cand_pivot = anchors.pivot
+    cand_initial_stop = anchors.initial_stop
 
     # Live price.
     prices = cache.get_many(
@@ -831,95 +883,15 @@ def build_entry_form_vm(
     watchlist_entry_target = wl_entry.entry_target if wl_entry else None
     watchlist_initial_stop = wl_entry.initial_stop_target if wl_entry else None
 
-    # Phase 13 T2.SB6c T-A.6c.4 §C.5 Layer 1 — resolve the
-    # pattern_evaluations anchor for pipeline-origin trades.
-    #
-    # Codex R1 MAJOR #2 closure: when the caller passes an explicit
-    # ``explicit_pattern_evaluation_id`` (sourced from the hyp-rec
-    # template's ``?pattern_evaluation_id=<id>`` query param), validate
-    # it against the form's ``(pipeline_run_id, ticker)`` context. If
-    # the explicit id resolves to a row whose ticker + pipeline_run_id
-    # match the form's context, USE IT verbatim (operator-chosen PE
-    # row; multi-pattern_class disambiguation per spec §C.5). Else
-    # fall back to the legacy highest-composite_score row (V1
-    # simplification preserved for non-anchored entry-form GETs;
-    # banked V2: operator picks which class drives the anchor).
-    #
-    # Codex R2 MAJOR #1 closure: when an explicit
-    # ``explicit_pipeline_run_id_at_form_render`` arrives alongside
-    # the explicit PE id, validate against the OPERATOR-SUBMITTED run
-    # (the pipeline_run that was active on the expanded card), NOT
-    # ``latest_completed_pipeline_run()``. Without this discipline, a
-    # new pipeline completing between expanded-card render and form
-    # GET would silently rebind to the new run's highest-composite PE
-    # — reintroducing operator-intent drift via a fresh race path. The
-    # legacy loose-validation path (explicit PE WITHOUT explicit run
-    # anchor) is preserved for backwards-compat: any external caller
-    # that links to ``/trades/entry/form?pattern_evaluation_id=<id>``
-    # without supplying the run anchor still validates against the
-    # latest completed run as before.
-    resolved_pattern_evaluation_id: int | None = None
-    pattern_evaluation_anchor_pipeline_run_id: int | None = None
-    if pipeline_run_id is not None:
-        _conn2 = connect(cfg.paths.db_path)
-        try:
-            if explicit_pattern_evaluation_id is not None:
-                explicit_row = _conn2.execute(
-                    "SELECT id, pipeline_run_id, ticker FROM "
-                    "pattern_evaluations WHERE id = ?",
-                    (int(explicit_pattern_evaluation_id),),
-                ).fetchone()
-                if explicit_row is not None:
-                    _explicit_run = int(explicit_row[1])
-                    _explicit_ticker = (explicit_row[2] or "").upper()
-                    # Codex R2 MAJOR #1: when the caller pinned the run
-                    # anchor on the expanded card, validate against it
-                    # (operator-witnessed run); else fall back to the
-                    # latest-completed run (legacy loose-validation
-                    # contract for non-anchored callers).
-                    if (
-                        explicit_pipeline_run_id_at_form_render
-                        is not None
-                    ):
-                        _expected_run = int(
-                            explicit_pipeline_run_id_at_form_render,
-                        )
-                    else:
-                        _expected_run = pipeline_run_id
-                    if (
-                        _explicit_run == _expected_run
-                        and _explicit_ticker == ticker.upper()
-                    ):
-                        resolved_pattern_evaluation_id = int(explicit_row[0])
-                        pattern_evaluation_anchor_pipeline_run_id = (
-                            _explicit_run
-                        )
-            if resolved_pattern_evaluation_id is None:
-                # Codex R3 MINOR #1 — explicit-anchor mismatch fallback.
-                # When explicit-anchor validation fails (PE row missing
-                # OR pipeline_run_id mismatch OR ticker mismatch), we
-                # fall back to the highest-composite PE on the latest-
-                # completed pipeline_run rather than 500'ing or
-                # rendering an empty form. This preserves operator UX
-                # continuity at the cost of cosmetic anchor drift on
-                # tampered URLs — the 5-tier rejection ladder at
-                # POST /trades/entry catches every anchor-vs-payload
-                # inconsistency at submit time (anchor stamping is
-                # server-recomputed at POST per the T3.SB3
-                # "server-stamping LOCK" semantic clarification).
-                pe_row = _conn2.execute(
-                    "SELECT id FROM pattern_evaluations "
-                    "WHERE pipeline_run_id = ? AND ticker = ? "
-                    "ORDER BY composite_score DESC, id DESC LIMIT 1",
-                    (pipeline_run_id, ticker),
-                ).fetchone()
-                if pe_row is not None:
-                    resolved_pattern_evaluation_id = int(pe_row[0])
-                    pattern_evaluation_anchor_pipeline_run_id = (
-                        pipeline_run_id
-                    )
-        finally:
-            _conn2.close()
+    # Phase 13 T2.SB6c T-A.6c.4 §C.5 Layer 1 — the pattern_evaluations
+    # anchor for pipeline-origin trades. D108: read off the FORM NIGHT by
+    # ``entry_form_night_anchors`` above (an explicit hyp-recs PE is accepted
+    # only on the form night's pipeline run, and on the card's pinned run
+    # when one is given; else that run's highest-composite PE). The POST's
+    # 5-tier ladder re-validates every anchor-vs-payload inconsistency.
+    resolved_pattern_evaluation_id = anchors.pattern_evaluation_id
+    pattern_evaluation_anchor_pipeline_run_id = (
+        anchors.pattern_evaluation_pipeline_run_id)
 
     # Phase 13 T3.SB1 — Schwab auto-fill OVERRIDES the live-price /
     # watchlist fallback chain when the resolver returns a populated
@@ -927,14 +899,14 @@ def build_entry_form_vm(
     # auto-populated values in the input fields; manual edits are
     # detected at POST and flip fill_origin to
     # 'schwab_auto_then_operator_corrected' (T-B.1.4).
-    auto_fill_entry_date_default = date.today().isoformat()
+    #
+    # D108: the date field shows ``form_date`` -- the date the form's night
+    # was read for (the given date, else the auto-fill's, else today: the
+    # same value the field always showed on a GET).
     if auto_fill.kind == "populated":
         # Defensive: auto_fill.entry_price + shares + entry_date are
         # non-None by EntryAutoFillResult __post_init__ contract.
         entry_price = float(auto_fill.entry_price)  # type: ignore[arg-type]
-        auto_fill_entry_date_default = (
-            auto_fill.entry_date or auto_fill_entry_date_default
-        )
 
     # Sizing hint at current (entry, stop). D97: `entry_form_sizing` floors
     # the equity; the VM keeps the REAL equity for a re-render's resize.
@@ -963,6 +935,7 @@ def build_entry_form_vm(
     cp_evaluated = False
     cp_computed_at: str | None = None
     cp_anchor: int | None = None
+    cls = anchors.classification
     if cls is not None and cls.pattern in ("flag", "none"):
         cp_algo = cls.pattern
         cp_conf = cls.confidence
@@ -972,7 +945,7 @@ def build_entry_form_vm(
 
     return TradeEntryFormVM(
         ticker=ticker,
-        entry_date=auto_fill_entry_date_default,
+        entry_date=form_date,
         entry_price=entry_price,
         initial_stop=initial_stop,
         watchlist_entry_target=watchlist_entry_target,
@@ -991,10 +964,12 @@ def build_entry_form_vm(
         chart_pattern_classification_pipeline_run_id=cp_anchor,
         sector=cand_sector,
         industry=cand_industry,
-        sector_industry_evaluation_run_id=cand_eval_id_for_si_anchor,
+        sector_industry_evaluation_run_id=(
+            anchors.sector_industry_evaluation_run_id),
         origin=coerced_origin,
         pipeline_finished_at=(
-            pipeline_finished_at if coerced_origin == "hyp-recs" else None
+            anchors.pipeline_finished_at
+            if coerced_origin == "hyp-recs" else None
         ),
         hypothesis_label=resolved_hypothesis_label,
         hypothesis_suggestion_unavailable_text=(
@@ -1003,6 +978,13 @@ def build_entry_form_vm(
         decision_nights=decision_nights,
         decision_nights_anchor_json=decision_nights_anchor_json,
         selected_decision_candidate_id=selected_decision_candidate_id,
+        # D108 -- the night the form was built for (plan A5).
+        decision_entry_date=form_date,
+        decision_arm=entry_night.arm,
+        decision_why_text=(
+            _resting_why_text(entry_night, ticker) if decision_nights
+            else None),
+        decision_night_note=entry_night.degrade_note,
         # Phase 13 T3.SB1 — Schwab auto-fill fields (T-B.1.3).
         auto_fill_kind=auto_fill.kind,
         auto_fill_fill_origin=auto_fill.fill_origin,
