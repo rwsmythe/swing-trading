@@ -928,6 +928,7 @@ the 22-A latch suites, the kind-2 and D102 suites, and
     today), and a recovery form is built for the submitted date. A form left open across the
     session's own nightly is refused by Branch G (G6). Whether an auto-fill can date a form
     after the HST day (an ET pre-market fill) is NOT VERIFIED.
+15. The form's arm claim (decision_entry_arm) protects an honest form against a night that changed under it. It is not a defence against a hand-edited hidden field. A claim altered to equal the arm the service reads at the write is not refused, and the entry then records exactly what a submission carrying no claim records: the night as the service reads it at the write. The claim is never authority: no altered claim can make the service write a value it would not itself derive.
 
 ---
 
