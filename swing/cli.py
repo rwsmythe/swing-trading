@@ -965,8 +965,6 @@ def trade_entry_cmd(ctx, ticker, entry_date, entry_price, shares, initial_stop,
                 from swing.metrics.cohort import CohortReadRacedError
                 from swing.recommendations.hypothesis_prefill import (
                     PREFILL_UNAVAILABLE_TEXT,
-                )
-                from swing.recommendations.hypothesis_prefill import (
                     list_decision_nights,
                 )
                 _night: list = []
