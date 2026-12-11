@@ -35,8 +35,10 @@ This script pins the three operations so no seat improvises the flags:
     ``depth_input_tokens`` with ``context_window`` (pinned 2026-10-27).
     The turn exits 0 only when the exit code, the banner pins, the identity
     witness, the footer, a non-empty return file from THIS run and at least one
-    ``succeeded in`` line that closes a pending ``exec`` header all hold. ``^ERROR`` lines are reported, never a gate:
-    a test run inside a tool block prints them (Codex R1-1, CHARC-confirmed).
+    ``succeeded in`` line that closes a pending ``exec`` header all hold (a
+    printed status with no header pending counts nothing; limitation 11).
+    ``^ERROR`` lines are reported, never a gate: a test run inside a tool block
+    prints them (Codex R1-1, CHARC-confirmed).
 
 ``commit``
     The sandbox protects ``.git``, so the cell cannot commit. This reads the
