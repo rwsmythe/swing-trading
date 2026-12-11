@@ -238,10 +238,7 @@ Done (package A merged). The task text: the A exec ledger, section "Plan detail 
   pipeline_run_id, bucket, action_session_date, data_asof_date), `EntryFire` (row, keys),
   `EntryNight`, `_complete_runs_at_or_before`, `_bounded_watch_fire`, `resolve_entry_night`,
   per section 1.
-- `cohort_provenance_correction.py`: add `NoFireInWindowError` and raise it at the walk's
-  final refusal (text unchanged); nothing else in kind 2 moves.
-- Lazy imports only (`entry`, `cohort_provenance_correction`, `hypothesis_prefill` for the
-  constant) -- no module-top import cycle.
+- `NoFireInWindowError` and the lazy imports: the A exec ledger, section "Plan detail moved out of the plan at B's U8", item 8.
 - Tests: R1-R15 (with R8a, R8b).
 
 ### A2 -- the origin (`swing/trades/origin.py`)
@@ -285,11 +282,7 @@ Done (package A merged). The task text: the A exec ledger, section "Plan detail 
   `DecisionNightRefusedError(None)` on the ordinary path, nothing written, and is LOGGED on a
   latched or refused-anchor entry (LK7). The arm is NOT on `DecisionNightVerdict`, and the
   resting arm's "none" stays anchor-absent (`L-ENC-IC2`, `L-CHARC-C2`). Tests: AS1-AS6.
-- `DecisionNightRefusedError` and `DecisionNightVerdict` unchanged. The admitted-latch
-  branch of the D102 block (`:2298-2305`) today logs only a choice that DIFFERS from the
-  latch; it also logs a verdict that carries a `refusal` (the date-changed verdict reaches
-  a latched entry with no choice), so "logged, never refused" (LK7) holds on every
-  non-ordinary path.
+- The D102 latch-logging bullet (LK7): the A exec ledger, section "Plan detail moved out of the plan at B's U8", item 5.
 - Tests: E1-E6, L1-L4.
 
 ### A5 -- the form view model and template
@@ -312,14 +305,8 @@ Done (package A merged). The task text: the A exec ledger, section "Plan detail 
     night's pipeline run (and equals the posted run anchor when one is given); otherwise --
     and when none is given -- the highest-composite PE of that run for the ticker, or None.
   - The VM calls it once; the route calls it on a date change (A6).
-- On the `resting_fire` arm the form night is the last word, so: no PE is auto-attached (the
-  PE writer's pool is `aplus`+`watch`, `runner.py:2021` and `:2058-2060`; live 0 of 14,295 PE
-  rows on any other bucket, 0 PE rows without a candidate row in their run); classification,
-  sector, pivot and stop come from the last-word row when it exists, none when the ticker is
-  absent (`L-FOLLOW-4`).
-- Label and selection: the night whose `candidate_id` is `default_night.candidate_id` gives
-  `resolved_hypothesis_label` and `selected_decision_candidate_id`; with no default night both
-  are None (`L-FOLLOW-1`). The fallback call to the deleted latest-night lookup goes.
+- The `resting_fire` arm's anchors (`L-FOLLOW-4`): the A exec ledger, section "Plan detail moved out of the plan at B's U8", item 6.
+- Label and selection (`L-FOLLOW-1`): the A exec ledger, section "Plan detail moved out of the plan at B's U8", item 7.
 - `pipeline_finished_at` (the hyp-recs freshness display) reads the form night's pipeline row,
   not the latest one.
 - New VM fields (the form is a partial, not a base-layout VM): `decision_entry_date: str`
@@ -932,6 +919,18 @@ the 22-A latch suites, the kind-2 and D102 suites, and
     on stdout whenever the warning has a working stderr or does not fire. Reopens on any
     consumer that parses this command's first line, or a change to the 22-F sink's fallback.
     No fix; pinned by `tests/cli/test_d108_b_lim17_close_warn_first_on_stdout.py`.
+18. **Two kind-3 service predicates have no trigger twin (CHARC `L-CHARC-B-B`; Reviewer B
+    B-1, B-2):** the citation trigger does not check that the cited candidate is
+    `resolve_entry_night`'s fire inside its five-run bound (B-1), nor that the frozen fill
+    session equals `trades.entry_date` (B-2; it checks the session only against the fill's
+    `fill_datetime`), so a raw INSERT the service would refuse can pass it. Accepted: the
+    trigger's predicates are a SUBSET of the service's by rule (the service is the authority;
+    the defect the rule prevents is a trigger STRICTER than the service); one repo writer
+    (`repos/provenance_corrections.py:85`) and three callers, the kind-3 caller refusing both
+    before the write (`cohort_provenance_correction.py:4138`, the resolver from `:4196`); SQL
+    cannot call the resolver, and a SQL copy of the bound would be a second definition to
+    drift. Reach: a raw INSERT on plain sqlite3 only. Reopens on a second writer of
+    `provenance_corrections`, or the D65 rider, which takes B-2's clause. No test pins the gap.
 
 ---
 
