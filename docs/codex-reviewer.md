@@ -474,14 +474,22 @@ turn in a git worktree, resumed by session id (`codex exec resume <id>`); the dr
     sandbox for `claude -p` is BANKED (owner CHARC); its trigger is the first dispatch
     where the reviewer needs a non-repo write, or the next lane arc, and its first step is
     a probe of what this Claude Code build supports.
-11. **Declared limitation: `executed_ok` counts any `succeeded in` line, including a
-    command's printed output** (CHARC merge-gate ruling 20261111T221023Z, item 3). In
-    practice it is subsumed by the identity witness, which already requires a command that
-    ran and printed the driver's user as a whole line, so a turn in which no command ran
-    fails `identity_ok` whatever `succeeded_in` reads; the residual (the identity command
-    ran, every other command failed, and one printed a matching line) is a turn the return
-    file and the dispatcher's QA read. Banked for the next `codex_cell.py` touch: count
-    only a `succeeded in` line that closes an exec block.
+11. **Declared limitation: `executed_ok` counts a `succeeded in` line only when it closes a
+    pending `exec` header; a printed status that shares a header's slot is still
+    counted** (CHARC merge-gate ruling 20261111T221023Z, item 3; narrowed by the
+    exec-block rider, 2026-12-11). CLOSED: a `succeeded in` line that appears with no
+    `exec` header pending (a command's printed output after its block closed, or the
+    output of a failed `exited` block) no longer counts. `count_closing_successes` walks
+    the transcript: an `exec` line opens one slot, a status line (`succeeded in` or
+    `exited K in`) closes one if any is open, and a `codex` line clears none (parallel
+    blocks print N stacked headers before their N statuses, and a long command's status
+    can arrive after a `codex` message; measured on 99 real transcripts, 2,555 of 2,555
+    status lines accepted). RESIDUAL: printed output that itself contains a whole `exec`
+    header line opens a slot a printed status then closes, and a printed status inside
+    one block's output while a parallel header is still pending takes that slot; both are
+    text-indistinguishable from the real thing. The identity witness still subsumes the
+    no-command-ran case, and the residual is a turn the return file and the dispatcher's
+    QA read.
 
 ## Codex is replaceable
 

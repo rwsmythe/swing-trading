@@ -161,6 +161,61 @@ class BannerParse(unittest.TestCase):
         self.assertEqual(self.m.parse_banner(t)["tokens_used"], 157573)
 
 
+class ClosingSuccessCount(unittest.TestCase):
+    """``succeeded_in`` counts only a status line that closes a pending ``exec`` header.
+
+    The pending-header model (rider-exec-block, measured on 99 real transcripts, 2,555
+    status lines, 0 rejected): an ``exec`` line opens one slot; a status line closes one
+    if any is open and only then counts; a ``codex`` line clears nothing. Codex prints
+    parallel exec blocks as N stacked headers followed by N status lines, and a long
+    command's status can arrive after a ``codex`` message.
+    """
+
+    def setUp(self) -> None:
+        self.m = _load()
+
+    def test_a_failed_command_printing_a_success_line_counts_nothing(self) -> None:
+        # OLD succeeded_in = 1 (the printed line), NEW = 0 (' exited 1' closes the header).
+        t = "exec\ncmd in C:\\x\n exited 1 in 9ms:\n succeeded in 5ms:\n"
+        self.assertEqual(self.m.parse_banner(t)["succeeded_in"], 0)
+        self.assertEqual(self.m.count_closing_successes(t), 0)
+
+    def test_a_printed_success_after_the_block_closed_does_not_count(self) -> None:
+        # OLD = 2, NEW = 1.
+        t = "exec\ncmd in C:\\x\n succeeded in 3ms:\nout\n succeeded in 5ms:\n"
+        self.assertEqual(self.m.parse_banner(t)["succeeded_in"], 1)
+
+    def test_parallel_headers_close_in_order(self) -> None:
+        """The DISCRIMINATOR against 'a status must sit directly under its header' (which
+        gives 1 here): three stacked headers, then three status lines, the 2nd and 3rd
+        after another command's output. OLD = 2, NEW = 2 (green on both by design)."""
+        t = (
+            "exec\ncmd a in C:\\x\nexec\ncmd b in C:\\x\nexec\ncmd c in C:\\x\n"
+            " succeeded in 1ms:\nout a\n exited 2 in 4ms:\nout b\n succeeded in 7ms:\nout c\n"
+        )
+        self.assertEqual(self.m.parse_banner(t)["succeeded_in"], 2)
+
+    def test_a_status_after_a_codex_message_still_closes_its_header(self) -> None:
+        """The turnB shape: a long command's status arrives after a ``codex`` message. The
+        DISCRIMINATOR against clearing the open slots on ``codex``. OLD = 1, NEW = 1."""
+        t = (
+            "exec\ncmd in C:\\x\ncodex\nThe test process remains active.\n\n"
+            " succeeded in 684335ms:\n"
+        )
+        self.assertEqual(self.m.parse_banner(t)["succeeded_in"], 1)
+
+    def test_crlf_line_endings(self) -> None:
+        # Test 2 with CRLF: NEW = 1 (OLD = 2).
+        t = "exec\ncmd in C:\\x\n succeeded in 3ms:\nout\n succeeded in 5ms:\n"
+        self.assertEqual(self.m.parse_banner(t.replace("\n", "\r\n"))["succeeded_in"], 1)
+
+    def test_a_status_with_no_open_header_is_printed_output(self) -> None:
+        self.assertEqual(self.m.count_closing_successes(" succeeded in 5ms:\n"), 0)
+
+    def test_the_stage_zero_banner_still_counts_its_one_block(self) -> None:
+        self.assertEqual(self.m.count_closing_successes(BANNER), 1)
+
+
 class DepthReading(unittest.TestCase):
     """``read_depth``: the figure of record is the LAST request's input tokens, not the footer."""
 
@@ -652,6 +707,25 @@ def test_turn_in_which_no_command_succeeded_fails(tmp_path, monkeypatch, capsys)
     assert "succeeded in" not in text
     rc, out, _ = _run_turn(m, tmp_path, monkeypatch, capsys, text)
     assert out["identity_ok"] is True
+    assert out["executed_ok"] is False
+    assert rc == 1
+
+
+def test_a_failed_command_printing_a_success_line_fails_executed_ok(
+    tmp_path, monkeypatch, capsys
+) -> None:
+    """Limitation 11, closed: the only command exited 1 and its output carried a
+    ``succeeded in`` line. OLD executed_ok True (succeeded_in 1), NEW False (0)."""
+    m = _load()
+    me = getpass.getuser()
+    text = (
+        _turn_transcript(f"sandbox-user: {me}")
+        .replace(" succeeded in 512ms:", " exited 1 in 9ms:")
+        .replace(f"sandbox-user: {me}\n", f"sandbox-user: {me}\n succeeded in 5ms:\n")
+    )
+    assert " succeeded in 5ms:" in text and " succeeded in 512ms:" not in text
+    rc, out, _ = _run_turn(m, tmp_path, monkeypatch, capsys, text)
+    assert out["succeeded_in"] == 0
     assert out["executed_ok"] is False
     assert rc == 1
 
