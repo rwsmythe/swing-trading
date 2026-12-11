@@ -342,7 +342,7 @@ From the boundary the parity ledger's `decision_r_attested` (`swing/latches/clas
 **Why:** from this merge an H2 trade's cohort keys can reach `trades` by three different routes (the form's default night, a night the operator named, a kind-2 correction), and they do not carry the same evidence. A read that pools them reports one n for three populations.
 
 **Every H2 decision read splits n into FIVE lines, classified in this order (first match wins), and reports all five:**
-1. **KIND-2 CORRECTED.** The trade has a `provenance_corrections` row of kind `watch_fire_relabel` (tier `last_fire`). The fire night was DERIVED by the service as the ticker's last narrow-rule fire among its five newest rows at or before the fill; the operator's cited id only confirms it.
+1. **KIND-2 OR KIND-3 CORRECTED.** The trade has a `provenance_corrections` row of kind `watch_fire_relabel` OR `watch_fire_fill_unset` (both tier `last_fire`). The fire night was DERIVED by the service, and the operator's cited id only confirms it: for kind 2 the ticker's last narrow-rule fire among its five newest rows at or before the fill; for kind 3 (D108 package B, v2.9 below) the last narrow-rule fire on a watch row among the five newest complete runs at or before the entry date.
 2. **LAST-WORD ENTRY.** `trades.candidate_id` belongs to the last complete evaluation at or before the entry fill: the form's default night, nothing named.
 3. **NAMED BY THE OPERATOR ON THAT SUBMISSION (form or CLI), STRICTLY EARLIER NIGHT.** `trades.candidate_id` belongs to an evaluation strictly earlier than the last-word one, with no kind-2 row. From D108 package A (merge `5809ec8a`) the entry is judged against the last complete run at or before its ENTRY DATE, never the latest run at typing time, and a strictly earlier night is reached by naming it on that submission: on the entry form's chooser or with `--decision-candidate`, either an older offered night on the watch or aplus arm, or the offered fire on the resting arm (the last word is skip or absent; the fire is never the default). The label is the server's for that night; the choice of night is the operator's. The row is placed by its facts, not by how the night travelled: an untouched default is NOT a named night and reads on line 2, and the one row that lands here with nothing named is the same-arm race of the D108 plan's limitation 13 (v2.8 below).
 4. **AFTER-FILL RESIDUAL (the LQDA class).** `trades.candidate_id` belongs to an evaluation after the fill session.
@@ -358,7 +358,7 @@ From the boundary the parity ledger's `decision_r_attested` (`swing/latches/clas
 
 **Live state at the rule's landing (2026-11-14):** five trades carry the H2 label (14 BULZ, 21 LQDA, 22 ORKA, 26 NRIX, 29 SG). The programme tally is 4 of 10: it counts CLOSED trades and SG is open. Line 1: SG (correction 3, candidate 15901, eval 193, rule `2026-11-12.1`; the pre-image anchor 15980 / eval 194 is in the row's `pre_value_json`). Line 4: LQDA. Line 5: 0 of 5. The classifier and its test are banked to the first H2 reader change (CHARC, 2026-11-11); until then the split is done by hand at the read.
 
-**What still makes line 5 rows (the entry-refusal rule, RD 2026-11-11/12, block-quoted in `docs/superpowers/plans/2026-11-11-sg-label-correction.ledger.md`):** an entry whose anchor the identity authority refuses is WRITTEN with honest-unset keys (`manual_off_pipeline`, NULL label, NULL candidate). A guard may refuse the ENTRY only over a value the operator explicitly asserted on that submission and the write would use (the fill-origin claim; a named decision night on a non-latched entry). A guard may also refuse the entry when a PREMISE THE FORM WAS BUILT ON (the entry date, the arm) no longer holds at the write, because no posted value then means what the operator saw; it must hand back the form built for the premise that does hold. Ordinary path only: a latched entry is logged, never refused. **Banked limitation:** an H2 fire recorded honest-unset has NO relabel instrument (kind 2 needs an existing by-design label), so a line-5 row stays line 5.
+**What still makes line 5 rows (the entry-refusal rule, RD 2026-11-11/12, block-quoted in `docs/superpowers/plans/2026-11-11-sg-label-correction.ledger.md`):** an entry whose anchor the identity authority refuses is WRITTEN with honest-unset keys (`manual_off_pipeline`, NULL label, NULL candidate). A guard may refuse the ENTRY only over a value the operator explicitly asserted on that submission and the write would use (the fill-origin claim; a named decision night on a non-latched entry). A guard may also refuse the entry when a PREMISE THE FORM WAS BUILT ON (the entry date, the arm) no longer holds at the write, because no posted value then means what the operator saw; it must hand back the form built for the premise that does hold. Ordinary path only: a latched entry is logged, never refused. **The relabel instrument for a line-5 row (from D108 package B, merge `a1339061`, schema 43):** correction kind 3, `watch_fire_fill_unset`, admits an UNSET trade (`manual_off_pipeline`, NULL label, NULL candidate) that is already `hypothesis_test_by_design` and whose bounded fire is a watch row; the corrected row moves to line 1. Nothing wider: an unset trade whose last fire in the bound is an aplus row, or that has no fire among the five newest complete runs at or before its entry date, or whose intent is not by-design, has no instrument and stays line 5.
 
 ## Version 2.7 — 2026-12-02 (the two-week stage-2 read, PAID late; SN, trade 30; the resting hyp-rec order convention)
 
@@ -453,3 +453,46 @@ From 2026-12-10 to A's merge the operator was asked to record every trade on the
 - Trade 31 MGNI is still unset on live (line 5); its fire is candidate 21926, evaluation 218. Package B repairs it; line 1 of the read rule is extended at B's merge, and the correction row will carry B's new derivation-rule version (CHARC's B0-F1 ruling).
 - H2 tally 4 of 10 closed, unchanged. Open under the H2 management rule: 29 SG, 30 SN, 31 MGNI.
 - Not checked, carried to read #6: which stop trades 29, 30 and 31 were recorded with against their fire rows' `initial_stop` (item 3 above).
+
+## Version 2.9 — 2026-12-11 (D108 package B: correction kind 3, the repair of trade 31; read-rule line 1 extended; the H2 count)
+
+**RD-authored 2026-12-11 on the operator's word ("go"). SUPPLEMENTS v2.8.** Package B merged at `a1339061` (migration 0043, live schema 43, migrated by the operator 2026-12-11; backup `~/swing-data/backups/swing-pre-d108-migration-20261211T224015Z.db`). Every ruling in B is CHARC's and is block-quoted in `docs/superpowers/plans/2026-12-11-d108-package-b.exec-ledger.md`. Every number below was read at my seat on the live DB, plain sqlite3 `mode=ro`, schema 43, after the operator's apply.
+
+### What changed for a read
+
+- **Correction kind 3, `watch_fire_fill_unset` (tier `last_fire`).** It admits a trade recorded honest-unset (`manual_off_pipeline`, NULL label, NULL candidate) that is already `hypothesis_test_by_design`, when the last narrow-rule fire among the five newest complete runs at or before its entry date is a watch row. It writes that fire's candidate, the as-of label, and origin `pipeline_watch_manual`. An aplus last fire is out. Unlike kind 2, kind 3 MOVES THE ORIGIN.
+- **Two edits made by replacement in v2.6's H2 READ RULE above:** line 1 now reads kind 2 OR kind 3; the "no relabel instrument" banked limitation is replaced by the statement of what kind 3 reaches and what still stays line 5.
+- **The derivation-rule version is `2026-12-11.2`** and its reach now includes the entry resolver (`swing.trades.origin:resolve_entry_night`; CHARC's B0-F1). From B, any edit to the entry resolver or to the shared entry-date parser appends a version. Rows 1 to 3 keep the versions they were written with.
+- **Three stated limitations of B that a read carries** (the plan, limitations 16 to 18): a duplicate JSON key reads differently in SQLite and Python (service-prevented); the stdout order under a failed close plus a failing stderr; two kind-3 service predicates (the resolver's fire and bound; fill session = entry date) have no trigger twin, the latter homed on register D65.
+
+### Trade 31 MGNI, corrected (witnessed by me 2026-12-11)
+
+- **The trade:** entry 2026-12-10, 4 shares at 31.26, stop 24.49; label 'Near-A+ defensible: extension test (watch); failed: proximity_20ma'; candidate 21926 (MGNI, watch, evaluation 218, data 12-09, action session 12-10); origin `pipeline_watch_manual`; intent `hypothesis_test_by_design`, unchanged.
+- **Correction row 4:** kind `watch_fire_fill_unset`, tier `last_fire`; cites candidate 21926 / evaluation 218 / pipeline run 232 / hypothesis 2 / status-history row 6; entry fill 62, fill session 2026-12-10; rule `2026-12-11.2`; every recommendation and latch column NULL; the pre-image is the unset keys; applied 2026-12-11T22:45:15 by the operator, reason "Trade taken after hyp-rec cleared". Against CHARC's pre-run row (`~/swing-data/review-transcripts/d108-b/charc-v43-ee1eec7c/row4.json`): 42 columns, key sets equal, two columns differ by design (`applied_at`, the operator's part of `correction_reason`).
+- **Read-rule line: 1.**
+
+### The H2 count (re-derived, not copied)
+
+**Seven trades carry the H2 label. The programme tally is 4 of 10 CLOSED, unchanged** (14, 21, 22, 26); 29, 30 and 31 are open under the H2 management rule.
+
+| trade | entry | state | origin | anchored evaluation (action session) | last word at the entry date | line |
+|---|---|---|---|---|---|---|
+| 14 BULZ | 05-27 | closed | `pipeline_watch_hyp_recs` | 65 (05-27) | 65 | 2 |
+| 21 LQDA | 08-07 | closed | `pipeline_watch_hyp_recs` | 136 (08-10) | 135 | 4 |
+| 22 ORKA | 08-10 | closed | `pipeline_watch_hyp_recs` | 136 (08-10) | 136 | 2 |
+| 26 NRIX | 08-19 | closed | `pipeline_watch_hyp_recs` | 143 (08-19) | 143 | 2 |
+| 29 SG | 11-06 | open | `pipeline_watch_manual` | 193 (11-05) | 194 | 1 (correction 3, kind 2) |
+| 30 SN | 12-02 | open | `pipeline_watch_manual` | 211 (12-01) | 212 | 3 |
+| 31 MGNI | 12-10 | open | `pipeline_watch_manual` | 218 (12-10) | 218 | 1 (correction 4, kind 3) |
+
+- **By line:** 1 = 2 (SG, MGNI); 2 = 3 (BULZ, ORKA, NRIX); 3 = 1 (SN); 4 = 1 (LQDA); 5 = 0. Among the four CLOSED trades: line 2 = 3, line 4 = 1.
+- **Method, stated because the classifier is still not built:** done by hand. Line 1 is the corrections join, taken first. For the rest, "the last word at the entry date" is the evaluation with the greatest `action_session_date` at or before `trades.entry_date`; the anchored evaluation is `candidates.evaluation_run_id` of `trades.candidate_id`. This is a proxy at session grain for "the last complete evaluation at or before the entry fill"; it reproduces v2.6's and v2.7's placements (LQDA 4, SN 3).
+- **The mandatory sensitivity drops SN only.**
+- **The management split (v2.7), extended:** trailed from the first days: 14, 21, 22. Held on the initial stop: 26, 29, 30, 31.
+- **Origin:** SG, SN and MGNI are `pipeline_watch_manual`; the four closed trades are all `pipeline_watch_hyp_recs`. A read that conditions on origin separates open from closed today.
+
+### Reads owed (standing)
+
+- Read #6 in December: QUARTERLY + T10 (ETF composition), and the first expectancy look at the widened eras. Every H2 number split by the five lines AND by management.
+- The first risk-flagged A+ fire witness.
+- Carried, not checked: the recorded stop on trades 29, 30 and 31 against each fire row's `initial_stop`; trade 30's row entry price (240.47) against the reconciled 240.70 in v2.7.
