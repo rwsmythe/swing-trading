@@ -49,3 +49,10 @@ Over all 99 real Codex transcripts under `~/swing-data/review-transcripts/` (2,5
 - Run: `codex exec -p fast -c model_reasoning_effort=high -s read-only` in the rider worktree, prompt + `git diff -U12 39b19606..d800136e` on stdin (`~/swing-data/review-transcripts/rider-exec-block/reviewer-b/`: `b-prompt.md`, `b-diff.txt`, `run_b.sh`, `b-review.txt`, `b-exit.txt` exit=0 finished 2026-12-11T23:26:22Z, codex-cli 0.170.0).
 - Assertions: first banner `model: gpt-6-luna`, `sandbox: read-only`, `reasoning effort: high`; the LAST `^tokens used` footer 39,425 (line 1290) with no exec/codex marker after it; line-initial verdicts only `NO_NEW_CRITICAL_MAJOR` (1289, 1307); 4 exec blocks (repo reads: the zero-read rule is satisfied). The second banner (709, `gpt-6.1-sol`), the earlier footer (724, 36,182) and the one `^ERROR` line (721) are `tests/scripts/test_codex_cell.py`'s `BANNER` fixture printed inside an exec block while B read the test file: not this run's.
 - Claims (a)-(f) all MET with file:line; findings: none; the declared residual named as a re-find. **Clean.**
+
+### Merge (orchestrator)
+
+- Merged-head suite on a scratch `--no-ff` merge (`669c9084`, tree `61944733`, never pushed): **16576 passed, 13 skipped, 0 failed, exit 0** (`merged-head-suite-61944733.txt`, done 2026-12-11T23:37:48Z; zero lines starting FAILED or ERROR).
+- `git merge --no-ff rider-exec-block` -> `0b242f4a`, tree `10af0d5b` = the recomputed `git merge-tree --write-tree main rider-exec-block`. `git diff --stat 61944733 10af0d5b`: this ledger only (16 insertions), so the suite line stands for the merge. Trailers empty. Pushed.
+- Worktrees `.worktrees/rider-exec-block` and `.worktrees/rider-mergecheck` removed; branch `rider-exec-block` KEPT (this ledger cites its shas).
+- Spend: Reviewer A 24,571 (`tokens used`); Reviewer B 39,425; the cell 163,581 subagent tokens.
