@@ -97,6 +97,41 @@ def test_a_later_qualifying_row_makes_the_earlier_citation_refused(conn) -> None
     assert "last word" in msg
 
 
+# The sentence the superseded-citation refusal ends with -- FLAG-2 (CHARC,
+# `L-CHARC-B0F1`; D108 U3, wording only). It used to say such a trade is
+# "UNCORRECTABLE through this surface and the case belongs to RD", false
+# after D108 B for the one shape the watch_fire_fill_unset kind admits; it
+# now names that shape, and nothing wider.
+SUPERSEDED_SENTENCE = (
+    "Citing an earlier record when a later one exists is the "
+    "citation-shopping this guard refuses -- including when the later record "
+    "is a `skip` or `watch` row, in which case no `aplus` citation can pass "
+    "it. The watch_fire_fill_unset kind (--cite-fire-candidate) admits an "
+    "UNSET, hypothesis_test_by_design trade whose bounded fire is a `watch` "
+    "row, and nothing wider; any other such case belongs to RD. Nothing was "
+    "written.")
+
+
+def test_a_later_watch_row_names_kind_3s_shape_and_nothing_wider(conn) -> None:
+    """FLAG-2: an aplus citation superseded by a later `watch` row -- the
+    shape whose trade the watch_fire_fill_unset kind may now repair. The
+    refusal (its condition, order and ladder unchanged) names that kind's
+    one shape and no wider promise."""
+    ids = build_cadl_case(conn)
+    later_id, later_run = _seed_competitor(
+        conn, data_asof="2026-08-11", action_session="2026-08-12",
+        run_ts="2026-08-11T17:44:24", bucket="watch")
+    with pytest.raises(CohortProvenanceCorrectionError) as exc:
+        _preview(conn, ids)
+    msg = str(exc.value)
+    assert msg == (
+        f"candidate {ids['candidate_id']} is NOT the framework's last word "
+        f"before the fill: candidate {later_id} (evaluation run {later_run}, "
+        "action session 2026-08-12) is later and also pre-dates the fill. "
+        + SUPERSEDED_SENTENCE)
+    assert "UNCORRECTABLE" not in msg
+
+
 def test_a_row_AFTER_the_fill_does_not_supersede(conn) -> None:
     """The guard ranks only rows that pre-date `F`; a post-fill row is not a
     competitor at all."""

@@ -1127,8 +1127,11 @@ def _assert_last_word_before_the_fill(
             "later and also pre-dates the fill. Citing an earlier record when "
             "a later one exists is the citation-shopping this guard refuses -- "
             "including when the later record is a `skip` or `watch` row, in "
-            "which case the trade is UNCORRECTABLE through this surface and "
-            "the case belongs to RD."
+            "which case no `aplus` citation can pass it. The "
+            "watch_fire_fill_unset kind (--cite-fire-candidate) admits an "
+            "UNSET, hypothesis_test_by_design trade whose bounded fire is a "
+            "`watch` row, and nothing wider; any other such case belongs to "
+            "RD."
         )
 
 
@@ -3598,7 +3601,8 @@ def _gate_watch_fire_eligibility(trade: Any) -> None:
             f"{trade.trade_origin!r}, not {PROVENANCE_WATCH_FIRE_ORIGIN!r}. "
             "The watch-fire relabel corrects the batch-night stamp of a "
             "watch-manual entry; a manual_off_pipeline trade with unset keys "
-            "is the fill_unset_provenance kind's shape, and a "
+            "is the watch_fire_fill_unset kind's shape (and the "
+            "fill_unset_provenance kind's for an aplus record), and a "
             "pipeline_watch_hyp_recs trade took its label from the night's "
             "own recommendation.")
     if getattr(trade, "entry_intent", None) != PROVENANCE_WATCH_FIRE_ENTRY_INTENT:
