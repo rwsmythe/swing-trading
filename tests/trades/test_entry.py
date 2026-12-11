@@ -252,7 +252,8 @@ def _b2_insert_candidate(
 def test_record_entry_derives_trade_origin(
     tmp_path, bucket, entry_path, expected_origin,
 ):
-    """B.2: record_entry calls derive_trade_origin and persists the result
+    """B.2: record_entry derives the origin (D108: `resolve_trade_origin`,
+    for the entry date's night) and persists the result
     on the trades row, IGNORING any value the caller might have hinted.
     Parametrize covers all 4 enum values across the bucket × entry_path
     grid that produce non-default origins."""

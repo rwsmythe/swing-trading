@@ -1247,11 +1247,14 @@ def test_the_validator_never_keys_a_rule_on_the_trade_origin_VALUE() -> None:
 def _commit_a_newer_empty_run(db: Path) -> None:
     """A LATER complete pipeline run in which the ticker does not appear.
 
-    `derive_trade_origin` reads the most-recent COMPLETE run and then that
-    run's candidate for the ticker.  With no candidate row the answer flips
-    `pipeline_aplus` -> `manual_off_pipeline`, which is the cheapest honest
-    flip available: it needs no `candidates` write at all, so the immutability
-    barrier is never asked to be less than it is.
+    The origin is read from the newest COMPLETE run at or before the entry
+    date (D108; this run's session 2026-07-27 IS `FILL_SESSION`, so it moves
+    the entry date's night) and then that run's candidate for the ticker.
+    With no candidate row the night is the resting arm, which finds no watch
+    fire (the one fire is aplus, OUT), so the answer flips `pipeline_aplus` ->
+    `manual_off_pipeline` -- the cheapest honest flip available: it needs no
+    `candidates` write at all, so the immutability barrier is never asked to
+    be less than it is.
     """
     other = open_connection(db)
     try:
@@ -1280,17 +1283,22 @@ def _race_derive_trade_origin(monkeypatch, db: Path) -> list[str]:
     """
     import swing.trades.entry as entry_mod
 
-    real = entry_mod.derive_trade_origin
+    # D108: `record_entry` calls `resolve_trade_origin` at both derivation
+    # points (no `entry.py` line calls `derive_trade_origin` any more, so a
+    # stub on that name would never run). The stub returns the real tuple and
+    # records its ORIGIN, so `returned[0]` and `len(returned)` read what they
+    # say.
+    real = entry_mod.resolve_trade_origin
     returned: list[str] = []
 
     def _racing(conn, ticker, entry_path, **kw):
         value = real(conn, ticker, entry_path, **kw)
         if not returned:                       # the PRELIMINARY call only
             _commit_a_newer_empty_run(db)
-        returned.append(value)
+        returned.append(value[0])
         return value
 
-    monkeypatch.setattr(entry_mod, "derive_trade_origin", _racing)
+    monkeypatch.setattr(entry_mod, "resolve_trade_origin", _racing)
     return returned
 
 
