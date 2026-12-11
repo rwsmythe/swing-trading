@@ -1820,7 +1820,7 @@ def test_f4_codex_r1_major4_b5_metric_tile_honors_pattern_evaluation_id_backlink
 
 
 def test_f5_codex_r2_major1_entry_form_explicit_pe_id_with_explicit_run_validates_against_submitted_run_not_latest(  # noqa: E501
-    seeded_db,
+    seeded_db, monkeypatch,
 ):
     """Codex R2 MAJOR #1 closure: when the entry-form GET arrives with
     BOTH ``?pattern_evaluation_id=<id>`` AND
@@ -1837,6 +1837,15 @@ def test_f5_codex_r2_major1_entry_form_explicit_pe_id_with_explicit_run_validate
     silently falls back to run-#2's highest-composite PE — drift via a
     new race path.
     """
+    # D108: the form's default entry date is TODAY, and the form night is
+    # the newest complete run whose action session is at or before it. In
+    # production run #2 (action session 05-20) lands on the evening of
+    # 05-19, so the operator opening the form from run #1's card that
+    # evening has entry date 05-19 and the form night IS run #1. On the real
+    # clock both runs are long past, the form night is run #2, and J5's rule
+    # (an explicit PE only on the form night's run) rejects PE_1 by design.
+    from tests.web._d108_web import freeze_today
+    freeze_today(monkeypatch, "2026-05-19")
     cfg, cfg_path = seeded_db
     conn = connect(cfg.paths.db_path)
     try:
@@ -2108,7 +2117,7 @@ def test_f6_codex_r2_minor1_soft_warn_resubmit_extracts_actual_confirm_fragment_
 
 
 def test_f7_codex_r3_major1_explicit_pe_run_anchors_candidate_snapshot_consistently(  # noqa: E501
-    seeded_db,
+    seeded_db, monkeypatch,
 ):
     """Codex R3 MAJOR #1 closure: when the entry-form GET arrives with
     ``?pattern_evaluation_id=<id>`` AND
@@ -2127,6 +2136,15 @@ def test_f7_codex_r3_major1_explicit_pe_run_anchors_candidate_snapshot_consisten
     + sector_industry_evaluation_run_id), violating snapshot-at-entry
     consistency.
     """
+    # D108: the form's default entry date is TODAY, and the form night is
+    # the newest complete run whose action session is at or before it. In
+    # production run #2 (action session 05-20) lands on the evening of
+    # 05-19, so the operator opening the form from run #1's card that
+    # evening has entry date 05-19 and the form night IS run #1. On the real
+    # clock both runs are long past, the form night is run #2, and J5's rule
+    # (an explicit PE only on the form night's run) rejects PE_1 by design.
+    from tests.web._d108_web import freeze_today
+    freeze_today(monkeypatch, "2026-05-19")
     cfg, cfg_path = seeded_db
     conn = connect(cfg.paths.db_path)
     try:
