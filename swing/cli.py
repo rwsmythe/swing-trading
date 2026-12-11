@@ -744,6 +744,27 @@ def trade_group() -> None:
     """Trade lifecycle: entry, exit, list, stop adjust, advisory."""
 
 
+def _decision_night_verdict(night):
+    """D108: THE one builder of the CLI's validated decision-night verdict
+    (CHARC 20261211T121655Z, Branch V: one builder, two callers).
+
+    ``night`` is a ``DecisionNight`` from the command's ONE
+    ``list_decision_nights`` read. Its callers in ``trade_entry_cmd``: a night
+    named by ``--decision-candidate``, and the DEFAULT night when the command
+    prefills the label itself (neither ``--hypothesis`` nor
+    ``--decision-candidate``; the aplus and watch arms). The candidate and the
+    label travel together, so ``record_entry`` writes ONE night's keys (its
+    D102 block, bucket-paired) instead of the label from this read beside
+    the candidate of its own.
+    """
+    from swing.trades.entry import DecisionNightVerdict
+
+    return DecisionNightVerdict(
+        refusal=None, chosen_id=night.candidate_id,
+        candidate_id=night.candidate_id, label=night.label,
+        bucket=night.bucket)
+
+
 @trade_group.command("entry")
 @click.option("--ticker", required=True)
 @click.option("--entry-date", required=True, help="YYYY-MM-DD")
@@ -1019,17 +1040,15 @@ def trade_entry_cmd(ctx, ticker, entry_date, entry_price, shares, initial_stop,
                             f"--decision-candidate {decision_candidate_id} "
                             f"is not offered for {_ticker} on {entry_date}; "
                             f"offered: {_offered}. Nothing was recorded."))
-                    decision_night = DecisionNightVerdict(
-                        refusal=None, chosen_id=decision_candidate_id,
-                        candidate_id=_named.candidate_id, label=_named.label,
-                        bucket=_named.bucket)
+                    decision_night = _decision_night_verdict(_named)
             elif hypothesis is None:
                 # Pre-fill --hypothesis when the operator did NOT pass it
                 # (frontend brief §4.3). Empty-string is an explicit override
                 # (operator-typed "no label") -> NULL downstream; None means
                 # the flag was omitted, the only branch that pre-fills.
                 # RULING R1-3-SURFACES item 2: a raced read DEGRADES -- the
-                # suggestion is skipped and the entry PROCEEDS.
+                # suggestion is skipped, no verdict is passed (no label was
+                # read), and the entry PROCEEDS.
                 if _nights is None:
                     click.echo(PREFILL_UNAVAILABLE_TEXT)
                 else:
@@ -1038,9 +1057,22 @@ def trade_entry_cmd(ctx, ticker, entry_date, entry_price, shares, initial_stop,
                     # resting arm), NAMED on the line -- the night THIS read
                     # handed back (Codex R1-6), never a second read.
                     _default = entry_night.default_night
-                    prefilled = next(
-                        (n.label for n in _nights if _default is not None
+                    _default_night = next(
+                        (n for n in _nights if _default is not None
                          and n.candidate_id == _default.candidate_id), None)
+                    if _default_night is not None:
+                        # D108 R2-1, Branch V (CHARC 20261211T121655Z): the
+                        # default night travels as ONE bound night, the
+                        # verdict `--decision-candidate <default>` builds, so
+                        # its candidate and its label are written together.
+                        # Without it the service attached the candidate of
+                        # ITS read beside this read's label: two nights in
+                        # one row on a same-session race. Not a night the
+                        # operator named (RD 20261211T121738Z).
+                        decision_night = _decision_night_verdict(
+                            _default_night)
+                    prefilled = (None if _default_night is None
+                                 else _default_night.label)
                     if prefilled is not None:
                         hypothesis = prefilled
                         click.echo(
@@ -1100,7 +1132,10 @@ def trade_entry_cmd(ctx, ticker, entry_date, entry_price, shares, initial_stop,
                 chart_pattern_classification_pipeline_run_id=cp_anchor,
                 sector=cli_sector,
                 industry=cli_industry,
-                # D108: the night named by --decision-candidate (or None).
+                # D108: the night named by --decision-candidate, or (R2-1,
+                # Branch V) the default night the command prefilled the label
+                # from, or None (resting / off arm, --hypothesis typed, a
+                # raced prefill read).
                 decision_night=decision_night,
                 # D108 round 1 (RD condition c): the arm of this command's ONE
                 # night read; `record_entry` refuses an arm change (ordinary
