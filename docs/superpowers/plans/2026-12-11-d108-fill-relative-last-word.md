@@ -305,6 +305,14 @@ report the measured list.
   `tests/trades/test_entry.py:255` ("record_entry calls derive_trade_origin"). Kind 1's
   refusal text at `cohort_provenance_correction.py:1174` names `derive_trade_origin`'s
   mapping, which still holds; it is NOT touched.
+- **The arm change (Reviewer A round 1; RD Branch R, CHARC's encoding):** `EntryRequest` gains
+  `entry_night_arm: str | None = None`, checked against `ENTRY_NIGHT_ARMS`: the arm of the night
+  the CALLER read, a claim; None = no claim, and such a caller is unchanged. In
+  `_record_entry_inner`, after the D102 block and beside its pairing check, a claimed arm that
+  differs from `entry_night.arm` (the derivation authoritative for the write) raises
+  `DecisionNightRefusedError(None)` on the ordinary path, nothing written, and is LOGGED on a
+  latched or refused-anchor entry (LK7). The arm is NOT on `DecisionNightVerdict`, and the
+  resting arm's "none" stays anchor-absent (`L-ENC-IC2`, `L-CHARC-C2`). Tests: AS1-AS6.
 - `DecisionNightRefusedError` and `DecisionNightVerdict` unchanged. The admitted-latch
   branch of the D102 block (`:2298-2305`) today logs only a choice that DIFFERS from the
   latch; it also logs a verdict that carries a `refusal` (the date-changed verdict reaches
@@ -403,7 +411,12 @@ report the measured list.
   ladder runs as today (rung (d) refuses the non-integer choice). Naming the fire goes
   through the ladder unchanged. The pre-arc anchor-absent (off-pipeline) path is unchanged.
 - The decision re-derivation (`:2002`) passes `entry_date=entry_date`.
-- Tests: W1-W14 (with W4b), D1-D9.
+- **The arm claim (round 1):** the request carries `entry_night_arm` = the arm of THIS
+  request's read, on EVERY arm (`off` included): the ladder's `night_out` when the ladder ran,
+  else the date check's `entry_form_night_anchors(...).night`, else ONE `resolve_entry_night`
+  read for the submitted date. Its refusal is the existing `_reject_decision_anchor` 400 ("no
+  longer offered"), the recovery form built for the submitted date (LK6).
+- Tests: W1-W14 (with W4b), D1-D9, AR1-AR7.
 
 ### A7 -- the CLI (`swing/cli.py`, `trade_entry_cmd`)
 - Exactly ONE night read per invocation: `list_decision_nights(conn, ticker=,
@@ -434,8 +447,11 @@ report the measured list.
 - `--hypothesis` together with `--decision-candidate` -> `click.UsageError` before any
   connection (`L-ENC-IC1`).
 - `DecisionNightRefusedError` from `record_entry` -> `click.ClickException(ascii_safe(...))`
-  (it is not a `ValueError`; no CLI path raised it before A).
-- Tests: C1-C10.
+  (it is not a `ValueError`; no CLI path raised it before A). With no `--decision-candidate`
+  (round 1's arm change) the text says the night changed between the check and the write and
+  nothing was recorded. The request carries `entry_night_arm` from the command's ONE night read
+  (RD condition c).
+- Tests: C1-C10, AC1-AC2.
 
 ### A8 -- instrument text and the deletion
 - `latched_origin.py` module docstring `:3-10` and log texts `:848`, `:2730`: rewritten to say
@@ -670,8 +686,14 @@ correction 3's shape. **W7** = section 7: session D `watch` with the narrow fire
 | E2 resting arm, nothing named -> nothing attached (`L-FOLLOW-1` pin) | W7, no verdict | NULL keys, off | NULL keys, off -- an `offered[0]`-reading fallback would attach the fire |
 | E3 resting arm, fire named | W7, verdict = fire | `DecisionNightRefusedError(None)` | origin watch-manual, candidate = fire, label = as-of label |
 | E4 applied origin is never `keys.trade_origin` (`L-C2` pin, A's arm) | W7 named | n/a | `trades.trade_origin == 'pipeline_watch_manual'` and `!= derive_cohort_keys_for_fire(...).trade_origin` (`pipeline_aplus`) |
-| E5 a race inside the reservation (resting arm) | W7, fire named and validated by the route; a complete run for session D+1 whose `run_ts` ranks BELOW the existing D+1 skip run (started earlier, committed after the route's read, before `BEGIN IMMEDIATE`) carries the ticker as `watch` with one narrow match. The skip run stays the last word (the arm stays `resting_fire`); the derived fire moves to the racing row (or, if its same-session gate refuses, the arm degrades to `off`); either way the named D fire is no longer offered. A racing run ranking ABOVE the skip run makes the last word `watch`: that is limitation 13's case, not this test's | n/a | the reserved `resolve_trade_origin` returns `manual_off_pipeline` (1.8: an id not offered), the `_ORIGIN_NIGHT_BUCKET` pairing refuses: `DecisionNightRefusedError(None)`; nothing written |
+| E5 a race inside the reservation (resting arm) | W7, fire named and validated by the route; a complete run for session D+1 whose `run_ts` ranks BELOW the existing D+1 skip run (started earlier, committed after the route's read, before `BEGIN IMMEDIATE`) carries the ticker as `watch` with one narrow match. The skip run stays the last word (the arm stays `resting_fire`); the derived fire moves to the racing row (or, if its same-session gate refuses, the arm degrades to `off`); either way the named D fire is no longer offered. A racing run ranking ABOVE the skip run makes the last word `watch`: an ARM CHANGE, refused by round 1's check (AR3, limitation 13), not this test's | n/a | the reserved `resolve_trade_origin` returns `manual_off_pipeline` (1.8: an id not offered), the `_ORIGIN_NIGHT_BUCKET` pairing refuses: `DecisionNightRefusedError(None)`; nothing written |
 | E6 degrade writes honest-unset with ONE warning | R11 world via `record_entry` | entry written unset, no warning | entry written unset; exactly one WARNING naming the note; no raise |
+| AS1 `entry_night_arm` defaults to no claim | `mgni_req` | AttributeError | None |
+| AS2 an unknown arm is a typed error | `entry_night_arm="resting"` | TypeError (no field) | `ValueError` naming the field |
+| AS3 a caller passing no arm is unchanged | W0 on D+1, a same-session `watch` run planted at the service's read, no claim | `('pipeline_watch_manual', <planted>, None)` | identical (no claim, no check) |
+| AS4 a differing claimed arm refuses | AS3's race, claim `resting_fire` | the AS3 row | `DecisionNightRefusedError(None)`, `text` None, no trade |
+| AS5 the same claimed arm records | W0 on D+1, claim `resting_fire`, no race | TypeError (no field) | `('manual_off_pipeline', None, None)` |
+| AS6 latched, differing arm: logged and written | 22-A case-1 latch world, claim `off` (the service reads `aplus`) | TypeError (no field) | the same row as with no claim; exactly one `arm change` WARNING |
 
 ### 5.5 The form, the route and the CLI (A5-A7), through the production wiring
 | id | surface | world | pre-fix | post-fix |
@@ -723,6 +745,14 @@ correction 3's shape. **W7** = section 7: session D `watch` with the narrow fire
 | C8 watch arm, an older watch night named | CLI | D-1 watch, D watch | exit 2 | candidate D-1, label D-1's |
 | C9 `--hypothesis` with `--decision-candidate` | CLI | W7 | exit 2 (no such option) | UsageError; no connection opened |
 | C10 classification parity gate | CLI `--chart-pattern-operator` | J3 world, entry D | reads D+1's classification | reads D's; refusal text names the entry date's night |
+| AR1 R1-1: resting "none" untouched, then a same-session `watch` run | POST | W0 on D+1, run planted at the service's read | `('pipeline_watch_manual', 22295, None, None)` | 400 "no longer offered", nothing written |
+| AR2 R1-2: an older watch night named, then a same-session `excluded` run | POST | D watch fire, D+1 watch zero-match, entry D+1 | `('pipeline_watch_manual', 21926, <the watch-arm label>, None)` | 400, nothing written |
+| AR3 the mirror: the resting fire named, then a same-session `watch` run | POST | W0 on D+1 | `('pipeline_watch_manual', 21926, <the as-of label>, None)` | 400, nothing written |
+| AR4 off to watch (CHARC's third door, CONFIRMED) | POST | D skip only, entry D, a same-session `watch` run | `('pipeline_watch_manual', <planted>, None, None)` | 400, nothing written |
+| AR5 RD (d): the SAME arm, resting "none" untouched | POST | W0 on D+1, no race | the same row (W4) | claim `resting_fire`; `('manual_off_pipeline', None, None, None)`, not refused |
+| AR6 / AR7 the route claims the arm it read, `off` included | POST | W0 on D (watch); D skip only (off) | no claim | claims `watch` / `off`; records as today, no arm log |
+| AC1 the CLI refuses an arm change | CLI | W0, `--entry-date` D+1, a same-session `watch` run planted | exit 0, `[('pipeline_watch_manual', 22295, None)]` | exit 1, ASCII "Nothing was recorded", no trade |
+| AC2 the CLI, same arm | CLI | W0, D+1, no race | (C5's row) | `[('manual_off_pipeline', None, None)]` |
 
 ### 5.6 Locks and instrument (A)
 | id | pin | pre-fix | post-fix |
@@ -826,16 +856,18 @@ the 22-A latch suites, the kind-2 and D102 suites, and
 12. **Two label sources by arm (`L-RD-F3` (v), `L-K-LABEL`):** a `watch`/`aplus` night carries
     the current-registry suggestion (D102, unchanged); the section 7 fire carries the as-of
     label kind 2 and B write. B writes the as-of label on every arm (`L-RD-F14`).
-13. **The watch/aplus arms keep D102's bucket-only pairing inside the reservation** (D102 T2.3:
-    "the service closes the pairing window ... by refusing a night whose bucket disagrees with
-    the origin it derived"; `entry.py:2315-2320`). A same-session complete run landing between
-    the route's validation and `BEGIN IMMEDIATE` could leave a named watch night outside the
-    window while its bucket still pairs. Pre-existing, not introduced here, and NARROWED by A: a
-    later-session run no longer moves the entry date's night at all. Live: 0 complete runs
-    started on or after their own session since 2026-07-01 (item 4). On the resting arm the
-    origin itself depends on membership (1.8), so E5 refuses there. A racing run that ranks
-    ABOVE a resting-arm entry's last word and carries the ticker as `watch` moves that entry
-    onto the watch arm, where this limitation applies to a named in-window watch night.
+13. Inside the reservation an ARM CHANGE is refused. When the arm the form or the CLI read was
+    built on differs from the arm the reserved read derives, the ordinary path raises the
+    existing 'no longer offered' refusal and nothing is written, for a named night and for the
+    resting arm's 'none' alike (RD, round 1; R1-1 and R1-2). What remains is the SAME-ARM case
+    on the watch and aplus arms: D102's bucket-only pairing stands (D102 T2.3;
+    entry.py:2315-2320), so a same-session complete run landing between the route's validation
+    and BEGIN IMMEDIATE can leave a named night outside the window while its bucket still
+    pairs, and the row is written with that night. Pre-existing, not introduced here, and
+    narrowed by A: a later-session run no longer moves the entry date's night. On the resting
+    arm the same-arm case is closed: the origin depends on membership (1.8), so a named fire
+    that is no longer the offered fire is refused (E5). Live: 0 complete runs started on or
+    after their own action session since 2026-07-01 (item 4).
 
 ---
 

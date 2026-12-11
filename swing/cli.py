@@ -1102,6 +1102,10 @@ def trade_entry_cmd(ctx, ticker, entry_date, entry_price, shares, initial_stop,
                 industry=cli_industry,
                 # D108: the night named by --decision-candidate (or None).
                 decision_night=decision_night,
+                # D108 round 1 (RD condition c): the arm of this command's ONE
+                # night read; `record_entry` refuses an arm change (ordinary
+                # path) exactly as for the web form.
+                entry_night_arm=entry_night.arm,
                 entry_path=EntryPath(entry_path),
                 thesis=thesis,
                 why_now=why_now,
@@ -1168,15 +1172,27 @@ def trade_entry_cmd(ctx, ticker, entry_date, entry_price, shares, initial_stop,
             except (SoftWarnError, HardCapError, DuplicateOpenPositionError) as exc:
                 raise click.ClickException(ascii_safe(str(exc))) from exc
             except DecisionNightRefusedError as exc:
-                # D108: the named night's refusal, enforced by `record_entry`
-                # (not a ValueError, so mapped here; no CLI path raised it
-                # before D108). Nothing was written.
-                raise click.ClickException(ascii_safe(
-                    exc.text or (
+                # D108: the named night's refusal, or (round 1) the arm
+                # change, enforced by `record_entry` (not a ValueError, so
+                # mapped here; no CLI path raised it before D108). Nothing was
+                # written.
+                if exc.text:
+                    _refusal_text = exc.text
+                elif decision_candidate_id is not None:
+                    _refusal_text = (
                         f"--decision-candidate {decision_candidate_id} is no "
                         f"longer offered for {ticker.upper()} on "
                         f"{entry_date} (a run completed between the check "
-                        "and the write). Nothing was recorded."))) from exc
+                        "and the write). Nothing was recorded.")
+                else:
+                    _refusal_text = (
+                        f"The decision night for {ticker.upper()} on "
+                        f"{entry_date} changed between the check and the "
+                        "write (a run completed), so the night this command "
+                        "read is not the night the entry would be recorded "
+                        "against. Nothing was recorded; run the command "
+                        "again.")
+                raise click.ClickException(ascii_safe(_refusal_text)) from exc
         finally:
             # THE DURABILITY BOUNDARY IS THE BINDING OF `result`. Before the
             # durable fact exists an error is the honest answer, so

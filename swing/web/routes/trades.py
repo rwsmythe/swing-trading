@@ -2020,6 +2020,9 @@ def entry_post(
     decision_verdict = None
     decision_anchor_present = bool(decision_nights_anchor.strip())
     resting_arm_none = False
+    # D108 round 1 (CHARC 20261211T104209Z item 2): the night THIS request
+    # read, whose arm rides on the request as `entry_night_arm`.
+    _route_night = None
     _built_date = decision_entry_date.strip()
     _date_changed = bool(_built_date) and _built_date != entry_date.strip()
     _posted_choice = decision_candidate_id.strip()
@@ -2032,6 +2035,7 @@ def entry_post(
                 _conn, ticker=ticker, entry_date=entry_date)
         finally:
             _conn.close()
+        _route_night = _submitted.night
         # The date-dependent hidden fields (plan A6, enumerated by grep over
         # the form and the chart-pattern partial, then read): the five
         # carriers plus sector / industry / chart_pattern_algo; each
@@ -2065,6 +2069,7 @@ def entry_post(
             WEB_REPLAY_BUDGET_SECONDS,
         )
         _conn = connect(cfg.paths.db_path)
+        _ladder_night_out: list = []
         try:
             refusal, chosen_id, offered_claim = _decision_anchor_refusal(
                 decision_nights_anchor, decision_candidate_id,
@@ -2078,11 +2083,15 @@ def entry_post(
                         _conn, ticker=ticker.upper(), entry_date=entry_date,
                         starting_equity=cfg.account.starting_equity,
                         budget_seconds=WEB_REPLAY_BUDGET_SECONDS,
+                        night_out=_ladder_night_out,
                     )
                 except CohortReadRacedError:
                     refusal = _DECISION_NIGHTS_UNAVAILABLE_TEXT
         finally:
             _conn.close()
+        if _ladder_night_out:
+            # The read the ladder validated against is the request's read.
+            _route_night = _ladder_night_out[0]
         try:
             parsed_choice = int(decision_candidate_id.strip())
         except (TypeError, ValueError):
@@ -2121,6 +2130,20 @@ def entry_post(
             submitted_decision_candidate_id=None,
         )
 
+    # D108 round 1 (RD Branch R; CHARC 20261211T104209Z items 2-3): the ARM of
+    # this request's read rides on the request, on EVERY arm (`off`
+    # included): the night the ladder or the date check read, else ONE read
+    # here. `record_entry` refuses on the ordinary path when the night its
+    # write reads is on another arm (the form's premise no longer holds).
+    if _route_night is None:
+        from swing.trades.origin import resolve_entry_night
+        _conn = connect(cfg.paths.db_path)
+        try:
+            _route_night = resolve_entry_night(
+                _conn, ticker=ticker.upper(), entry_date=entry_date)
+        finally:
+            _conn.close()
+
     req = EntryRequest(
         ticker=ticker.upper(),
         entry_date=entry_date,
@@ -2150,6 +2173,7 @@ def entry_post(
             else (hypothesis_label or None)),
         candidate_id=None,
         decision_night=decision_verdict,
+        entry_night_arm=_route_night.arm,
         # D86 T4.3 (form C): a refused anchor refuses the LABEL in
         # `record_entry` (honest-unset keys); the ENTRY is written.
         anchor_refused_by_authority=anchor_refused_by_authority,

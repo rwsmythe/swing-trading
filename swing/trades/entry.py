@@ -26,7 +26,7 @@ from swing.data.repos.watchlist import (
     archive_watchlist_entry,
     get_watchlist_entry,
 )
-from swing.trades.origin import EntryPath, resolve_trade_origin
+from swing.trades.origin import ENTRY_NIGHT_ARMS, EntryPath, resolve_trade_origin
 from swing.trades.state import (
     MissingPreTradeFieldsException,
     validate_for_operation,
@@ -661,6 +661,13 @@ class EntryRequest:
     # `_record_entry_inner` after the latch outcome. None = no chooser posted
     # (the CLI, bare cURL, a latched form): today's path.
     decision_night: DecisionNightVerdict | None = None
+    # D108 Reviewer A round 1 (RD 20261211T104226Z Branch R; CHARC's encoding
+    # 20261211T104209Z): the ARM of the night the CALLER read (the route's
+    # own read, or the CLI's one read), set on every arm, `off` included. A
+    # CLAIM about the read the form was built on, never authority. None = no
+    # claim; such a caller is unchanged. `_record_entry_inner` refuses an arm
+    # change on the ordinary path and logs it on a latched entry.
+    entry_night_arm: str | None = None
 
     def __post_init__(self) -> None:
         from swing.data.models import (
@@ -681,6 +688,14 @@ class EntryRequest:
             raise ValueError(
                 f"EntryRequest.entry_intent must be None or one of "
                 f"{sorted(ENTRY_INTENTS_ASSERTABLE)}; got {self.entry_intent!r}"
+            )
+        # A typo here would make every comparison differ and refuse every
+        # entry, so the claim is checked against the resolver's one arm set.
+        if (self.entry_night_arm is not None
+                and self.entry_night_arm not in ENTRY_NIGHT_ARMS):
+            raise ValueError(
+                f"EntryRequest.entry_night_arm must be None or one of "
+                f"{sorted(ENTRY_NIGHT_ARMS)}; got {self.entry_night_arm!r}"
             )
 
 
@@ -2353,6 +2368,29 @@ def _record_entry_inner(
                 raise DecisionNightRefusedError(None)
             resolved_candidate_id = _night.candidate_id
             hypothesis_label = _night.label
+
+    # D108 Reviewer A round 1 -- THE ARM CHANGE (RD 20261211T104226Z, Branch
+    # R; CHARC 20261211T104209Z, the encoding). The caller built its form (or
+    # the CLI its line) on the arm of ITS read; when the night this write
+    # reads -- the derivation authoritative for the write, re-derived inside
+    # the reservation when reserving -- is on another arm, no posted value (a
+    # named night, the resting arm's "none", or nothing at all) means what the
+    # operator saw. Ordinary path: the existing "no longer offered" refusal,
+    # nothing written. Latched or refused anchor: LOGGED, never refused (LK7).
+    # No claim (None): no check. Beside the pairing check, so the reservation
+    # ordering (LK1, LK2) does not move and no `try` is added (LK3).
+    _claimed_arm = getattr(req, "entry_night_arm", None)
+    if (_claimed_arm is not None and entry_night is not None
+            and _claimed_arm != entry_night.arm):
+        if (latched.admitted or latched.recognised_but_underivable
+                or getattr(req, "anchor_refused_by_authority", False)):
+            log.warning(
+                "D108: arm change for %s on %s -- the caller read the %r arm "
+                "and this write reads %r; the entry is latched or its anchor "
+                "was refused, so the change is LOGGED and refuses nothing",
+                req.ticker, req.entry_date, _claimed_arm, entry_night.arm)
+        else:
+            raise DecisionNightRefusedError(None)
 
     if (latched.admitted or latched.recognised_but_underivable
             or getattr(req, "anchor_refused_by_authority", False)):
