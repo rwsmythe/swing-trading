@@ -110,12 +110,15 @@ __all__ = [
     "CohortProvenanceCorrectionError",
     "CohortProvenanceCorrectionPreview",
     "CohortProvenanceCorrectionResult",
+    "FireCorrectionDetection",
     "ProvenanceCorrectionReport",
     "WATCH_FIRE_BUCKET",
     "correct_cohort_provenance",
+    "correct_fire_provenance",
     "correct_watch_fire_fill_unset",
     "correct_watch_fire_label",
     "preview_cohort_provenance_correction",
+    "preview_fire_correction",
     "preview_watch_fire_fill_unset",
     "preview_watch_fire_label",
     "read_provenance_corrections",
@@ -1963,6 +1966,10 @@ class CohortProvenanceCorrectionPreview:
     tier2_note: str | None = None
     # sg-label (migration 0042): which correction KIND this preview is for.
     correction_kind: str = PROVENANCE_CORRECTION_KIND_FILL_UNSET
+    # D108 B2 (`L-F12` = D): what ``--cite-fire-candidate`` DETECTED. Set by
+    # the detecting entry point (``preview_fire_correction``) only; None from
+    # every kind's own function.
+    detection: FireCorrectionDetection | None = None
 
 
 def _reason_or_refuse(reason: Any) -> str:
@@ -3002,6 +3009,9 @@ class CohortProvenanceCorrectionResult:
     tier2_interval_prose: str | None = None
     tier2_note: str | None = None
     correction_kind: str = PROVENANCE_CORRECTION_KIND_FILL_UNSET
+    # D108 B2 (`L-F12` = D): set by ``correct_fire_provenance`` only; None
+    # from every kind's own function.
+    detection: FireCorrectionDetection | None = None
 
 
 def _compose_reason(
@@ -4430,6 +4440,199 @@ def _correct_watch_fire_fill_unset_inner(
         admission_tier=PROVENANCE_ADMISSION_TIER_LAST_FIRE,
         correction_kind=kind,
     )
+
+
+# ---------------------------------------------------------------------------
+# D108 B2 -- KIND DETECTION (`L-F12` = D). ONE flag, ``--cite-fire-candidate``,
+# for TWO kinds, and the kind is DETECTED from the trade, never chosen. The
+# existing correction is read FIRST: a stored kind-2 or kind-3 row is
+# answered by ITS kind's own idempotency or refusal, so a replay after a
+# kind-3 apply returns the stored row although the applied trade now has
+# kind 2's shape. Otherwise the shape decides: all three cohort keys unset ->
+# kind 3; origin ``pipeline_watch_manual`` -> kind 2; anything else is
+# refused naming the shape found and the two shapes the flag admits. Behind
+# the detection each kind's OWN entry point runs unchanged; detection adds
+# the line the CLI prints first and the prefix every later refusal carries.
+# ---------------------------------------------------------------------------
+
+_FIRE_CORRECTION_KINDS = frozenset({
+    PROVENANCE_CORRECTION_KIND_WATCH_FIRE,
+    PROVENANCE_CORRECTION_KIND_WATCH_FIRE_FILL_UNSET,
+})
+
+
+def _fire_shape(
+    trade_id: int, trade_origin: str, *, label_set: bool, candidate_set: bool,
+) -> str:
+    """The shape detection reads, as the operator is shown it."""
+    return (f"trade {trade_id}: origin {trade_origin}, "
+            f"label {'set' if label_set else 'unset'}, "
+            f"candidate {'set' if candidate_set else 'unset'}")
+
+
+@dataclass(frozen=True)
+class FireCorrectionDetection:
+    """What ``--cite-fire-candidate`` detected, read INSIDE the transaction
+    the kind's ladder then runs in (the dry run's savepoint, the apply's
+    ``BEGIN IMMEDIATE``), so the kind detected is the kind the ladder sees.
+
+    ``stored_correction_id`` is set when a stored kind-2 or kind-3 row
+    answered the request: then the STORED kind is the kind, whatever the
+    trade's shape. ``first_line`` is the line the CLI prints first;
+    ``refusal_prefix`` heads every refusal raised after detection."""
+
+    trade_id: int
+    correction_kind: str
+    trade_origin: str
+    label_set: bool
+    candidate_set: bool
+    stored_correction_id: int | None = None
+
+    @property
+    def already_applied(self) -> bool:
+        return self.stored_correction_id is not None
+
+    @property
+    def shape(self) -> str:
+        return _fire_shape(self.trade_id, self.trade_origin,
+                           label_set=self.label_set,
+                           candidate_set=self.candidate_set)
+
+    @property
+    def first_line(self) -> str:
+        if self.already_applied:
+            return f"correction kind: {self.correction_kind} (already applied)"
+        return f"detected kind: {self.correction_kind} ({self.shape})"
+
+    @property
+    def refusal_prefix(self) -> str:
+        if self.already_applied:
+            return f"correction kind {self.correction_kind} (already applied): "
+        return f"detected kind {self.correction_kind} ({self.shape}): "
+
+
+def _detect_fire_correction(
+    conn: sqlite3.Connection, *, trade_id: int,
+) -> FireCorrectionDetection:
+    """Plan B2's detection: the trade, then its existing correction, then
+    the shape. A missing trade is refused before anything is detected (no
+    prefix); a shape neither kind admits is refused HERE, naming it."""
+    from swing.data.repos.provenance_corrections import get_correction_for_trade
+
+    trade = _load_trade_or_refuse(conn, trade_id)
+    tid = int(trade.id)
+    origin = str(trade.trade_origin)
+    label_set = trade.hypothesis_label is not None
+    candidate_set = trade.candidate_id is not None
+    existing = get_correction_for_trade(conn, trade_id)
+    if (existing is not None
+            and existing.correction_kind in _FIRE_CORRECTION_KINDS):
+        return FireCorrectionDetection(
+            trade_id=tid, correction_kind=str(existing.correction_kind),
+            trade_origin=origin, label_set=label_set,
+            candidate_set=candidate_set,
+            stored_correction_id=int(existing.provenance_correction_id))
+    if origin == UNSET_TRADE_ORIGIN and not label_set and not candidate_set:
+        kind = PROVENANCE_CORRECTION_KIND_WATCH_FIRE_FILL_UNSET
+    elif origin == PROVENANCE_WATCH_FIRE_ORIGIN:
+        kind = PROVENANCE_CORRECTION_KIND_WATCH_FIRE
+    else:
+        shape = _fire_shape(tid, origin, label_set=label_set,
+                            candidate_set=candidate_set)
+        raise _refuse(
+            f"detected kind none ({shape}): --cite-fire-candidate admits two "
+            f"shapes only -- origin {PROVENANCE_WATCH_FIRE_ORIGIN} (the "
+            f"{PROVENANCE_CORRECTION_KIND_WATCH_FIRE} kind) and origin "
+            f"{UNSET_TRADE_ORIGIN} with hypothesis_label and candidate_id "
+            "both unset (the "
+            f"{PROVENANCE_CORRECTION_KIND_WATCH_FIRE_FILL_UNSET} kind) -- and "
+            "this trade is neither.")
+    return FireCorrectionDetection(
+        trade_id=tid, correction_kind=kind, trade_origin=origin,
+        label_set=label_set, candidate_set=candidate_set)
+
+
+def _with_detected_kind(detection: FireCorrectionDetection, call: Any) -> Any:
+    """Run one kind's own entry point. A refusal it raises is re-raised with
+    the detected kind as its prefix, its class kept (``NoFireInWindowError``
+    stays that class) and the original chained; anything that is not a
+    refusal passes untouched."""
+    try:
+        return call()
+    except CohortProvenanceCorrectionError as exc:
+        raise type(exc)(f"{detection.refusal_prefix}{exc}") from exc
+
+
+def preview_fire_correction(
+    conn: sqlite3.Connection,
+    *,
+    trade_id: int,
+    fire_candidate_id: int,
+    reason: str | None = None,
+    cfg: Any = None,
+) -> CohortProvenanceCorrectionPreview:
+    """``--dry-run`` for ``--cite-fire-candidate``: detection and the detected
+    kind's OWN dry run (``preview_watch_fire_label`` /
+    ``preview_watch_fire_fill_unset``, whose savepoint nests inside this one)
+    under ONE unconditionally-unwound savepoint, so both read one snapshot."""
+    def _work() -> Any:
+        detection = _detect_fire_correction(conn, trade_id=trade_id)
+        if detection.correction_kind == PROVENANCE_CORRECTION_KIND_WATCH_FIRE:
+            kind_preview = preview_watch_fire_label
+        else:
+            kind_preview = preview_watch_fire_fill_unset
+        outcome = _with_detected_kind(detection, lambda: kind_preview(
+            conn, trade_id=trade_id, fire_candidate_id=fire_candidate_id,
+            reason=reason, cfg=cfg))
+        return replace(outcome, detection=detection)
+
+    return _within_preview_savepoint(conn, _work)
+
+
+def correct_fire_provenance(
+    conn: sqlite3.Connection,
+    *,
+    trade_id: int,
+    fire_candidate_id: int,
+    reason: str | None = None,
+    cfg: Any = None,
+) -> CohortProvenanceCorrectionResult:
+    """Outer: REJECTS a caller-held transaction, then owns ``BEGIN
+    IMMEDIATE`` / COMMIT / ROLLBACK through ``_within_write_transaction``, so
+    the detection and the detected kind's apply run in ONE write
+    transaction."""
+    if conn.in_transaction:
+        raise CallerHeldTransactionError(
+            "correct_fire_provenance must be called with no open "
+            "transaction; compose via _correct_fire_provenance_inner inside "
+            "an existing tx. Nothing was written."
+        )
+    return _within_write_transaction(
+        conn, lambda: _correct_fire_provenance_inner(
+            conn, trade_id=trade_id, fire_candidate_id=fire_candidate_id,
+            reason=reason, cfg=cfg))
+
+
+def _correct_fire_provenance_inner(
+    conn: sqlite3.Connection,
+    *,
+    trade_id: int,
+    fire_candidate_id: int,
+    reason: str | None = None,
+    cfg: Any = None,
+) -> CohortProvenanceCorrectionResult:
+    """Never commits: the detection, then the detected kind's own inner
+    apply (``_correct_watch_fire_label_inner`` /
+    ``_correct_watch_fire_fill_unset_inner``), unchanged."""
+    detection = _detect_fire_correction(conn, trade_id=trade_id)
+    if detection.correction_kind == PROVENANCE_CORRECTION_KIND_WATCH_FIRE:
+        kind_inner = _correct_watch_fire_label_inner
+    else:
+        kind_inner = _correct_watch_fire_fill_unset_inner
+    outcome = _with_detected_kind(detection, lambda: kind_inner(
+        conn, trade_id=trade_id, fire_candidate_id=fire_candidate_id,
+        reason=reason, cfg=cfg))
+    return replace(outcome, detection=detection)
 
 
 # ---------------------------------------------------------------------------

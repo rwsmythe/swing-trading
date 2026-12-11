@@ -6,7 +6,9 @@ the operator named: the fire's AS-OF label, the fire's candidate, and the
 watch-manual origin (`L-B2`). WHICH fire, and whether the arm admits one, is
 A's one definition, ``resolve_entry_night(..., with_fire=True)`` at the fill
 session (`L-FOLLOW-6`); this module also holds the derivation pin's THIRD
-closure root (`L-CHARC-B0F1`) and S12, kind 2 unchanged by B.
+closure root (`L-CHARC-B0F1`), S12, kind 2 unchanged by B, and the KIND
+DETECTION ``--cite-fire-candidate`` runs (`L-F12` = D: S13, S14, and S1's,
+S11's and S12's detecting-entry-point columns).
 
 Every world is the live MGNI shape (``tests/trades/_d108_worlds.py``) or, for
 S12, correction 3's (``build_sg_case``, trade 29's live shape).
@@ -16,6 +18,7 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
+from dataclasses import replace
 
 import pytest
 
@@ -31,6 +34,7 @@ from tests.trades._cohort_provenance_fixtures import (
     SG_FIRE_CANDIDATE_ID,
     SG_FIRE_LABEL,
     SG_TRADE_ID,
+    build_cadl_case,
     build_sg_case,
 )
 from tests.trades._d108_worlds import (
@@ -217,6 +221,12 @@ def test_s12_kind_2_is_unchanged_but_for_the_stamped_version(
     by executing both trees: those are the only two columns that differ. So
     the reason is compared with its one version token restored to the
     pre-arc value; nothing else is normalised."""
+    _s12(tmp_path, monkeypatch, cpc.correct_watch_fire_label)
+
+
+def _s12(tmp_path, monkeypatch, apply):
+    """S12's world and pin, through ``apply`` (kind 2's own apply, or the
+    detecting entry point); returns the result."""
     assert cpc.DERIVATION_RULE_VERSION == B_HEAD
     root = tmp_path / "sg"
     root.mkdir()
@@ -224,7 +234,7 @@ def test_s12_kind_2_is_unchanged_but_for_the_stamped_version(
     build_sg_case(conn)
     conn.commit()
     monkeypatch.setattr(cpc, "_APPLIED_AT_CLOCK", lambda: S12_APPLIED_AT)
-    result = cpc.correct_watch_fire_label(
+    result = apply(
         conn, trade_id=SG_TRADE_ID, fire_candidate_id=SG_FIRE_CANDIDATE_ID,
         reason="D104: the SG fire was eval 193 (RD-witnessed)")
     assert result.correction_kind == "watch_fire_relabel"
@@ -254,6 +264,7 @@ def test_s12_kind_2_is_unchanged_but_for_the_stamped_version(
     assert trade == (SG_FIRE_LABEL, SG_FIRE_CANDIDATE_ID,
                      "pipeline_watch_manual", "hypothesis_test_by_design")
     conn.close()
+    return result
 
 
 # ---------------------------------------------------------------------------
@@ -801,3 +812,358 @@ def test_a_failure_after_the_trade_update_rolls_back_both(
     assert not conn.in_transaction
     assert _row_count(conn) == 0 and _trade_keys(conn) == UNSET_KEYS
     conn.close()
+
+
+# ---------------------------------------------------------------------------
+# KIND DETECTION (`L-F12` = D; plan B2, unit U3). ONE flag,
+# ``--cite-fire-candidate``, two kinds: the detecting entry points read the
+# trade and its existing correction FIRST (a stored kind-2 or kind-3 row is
+# answered by ITS kind), else DETECT -- all three keys unset -> kind 3,
+# origin ``pipeline_watch_manual`` -> kind 2, anything else refused naming
+# the shape found and the two admitted shapes. Every refusal after detection
+# carries the detected kind as a prefix.
+#
+# PRE-FIX: ``preview_fire_correction`` / ``correct_fire_provenance`` did not
+# exist, so every test below was RED by AttributeError. The roster's pre-fix
+# column for S13/S14 -- what the pre-B fire surface, kind 2's
+# ``correct_watch_fire_label``, answers on the same worlds -- is
+# "eligibility (a)" (measured; executing ledger U3).
+# ---------------------------------------------------------------------------
+KIND2 = "watch_fire_relabel"
+KIND3 = "watch_fire_fill_unset"
+SHAPE_31 = "trade 31: origin manual_off_pipeline, label unset, candidate unset"
+LINE_31 = f"detected kind: {KIND3} ({SHAPE_31})"
+PREFIX_31 = f"detected kind {KIND3} ({SHAPE_31}): "
+SHAPE_SG = (f"trade {SG_TRADE_ID}: origin pipeline_watch_manual, label set, "
+            "candidate set")
+# The refusal of a shape neither kind admits, after its shape prefix.
+NEITHER = (
+    "--cite-fire-candidate admits two shapes only -- origin "
+    "pipeline_watch_manual (the watch_fire_relabel kind) and origin "
+    "manual_off_pipeline with hypothesis_label and candidate_id both unset "
+    "(the watch_fire_fill_unset kind) -- and this trade is neither. "
+    "Nothing was written.")
+
+
+def _detect_apply(conn, cited: object = MGNI_FIRE_ID, reason: object = REASON,
+                  trade_id: object = TRADE_31, **kw):
+    return cpc.correct_fire_provenance(
+        conn, trade_id=trade_id, fire_candidate_id=cited, reason=reason, **kw)
+
+
+def _detect_preview(conn, cited: object = MGNI_FIRE_ID,
+                    reason: object = REASON, trade_id: object = TRADE_31, **kw):
+    return cpc.preview_fire_correction(
+        conn, trade_id=trade_id, fire_candidate_id=cited, reason=reason, **kw)
+
+
+def _w0_31(tmp_path, name: str = "w") -> sqlite3.Connection:
+    conn = fresh_db(tmp_path, name)
+    build_w0(conn)
+    add_unset_trade(conn)
+    conn.commit()
+    return conn
+
+
+def _sg_world(tmp_path, name: str = "sg", **case) -> sqlite3.Connection:
+    root = tmp_path / name
+    root.mkdir()
+    conn = ensure_schema(root / "swing.db", backup_dir=root / "bak")
+    build_sg_case(conn, **case)
+    conn.commit()
+    return conn
+
+
+def _all_rows(conn: sqlite3.Connection) -> list:
+    return conn.execute(
+        "SELECT * FROM provenance_corrections "
+        "ORDER BY provenance_correction_id").fetchall()
+
+
+def _detect_refused(conn, shape: str, **kw) -> str:
+    """Both detecting entry points refuse with ONE message that starts with
+    the shape found; the counterfactual: nothing written, keys unchanged."""
+    before = _trade_keys(conn)
+    messages = []
+    for entry in (_detect_apply, _detect_preview):
+        with pytest.raises(CohortProvenanceCorrectionError) as exc:
+            entry(conn, **kw)
+        messages.append(str(exc.value))
+        assert _row_count(conn) == 0 and _trade_keys(conn) == before
+        assert not conn.in_transaction
+    assert messages[0] == messages[1]
+    assert messages[0].startswith(f"detected kind none ({shape}): ")
+    return messages[0]
+
+
+# --- S1's deferred column: line 1 at the service ------------------------------
+def test_s1_through_detection_line_1_names_kind_3_and_the_rest_is_kind_3s(
+        tmp_path, monkeypatch) -> None:
+    """S1 through the detecting entry points (U2 deferred it): the dry run's
+    and the apply's first line is the detected kind and the shape it was
+    read from (plan B2/B4; U5's CLI prints it). Everything else is kind 3's
+    OWN answer: the preview, the result and every stored column equal the
+    direct kind-3 functions' on a twin world, so detection adds the line and
+    changes nothing else."""
+    monkeypatch.setattr(cpc, "_APPLIED_AT_CLOCK", lambda: S12_APPLIED_AT)
+    direct, detect = _w0_31(tmp_path, "direct"), _w0_31(tmp_path, "detect")
+    preview = _detect_preview(detect)
+    assert preview.detection.first_line == LINE_31
+    assert preview.detection.correction_kind == KIND3
+    assert preview.detection.already_applied is False
+    assert replace(preview, detection=None) == _preview(direct)
+    assert _row_count(detect) == 0 and _trade_keys(detect) == UNSET_KEYS
+    assert not detect.in_transaction
+
+    result = _detect_apply(detect)
+    assert result.detection == preview.detection
+    assert replace(result, detection=None) == _apply(direct)
+    assert _all_rows(detect) == _all_rows(direct)
+    assert len(_all_rows(detect)) == 1
+    assert _trade_keys(detect) == _trade_keys(direct) == (
+        AS_OF_LABEL, MGNI_FIRE_ID, "pipeline_watch_manual",
+        "hypothesis_test_by_design")
+    assert not detect.in_transaction
+    direct.close()
+    detect.close()
+
+
+# --- S11's deferred column: a replay reads the STORED kind ---------------------
+def test_s11_through_detection_a_replay_reads_the_stored_kind_not_the_shape(
+        tmp_path) -> None:
+    """After a kind-3 apply the trade has kind 2's SHAPE; the replay is
+    answered from the STORED row (kind 3), never re-detected as kind 2 --
+    which would refuse, kind 2's SELECT-first naming the kind-3 row."""
+    conn = _w0_31(tmp_path)
+    first = _detect_apply(conn)
+    assert first.detection.first_line == LINE_31
+    label, cid, origin, _intent = _trade_keys(conn)
+    assert (origin, label is not None, cid is not None) == (
+        "pipeline_watch_manual", True, True)          # kind 2's shape now
+    stored = f"correction kind: {KIND3} (already applied)"
+    again = _detect_apply(conn, reason=None)
+    assert again.already_applied is True
+    assert again.correction_id == first.correction_id
+    assert again.correction_kind == KIND3
+    assert again.detection.first_line == stored
+    assert again.detection.stored_correction_id == first.correction_id
+    preview = _detect_preview(conn, reason=None)
+    assert preview.already_applied_correction_id == first.correction_id
+    assert preview.correction_kind == KIND3
+    assert preview.detection.first_line == stored
+    # Another fire: kind 3's OWN refusal, behind the stored kind's prefix.
+    with pytest.raises(CohortProvenanceCorrectionError) as exc:
+        _detect_apply(conn, cited=MGNI_SKIP_ID)
+    message = str(exc.value)
+    assert message.startswith(
+        f"correction kind {KIND3} (already applied): trade 31 already has "
+        f"provenance correction {first.correction_id} (correction_kind "
+        f"{KIND3}, ")
+    assert message.endswith("Nothing was written.")
+    assert _row_count(conn) == 1
+    assert not conn.in_transaction
+    conn.close()
+
+
+# --- S12's deferred column: kind 2 through the detecting entry point ----------
+def test_s12_through_detection_kind_2_is_unchanged_but_for_the_version(
+        tmp_path, monkeypatch) -> None:
+    """S12 through ``correct_fire_provenance``: correction 3's world is
+    DETECTED as kind 2 and written byte-equal to the pre-arc row but for the
+    stamped version, exactly as through kind 2's own apply."""
+    result = _s12(tmp_path, monkeypatch, cpc.correct_fire_provenance)
+    assert result.detection.first_line == f"detected kind: {KIND2} ({SHAPE_SG})"
+    assert result.detection.already_applied is False
+
+
+# --- S13: neither shape --------------------------------------------------------
+@pytest.mark.parametrize("keys,shape", [
+    (("pipeline_aplus", "A+ baseline (aplus)", MGNI_FIRE_ID),
+     "trade 31: origin pipeline_aplus, label set, candidate set"),
+    (("manual_off_pipeline", AS_OF_LABEL, None),
+     "trade 31: origin manual_off_pipeline, label set, candidate unset"),
+    (("manual_off_pipeline", None, MGNI_FIRE_ID),
+     "trade 31: origin manual_off_pipeline, label unset, candidate set"),
+], ids=["pipeline_aplus", "unset_origin_with_a_label",
+        "unset_origin_with_a_candidate"])
+def test_s13_neither_shape_is_refused_naming_the_shape_and_both_admitted(
+        tmp_path, keys, shape) -> None:
+    """``pipeline_aplus``, and ``manual_off_pipeline`` with a label (plus its
+    twin, with a candidate): neither kind's shape. The two near neighbours of
+    kind 3's shape are what a detection reading the origin alone, or one key
+    alone, would route to kind 3."""
+    conn = _w0_31(tmp_path)
+    conn.execute(
+        "UPDATE trades SET trade_origin = ?, hypothesis_label = ?, "
+        "candidate_id = ? WHERE id = ?", (*keys, TRADE_31))
+    conn.commit()
+    message = _detect_refused(conn, shape)
+    assert message == f"detected kind none ({shape}): {NEITHER}"
+    conn.close()
+
+
+# --- S14: the D106 shape -------------------------------------------------------
+def test_s14_the_d106_shape_is_refused_not_kind_3s_and_not_kind_2s_origin(
+        tmp_path) -> None:
+    """A hyp-recs entry with a label and a candidate AFTER the fill (D106's
+    later night attached; plan limitation 6 -- OUT of B): not kind 3's
+    pre-state (its keys are set) and not kind 2's origin; the refusal names
+    both admitted shapes."""
+    conn = _w0_31(tmp_path)
+    conn.execute(
+        "UPDATE trades SET trade_origin = 'pipeline_watch_hyp_recs', "
+        "hypothesis_label = ?, candidate_id = ? WHERE id = ?",
+        (AS_OF_LABEL, MGNI_SKIP_ID, TRADE_31))
+    conn.commit()
+    session = conn.execute(
+        "SELECT er.action_session_date FROM candidates c JOIN evaluation_runs "
+        "er ON er.id = c.evaluation_run_id WHERE c.id = ?",
+        (MGNI_SKIP_ID,)).fetchone()[0]
+    assert session > D                    # the premise: after the fill
+    message = _detect_refused(
+        conn, "trade 31: origin pipeline_watch_hyp_recs, label set, "
+        "candidate set")
+    assert ("origin pipeline_watch_manual (the watch_fire_relabel kind)"
+            in message)
+    assert ("origin manual_off_pipeline with hypothesis_label and "
+            "candidate_id both unset (the watch_fire_fill_unset kind)"
+            in message)
+    conn.close()
+
+
+# --- the detection contract -----------------------------------------------------
+@pytest.mark.parametrize("entry", ["apply", "preview"])
+def test_a_refusal_after_detection_is_the_kinds_own_text_behind_the_prefix(
+        tmp_path, entry) -> None:
+    """Kind 3 (S5's world: a standard-intent trade) and kind 2 (correction
+    3's world with a standard intent: eligibility (b)): through detection the
+    message is the detected-kind prefix followed by the kind's OWN refusal,
+    byte for byte."""
+    kind3 = {"apply": (_apply, _detect_apply),
+             "preview": (_preview, _detect_preview)}[entry]
+    kind2 = {"apply": (cpc.correct_watch_fire_label, cpc.correct_fire_provenance),
+             "preview": (cpc.preview_watch_fire_label,
+                         cpc.preview_fire_correction)}[entry]
+    messages = []
+    for name, call in (("direct", kind3[0]), ("detect", kind3[1])):
+        conn = fresh_db(tmp_path, f"k3-{name}")
+        build_w0(conn)
+        add_unset_trade(conn, entry_intent="standard")
+        conn.commit()
+        with pytest.raises(CohortProvenanceCorrectionError) as exc:
+            call(conn)
+        messages.append(str(exc.value))
+        assert _row_count(conn) == 0
+        conn.close()
+    shape = "trade 31: origin manual_off_pipeline, label unset, candidate unset"
+    assert messages[1] == f"detected kind {KIND3} ({shape}): {messages[0]}"
+    assert "entry_intent is 'standard'" in messages[0]
+
+    messages = []
+    for name, call in (("direct", kind2[0]), ("detect", kind2[1])):
+        conn = _sg_world(tmp_path, f"k2-{name}", entry_intent="standard")
+        with pytest.raises(CohortProvenanceCorrectionError) as exc:
+            call(conn, trade_id=SG_TRADE_ID,
+                 fire_candidate_id=SG_FIRE_CANDIDATE_ID, reason=REASON)
+        messages.append(str(exc.value))
+        assert _row_count(conn) == 0
+        conn.close()
+    assert messages[1] == f"detected kind {KIND2} ({SHAPE_SG}): {messages[0]}"
+    assert messages[0].startswith("eligibility (b): ")
+
+
+def test_detection_reads_inside_the_ladders_own_transaction(
+        tmp_path, monkeypatch) -> None:
+    """The shape is read under the SAME transaction the kind's ladder runs in
+    (the dry run's savepoint, the apply's BEGIN IMMEDIATE), so the kind
+    detected is the kind the ladder sees: no window between them."""
+    conn = _w0_31(tmp_path)
+    seen = []
+    real = cpc._detect_fire_correction
+
+    def spy(c, **kw):
+        seen.append(c.in_transaction)
+        return real(c, **kw)
+
+    monkeypatch.setattr(cpc, "_detect_fire_correction", spy)
+    _detect_preview(conn)
+    _detect_apply(conn)
+    assert seen == [True, True]
+    assert not conn.in_transaction
+    conn.close()
+
+
+def test_the_detecting_apply_rejects_a_caller_held_transaction(
+        tmp_path) -> None:
+    conn = _w0_31(tmp_path)
+    conn.execute("BEGIN")
+    with pytest.raises(CallerHeldTransactionError) as exc:
+        _detect_apply(conn)
+    assert "detected kind" not in str(exc.value)
+    assert str(exc.value).endswith("Nothing was written.")
+    conn.rollback()
+    assert _row_count(conn) == 0 and _trade_keys(conn) == UNSET_KEYS
+    conn.close()
+
+
+def test_a_missing_trade_is_refused_before_anything_is_detected(
+        tmp_path) -> None:
+    conn = _w0_31(tmp_path)
+    for entry in (_detect_apply, _detect_preview):
+        with pytest.raises(CohortProvenanceCorrectionError) as exc:
+            entry(conn, trade_id=999)
+        assert str(exc.value) == "trade 999 not found. Nothing was written."
+    assert not conn.in_transaction
+    conn.close()
+
+
+def test_a_kind_1_row_is_no_fire_kind_so_the_trade_is_detected_by_shape(
+        tmp_path) -> None:
+    """Plan B2 reads the existing correction FIRST, and a stored kind-2 or
+    kind-3 row is answered by its own kind; a kind-1 row is neither, so the
+    trade is DETECTED, and kind 1's applied shape (``pipeline_aplus``, label
+    and candidate set) is neither admitted shape."""
+    root = tmp_path / "cadl"
+    root.mkdir()
+    conn = ensure_schema(root / "swing.db", backup_dir=root / "bak")
+    ids = build_cadl_case(conn)
+    conn.commit()
+    cpc.correct_cohort_provenance(
+        conn, trade_id=ids["trade_id"], cited_candidate_id=ids["candidate_id"],
+        cited_recommendation_id=ids["daily_recommendation_id"], reason=REASON)
+    shape = (f"trade {ids['trade_id']}: origin pipeline_aplus, label set, "
+             "candidate set")
+    for entry in (cpc.correct_fire_provenance, cpc.preview_fire_correction):
+        with pytest.raises(CohortProvenanceCorrectionError) as exc:
+            entry(conn, trade_id=ids["trade_id"],
+                  fire_candidate_id=ids["candidate_id"], reason=REASON)
+        assert str(exc.value) == f"detected kind none ({shape}): {NEITHER}"
+    assert _row_count(conn) == 1
+    conn.close()
+
+
+def test_the_prefix_keeps_the_refusal_class_and_passes_other_errors() -> None:
+    """Kind 2's walk raises ``NoFireInWindowError`` (a subclass its callers
+    may test for); through detection it stays that class, with the original
+    chained. A non-refusal error is not a refusal and passes unprefixed."""
+    detection = cpc.FireCorrectionDetection(
+        trade_id=29, correction_kind=KIND2,
+        trade_origin="pipeline_watch_manual", label_set=True,
+        candidate_set=True)
+
+    def no_fire():
+        raise cpc.NoFireInWindowError("no fire. Nothing was written.")
+
+    with pytest.raises(cpc.NoFireInWindowError) as exc:
+        cpc._with_detected_kind(detection, no_fire)
+    assert str(exc.value) == (
+        f"detected kind {KIND2} (trade 29: origin pipeline_watch_manual, "
+        "label set, candidate set): no fire. Nothing was written.")
+    assert isinstance(exc.value.__cause__, cpc.NoFireInWindowError)
+
+    def boom():
+        raise RuntimeError("boom")
+
+    with pytest.raises(RuntimeError) as other:
+        cpc._with_detected_kind(detection, boom)
+    assert str(other.value) == "boom"
