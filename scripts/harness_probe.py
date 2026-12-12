@@ -37,6 +37,8 @@ CLAUDE_MD_LINE3_CHARS_MAX = 2_000
 CLAUDE_MD_GOTCHAS_CHARS_MAX = 55_000
 CLAUDE_MD_GOTCHA_BULLET_CHARS_MAX = 700
 CONTEXT_DOC_CHARS_MAX = 120_000
+# The path-scoped rules files (the boot-weight rider, 2026-12-12), relative to root.
+CLAUDE_RULES_DIR = ".claude/rules"
 # The state pointer cap (docs/harness-architecture.md section 6, operator-directed
 # 2026-12-11): every docs/*-state.md, measured in CHARACTERS, ATTENTION over it.
 STATE_POINTER_CHARS_MAX = 20_000
@@ -133,9 +135,11 @@ def _claude_md_checks(root: Path) -> list[tuple[str, str]]:
     Gotchas section (from the "## Gotchas" line to the next top-level "## "
     header, or EOF) additionally reports its own char total and its
     top-level bullet ("- " line) count, naming the five largest bullets over
-    CLAUDE_MD_GOTCHA_BULLET_CHARS_MAX as INFO lines. A missing "## Gotchas"
-    header reports INFO "section not found" and skips the section-specific
-    rows -- never a crash.
+    CLAUDE_MD_GOTCHA_BULLET_CHARS_MAX as INFO lines. Every top-level
+    .claude/rules/*.md file adds a row of its own, and then the combined chars
+    and the bullet count span the section PLUS the rules files. A missing
+    "## Gotchas" header reports INFO "section not found" and skips the
+    root-section row (the rules rows still run) -- never a crash.
     """
     claude_md = root / "CLAUDE.md"
     if not claude_md.is_file():
@@ -163,28 +167,59 @@ def _claude_md_checks(root: Path) -> list[tuple[str, str]]:
             gotchas_end = i
             break
 
+    bullets: list[str] = []
+    section_chars = 0
     if gotchas_start is None:
         rows.append(("INFO", "CLAUDE.md Gotchas section not found"))
+    else:
+        section_lines = lines[gotchas_start:gotchas_end]
+        section_chars = len("\n".join(section_lines))
+        level = "ATTENTION" if section_chars > CLAUDE_MD_GOTCHAS_CHARS_MAX else "OK"
+        rows.append((
+            level,
+            f"CLAUDE.md Gotchas section chars: {section_chars:,} "
+            f"(max {CLAUDE_MD_GOTCHAS_CHARS_MAX:,})",
+        ))
+        # Top-level bullets only: a line starting with "- " inside the section.
+        # "###" subheaders and blockquote ("> ") lines are not bullets.
+        bullets = [ln for ln in section_lines if ln.startswith("- ")]
+
+    # The path-scoped rules files hold the gotchas that left the root (the
+    # boot-weight rider, 2026-12-12): a row per file, and the section-chars and
+    # over-cap bullet counts span the root section PLUS every rules file, so the
+    # standing compression list does not vanish with the move. A rules file's
+    # YAML frontmatter list items are indented ("  - "), so never counted.
+    rules = _rules_files(root)
+    rules_chars = 0
+    for path in rules:
+        rtext = path.read_text(encoding="utf-8", errors="replace")
+        rules_chars += len(rtext)
+        rbullets = [ln for ln in rtext.splitlines() if ln.startswith("- ")]
+        rover = sum(len(ln) > CLAUDE_MD_GOTCHA_BULLET_CHARS_MAX for ln in rbullets)
+        rows.append((
+            "OK",
+            f"{CLAUDE_RULES_DIR}/{_printable_ascii(path.name)}: {len(rtext):,} chars, "
+            f"{len(rbullets)} bullets, over {CLAUDE_MD_GOTCHA_BULLET_CHARS_MAX}: {rover}",
+        ))
+        bullets.extend(rbullets)
+    scope = f" (CLAUDE.md section + {len(rules)} rules files)" if rules else ""
+    if rules:
+        total_gotchas = section_chars + rules_chars
+        level = "ATTENTION" if total_gotchas > CLAUDE_MD_GOTCHAS_CHARS_MAX else "OK"
+        rows.append((
+            level,
+            f"Gotchas total chars{scope}: {total_gotchas:,} "
+            f"(max {CLAUDE_MD_GOTCHAS_CHARS_MAX:,})",
+        ))
+    if gotchas_start is None and not rules:
         return rows
 
-    section_lines = lines[gotchas_start:gotchas_end]
-    section_chars = len("\n".join(section_lines))
-    level = "ATTENTION" if section_chars > CLAUDE_MD_GOTCHAS_CHARS_MAX else "OK"
-    rows.append((
-        level,
-        f"CLAUDE.md Gotchas section chars: {section_chars:,} "
-        f"(max {CLAUDE_MD_GOTCHAS_CHARS_MAX:,})",
-    ))
-
-    # Top-level bullets only: a line starting with "- " inside the section.
-    # "###" subheaders and blockquote ("> ") lines are not bullets.
-    bullets = [ln for ln in section_lines if ln.startswith("- ")]
     over = [ln for ln in bullets if len(ln) > CLAUDE_MD_GOTCHA_BULLET_CHARS_MAX]
     level = "ATTENTION" if over else "OK"
     rows.append((
         level,
         f"CLAUDE.md Gotchas bullets: {len(bullets)}, "
-        f"over {CLAUDE_MD_GOTCHA_BULLET_CHARS_MAX}: {len(over)}",
+        f"over {CLAUDE_MD_GOTCHA_BULLET_CHARS_MAX}: {len(over)}{scope}",
     ))
     if over:
         for b in sorted(over, key=len, reverse=True)[:5]:
@@ -195,6 +230,14 @@ def _claude_md_checks(root: Path) -> list[tuple[str, str]]:
             rows.append(("INFO", f"{len(b)} {preview}"))
 
     return rows
+
+
+def _rules_files(root: Path) -> list[Path]:
+    """The top-level .claude/rules/*.md FILES under root, sorted (none -> [])."""
+    rules_dir = root / CLAUDE_RULES_DIR
+    if not rules_dir.is_dir():
+        return []
+    return sorted(p for p in rules_dir.glob("*.md") if p.is_file())
 
 
 def _dir_size_bytes(path: Path) -> int:
