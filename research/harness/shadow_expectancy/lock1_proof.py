@@ -230,6 +230,8 @@ def main(argv=None) -> int:
                 raise ProofError(f"checkout {co} does not exist (the runner creates it)")
             if _inside(scratch, co):
                 raise ProofError(f"scratch {scratch} lies inside checkout {co}")
+            if _inside(co, scratch):     # both directions: the tool writes under scratch (SS-6)
+                raise ProofError(f"checkout {co} lies inside scratch {scratch}")
         if not live.is_file():
             raise ProofError(f"live DB {live} does not exist")
         if live.resolve() == (scratch / SNAPSHOT_NAME).resolve():

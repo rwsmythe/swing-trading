@@ -397,3 +397,24 @@ def test_relative_paths_are_resolved_before_any_child_runs(tmp_path, monkeypatch
         assert snapshot == (tmp_path / "s" / lp.SNAPSHOT_NAME).resolve()
         assert out_root.parent == (tmp_path / "s").resolve()
     assert {c for c, _, _ in seen} == {base.resolve(), head.resolve()}
+
+
+@pytest.mark.parametrize("side", ["base", "head"])
+def test_checkout_inside_scratch_is_refused(tmp_path, monkeypatch, capsys, side):
+    """Self-sweep SS-6: the overlap check ran one way only. A checkout under scratch shares the
+    tree the tool writes (a checkout AT `<scratch>/<side>` is that side's output root, and the
+    harness would write its run dir into it). Any checkout inside scratch is refused before any
+    snapshot, and the checkout is left as it was."""
+    scratch = tmp_path / "s"
+    cos = {}
+    for s in ("base", "head"):
+        co = (scratch if s == side else tmp_path) / s / f"co-{s}"
+        co.mkdir(parents=True)
+        (co / "SENTINEL").write_text(s, encoding="utf-8")
+        cos[s] = co
+    _patch_checkouts(monkeypatch)
+    _patch_runs(monkeypatch)
+    assert lp.main(_argv(_live_db(tmp_path / "live.db"), cos["base"], cos["head"], scratch)) == 2
+    assert "lies inside scratch" in capsys.readouterr().out
+    assert sorted(p.name for p in cos[side].iterdir()) == ["SENTINEL"]
+    assert not (scratch / lp.SNAPSHOT_NAME).exists()
