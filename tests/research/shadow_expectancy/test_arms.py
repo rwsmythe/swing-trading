@@ -251,6 +251,50 @@ def test_log_state_split(arms_all, tmp_path):
     assert {r.log_state for r in twin.rows} == {"LOG_EXTENDING"}
 
 
+def _seed_two_chain_tna(tmp_path, sibling_last_status):
+    """TNA run 90 (REAL bars) plus a LABELLED SYNTHETIC sibling detection in the same (run, ticker)
+    group: the same bars, pattern_class cup_with_handle, and its LAST bar's status replaced by
+    `sibling_last_status`. Neither live mixed group (RBRK, RNG; both run 204, a terminal `vcp`
+    canonical beside a `triggered_open` cup_with_handle / double_bottom_w sibling of equal
+    length; exec-r1/f1-groups.out) is in the fixture, so this is the L-RD-E1 synthetic in the real
+    row shape. Equal length, so the canonical is the lower id: TNA's own `expired` chain."""
+    rec = real_arms_rows.record("TNA")
+    conn = make_db(tmp_path)
+    ids = real_arms_rows.seed(conn, (rec,))
+    sib = insert_detection(conn, ticker="TNA", pipeline_run_id=ids["TNA"],
+                           pivot=rec["geometric_pivot"], data_asof_date=rec["data_asof_date"],
+                           detection_date=rec["detection_date"], pattern_class="cup_with_handle")
+    bars = rec["bars"]
+    for k, (d, o, h, lo, cl, v, prov, status, event, since) in enumerate(bars):
+        if k == len(bars) - 1:
+            status, event = sibling_last_status, None
+        insert_observation(conn, sib, d, o=o, h=h, l=lo, c=cl, status=status, event=event,
+                           sessions_since=since, v=v, provider=prov)
+    conn.close()
+    return tmp_path / "t.db"
+
+
+@pytest.mark.parametrize("sibling_last_status, want", [
+    ("triggered_open", "LOG_EXTENDING"),    # canonical terminal + a live sibling
+    ("expired", "LOG_TERMINATED"),          # both terminal (the twin)
+])
+def test_log_state_is_group_level_two_chain(tmp_path, sibling_last_status, want):
+    """L-RD-E1 (R1-1): LOG_TERMINATED only when EVERY chain in the (run, ticker) group is
+    terminal. The counterfactual is asserted: the canonical chain alone reads `expired` in both
+    cases, so a canonical-only rule labels both TERMINATED."""
+    db = _seed_two_chain_tna(tmp_path, sibling_last_status)
+    rs = _resolve_all(db)["TNA"]
+    assert rs.n_dets == 2 and rs.terminal == "priceable"
+    assert rs.chain_last_status == "expired"                  # the canonical chain's own status
+    assert rs.group_all_chains_terminal is (want == "LOG_TERMINATED")
+    art = run_arms(db_path=db, output_dir=tmp_path / "out")
+    assert {r.arm for r in art.rows} == {"A", "B", "C"}
+    assert {r.log_state for r in art.rows} == {want}
+    open_c = art.stats["open_split"]["C"][BW][">=60"]
+    assert open_c == ({"LOG_EXTENDING": 1, "LOG_TERMINATED": 0} if want == "LOG_EXTENDING"
+                      else {"LOG_EXTENDING": 0, "LOG_TERMINATED": 1})
+
+
 def test_paired_intersection_drops_by_reason(arms_all):
     ba = {(p["ticker"]) for p in arms_all.paired_rows if p["pair"] == "B-A"}
     cb = {(p["ticker"]) for p in arms_all.paired_rows if p["pair"] == "C-B"}

@@ -109,6 +109,12 @@ def test_arms_manifest_keys(written):
         assert "ruling8_minus1r_mean" in prim[scen]["all"]
     for pair in ("B-A", "C-B"):
         assert "ruling8_minus1r_mean" in m["paired"][pair]["Broad-watch baseline"]["all"]
+    # L-RD-E1 condition 2: the log-state rule in ONE line beside the open split (manifest + summary)
+    from research.harness.shadow_expectancy.arms import OPEN_SPLIT_RULE
+    assert m["open_split_rule"] == OPEN_SPLIT_RULE and len(OPEN_SPLIT_RULE.splitlines()) == 1
+    assert "EVERY" in OPEN_SPLIT_RULE and "LOG_EXTENDING" in OPEN_SPLIT_RULE
+    summary = (written.paths["dir"] / "arms_summary.md").read_text(encoding="ascii")
+    assert OPEN_SPLIT_RULE in summary
     # sorted keys, as the nightly manifest is written
     text = (written.paths["dir"] / "arms_manifest.json").read_text(encoding="ascii")
     assert text == json.dumps(m, indent=2, sort_keys=True) + "\n"

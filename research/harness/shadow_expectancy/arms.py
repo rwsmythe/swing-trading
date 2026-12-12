@@ -159,8 +159,15 @@ def depth_bucket(forward_sessions: int) -> str:
     raise ValueError(f"no depth bucket for {forward_sessions}")
 
 
-def _log_state(chain_last_status) -> str:
-    return "LOG_TERMINATED" if chain_last_status in c.LOG_TERMINAL_STATUSES else "LOG_EXTENDING"
+# L-RD-E1 condition 2: the rule, in ONE line, beside the open split (manifest and summary).
+OPEN_SPLIT_RULE = ("log_state: LOG_TERMINATED only when EVERY observation chain in the signal's "
+                   "(run, ticker) group has a terminal last status (" + ", ".join(
+                       sorted(c.LOG_TERMINAL_STATUSES)) + "); otherwise LOG_EXTENDING.")
+
+
+def _log_state(rs) -> str:
+    """L-RD-E1 (R1-1): group-level, never the canonical chain alone."""
+    return "LOG_TERMINATED" if rs.group_all_chains_terminal else "LOG_EXTENDING"
 
 
 def _mean_ci(values) -> dict:
@@ -204,7 +211,7 @@ def _arm_row(arm, rs, hyp, outcome: ArmOutcome) -> ArmRow:
         sim=sim, terminal=outcome.terminal, stop=sim.initial_stop,
         risk_per_share=sim.risk_per_share, holding_sessions=sim.holding_sessions,
         forward_sessions=fwd, depth_bucket=depth_bucket(fwd),
-        log_state=_log_state(rs.chain_last_status), exit_reason=sim.exit_reason,
+        log_state=_log_state(rs), exit_reason=sim.exit_reason,
         entry_fill=sim.entry_fill, entry_session=rs.entry_bar.session,
         mtm_r=mtm_r, mtm_r_favorable=mtm_fav, closed_only_r=co, closed_only_r_favorable=co_fav,
         entry_bar_stop_touched=sim.entry_bar_stop_touched,
@@ -478,6 +485,7 @@ def run_arms(*, db_path, output_dir, source=c.SOURCE,
                    "arm_policies": {arm: asdict(POLICIES[arm]) for arm in ARMS}},
         "funnel_by_arm": funnels, "scorecard_by_arm": scorecards,
         **stats,
+        "open_split_rule": OPEN_SPLIT_RULE,
         "l2_lock_preserved": True,
     }
     paths = _write_artifact(output_dir, iso, rows=rows, ledger=ledger, paired_rows=paired_rows,
@@ -584,6 +592,7 @@ def _summary_lines(m: dict) -> list[str]:
                     f"open_share={_num(e['open_share'])} exit_mix={_mix(e['exit_mix'])}")
     lines.append("")
     lines.append("## Open rows: LOG_EXTENDING / LOG_TERMINATED by depth bucket (RD 10 i)")
+    lines.append(f"  {OPEN_SPLIT_RULE}")
     for arm, by_hyp in sorted(m["open_split"].items()):
         for hyp, by_bucket in sorted(by_hyp.items()):
             cells = " ".join(f"[{b}] ext={v['LOG_EXTENDING']} term={v['LOG_TERMINATED']}"

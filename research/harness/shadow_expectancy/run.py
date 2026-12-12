@@ -57,7 +57,12 @@ class ResolvedSignal:
     clamp_events: tuple = ()      # non-empty only for signals that reached the clamp step
     canonical_detection_id: int | None = None
     detection_date: str | None = None
-    chain_last_status: str | None = None
+    chain_last_status: str | None = None   # the CANONICAL chain's last status
+    # L-RD-E1 (R1-1): True iff EVERY chain in the (run, ticker) group has a last status in
+    # LOG_TERMINAL_STATUSES (an empty chain is not terminal: it can still be observed). A sibling
+    # that is still observed can outgrow the canonical, so only the whole group is permanent.
+    # Read by the arms log_state only; run_harness never reads it (lock 1).
+    group_all_chains_terminal: bool | None = None
     entry_bar: object = None
     forward_bars: tuple = ()
     entry_bar_weak_close: bool = False
@@ -85,6 +90,8 @@ def resolve_signal(conn, *, pipeline_run_id, ticker, dets, registry) -> Resolved
         "canonical_detection_id": canonical_id,
         "detection_date": next(d.detection_date for d in dets if d.detection_id == canonical_id),
         "chain_last_status": canonical_chain[-1].status if canonical_chain else None,
+        "group_all_chains_terminal": all(
+            bool(ch) and ch[-1].status in c.LOG_TERMINAL_STATUSES for ch in chains.values()),
     }
 
     # join: candidate row absent -> no_candidate_join (decided HERE, not in collapse; 3.3).
