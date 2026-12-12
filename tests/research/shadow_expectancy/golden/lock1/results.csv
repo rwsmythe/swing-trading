@@ -1,0 +1,11 @@
+ticker,detection_date,run_id,hypothesis,bucket,realistic_r,favorable_r,exit_reason,open_at_horizon,entry_bar_ambiguous,entry_bar_weak_close
+GTX,2026-06-05,1,Broad-watch baseline,watch,-1.0000,-1.0000,initial_stop,False,True,True
+WULF,2026-06-05,2,Broad-watch baseline,watch,-1.0000,-1.0000,initial_stop,False,True,True
+TNA,2026-06-08,3,Broad-watch baseline,watch,-1.0000,-1.0000,initial_stop,False,True,True
+UNIT,2026-06-09,4,Broad-watch baseline,watch,-1.0000,-1.0000,initial_stop,False,True,False
+DINO,2026-06-09,5,Broad-watch baseline,watch,-1.0000,-1.0000,initial_stop,False,True,True
+TVTX,2026-06-12,6,Broad-watch baseline,watch,7.8397,7.9428,ma_close_below,False,True,False
+LTH,2026-06-16,7,Broad-watch baseline,watch,5.2849,5.2849,ma_close_below,False,True,True
+TLYS,2026-06-17,8,Broad-watch baseline,watch,-1.0000,-1.0000,initial_stop,False,True,True
+CXW,2026-07-22,10,Broad-watch baseline,watch,0.1411,0.1411,ma_close_below,False,True,True
+GTLB,2026-11-02,11,Broad-watch baseline,watch,-1.0000,-1.0000,initial_stop,False,True,True

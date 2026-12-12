@@ -25,7 +25,8 @@ class SignalOutcome:
     reason: str | None       # funnel reason for excluded/never_triggered/unattributed, else None
 
 
-def build_funnel(detection: DetectionLevel, *, signal_outcomes) -> dict:
+def build_funnel(detection: DetectionLevel, *, signal_outcomes,
+                 excluded_reasons=ATTRIBUTED_EXCLUDED_REASONS) -> dict:
     # C-review M1 + R3-M1: ONE `unattributed` bucket whose value is a per-reason breakdown. The
     # four PRE-/NON-attribution reasons (no_candidate_join, matched_no_hypothesis, multi_match,
     # inconsistent_detection_series) are COUNTERS inside it -- matched_no_hypothesis and
@@ -82,10 +83,10 @@ def build_funnel(detection: DetectionLevel, *, signal_outcomes) -> dict:
                     f"reason={o.reason!r} (hypothesis={o.hypothesis!r})")
             card["never_triggered"] += 1
         elif o.terminal == "excluded":  # Codex M5: post-attribution per-hypothesis exclusion
-            if o.reason not in ATTRIBUTED_EXCLUDED_REASONS:
+            if o.reason not in excluded_reasons:
                 raise ShadowExpectancyError(
                     "attributed excluded outcome requires a post-attribution exclusion reason "
-                    f"(one of {sorted(ATTRIBUTED_EXCLUDED_REASONS)}); got reason={o.reason!r} "
+                    f"(one of {sorted(excluded_reasons)}); got reason={o.reason!r} "
                     f"(hypothesis={o.hypothesis!r}) -- UNATTRIBUTED_REASONS are rejected here")
             card["excluded"][o.reason] += 1
         else:

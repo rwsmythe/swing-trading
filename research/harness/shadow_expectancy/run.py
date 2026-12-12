@@ -44,6 +44,174 @@ def _series_key(chain):
     return tuple((o.observation_date,) + _ohlc_tuple(o.ohlc_today_json) for o in chain)
 
 
+@dataclass(frozen=True)
+class ResolvedSignal:
+    """One (pipeline_run, ticker) signal resolved up to pricing (CHARC 15)."""
+    pipeline_run_id: int | None
+    ticker: str
+    n_dets: int
+    terminal: str                 # 'unattributed' | 'excluded' | 'never_triggered' | 'priceable'
+    reason: str | None            # the funnel reason for the first three; None when priceable
+    hyps: tuple = ()
+    candidate: object = None
+    clamp_events: tuple = ()      # non-empty only for signals that reached the clamp step
+    canonical_detection_id: int | None = None
+    detection_date: str | None = None
+    chain_last_status: str | None = None   # the CANONICAL chain's last status
+    # L-RD-E1 (R1-1): True iff EVERY chain in the (run, ticker) group has a last status in
+    # LOG_TERMINAL_STATUSES (an empty chain is not terminal: it can still be observed). A sibling
+    # that is still observed can outgrow the canonical, so only the whole group is permanent.
+    # Read by the arms log_state only; run_harness never reads it (lock 1).
+    group_all_chains_terminal: bool | None = None
+    entry_bar: object = None
+    forward_bars: tuple = ()
+    entry_bar_weak_close: bool = False
+
+
+def resolve_signal(conn, *, pipeline_run_id, ticker, dets, registry) -> ResolvedSignal:
+    """run_harness's per-signal resolution, in its order (collapse, join, attribute, missing
+    observations, clamp, validate, entry recompute, forward depth). Pure read of the log."""
+    base = {"pipeline_run_id": pipeline_run_id, "ticker": ticker, "n_dets": len(dets)}
+
+    # collapse = pure BAR-SOURCE choice (longest chain, tie low id); strict date-prefix gate.
+    views = []
+    chains = {}
+    for d in dets:
+        chain = io.read_observation_chain(conn, d.detection_id)
+        chains[d.detection_id] = chain
+        views.append(_DetView(d.detection_id, _series_key(chain)))
+    res = collapse_detections(views)
+    if res.exclusion_reason is not None:
+        # inconsistent_detection_series (substrate-integrity) -> unattributed bucket.
+        return ResolvedSignal(**base, terminal="unattributed", reason=res.exclusion_reason)
+    canonical_id = res.canonical.detection_id
+    canonical_chain = chains[canonical_id]
+    where = {
+        "canonical_detection_id": canonical_id,
+        "detection_date": next(d.detection_date for d in dets if d.detection_id == canonical_id),
+        "chain_last_status": canonical_chain[-1].status if canonical_chain else None,
+        "group_all_chains_terminal": all(
+            bool(ch) and ch[-1].status in c.LOG_TERMINAL_STATUSES for ch in chains.values()),
+    }
+
+    # join: candidate row absent -> no_candidate_join (decided HERE, not in collapse; 3.3).
+    candidate = io.resolve_candidate(conn, pipeline_run_id=pipeline_run_id, ticker=ticker)
+    if candidate is None:
+        return ResolvedSignal(**base, **where, terminal="unattributed",
+                              reason="no_candidate_join")
+
+    # attribute.
+    hyps = attribute_hypotheses(candidate, registry=registry)
+    if not hyps:
+        return ResolvedSignal(**base, **where, terminal="unattributed",
+                              reason="matched_no_hypothesis", candidate=candidate)
+    if len(hyps) > 1:
+        return ResolvedSignal(**base, **where, terminal="unattributed", reason="multi_match",
+                              candidate=candidate)
+    att = {**base, **where, "hyps": tuple(hyps), "candidate": candidate}
+
+    # canonical bar series (longest chain), date-ascending, parsed.
+    all_bars = [io.parse_bar(o.ohlc_today_json, session=o.observation_date)
+                for o in canonical_chain]
+
+    # zero frozen observations on the canonical chain -> missing_observations (per-hypothesis;
+    # the reason reserved in ATTRIBUTED_EXCLUDED_REASONS for exactly this). Checked BEFORE
+    # validate/recompute: with no bars there is nothing to price and nothing that justifies
+    # calling the signal `never_triggered` -- routing an attributed zero-observation signal to
+    # never_triggered would silently seat a phantom 0R non-trigger in the scorecard
+    # denominator (a honesty bug; Codex executing-review R1-major). Precedence note: an empty
+    # chain is classified as a data-DEPTH fault here even if the pivot is also null/<=0; with
+    # no bars the depth fault is the primary, more-informative classification.
+    if not all_bars:
+        return ResolvedSignal(**att, terminal="excluded", reason="missing_observations")
+
+    # 19-D reader-side epsilon clamp (brief 2b): widen sub-threshold OHLC shape violations
+    # BEFORE validation so a sub-cent ragged bar no longer excludes the whole signal. The
+    # immutable log is untouched -- this mutates only the in-memory canonical chain. Applied
+    # AFTER collapse (collapse compares verbatim log OHLC via _series_key), so dedup / canonical
+    # choice are unaffected.
+    all_bars, clamp_events = clamp_ragged_bars(all_bars, max_pct=c.OHLC_CLAMP_MAX_PCT)
+    att["clamp_events"] = tuple(clamp_events)
+
+    # validate BEFORE the recompute (Codex M5 order): a null/<=0 pivot is caught as
+    # no_candidate_pivot before the recompute dereferences it; bad frozen bars -> invalid_ohlc.
+    # Both route PER-HYPOTHESIS (post-attribution), in ATTRIBUTED_EXCLUDED_REASONS.
+    reason = validate_signal(pivot=candidate.pivot, bars=all_bars)
+    if reason is not None:
+        return ResolvedSignal(**att, terminal="excluded", reason=reason)
+
+    # entry RECOMPUTE (spec 2.1): first canonical bar whose high >= candidate.pivot.
+    entry_idx = next((i for i, b in enumerate(all_bars)
+                      if b.high >= candidate.pivot), None)
+    if entry_idx is None:
+        return ResolvedSignal(**att, terminal="never_triggered", reason="never_triggered")
+    if entry_idx == len(all_bars) - 1:
+        # zero-forward-depth (Codex R1-#3): trigger on the last bar -> forward_bars empty.
+        # Exclude per-hypothesis; do NOT call simulate (it would fabricate a 0R MTM).
+        return ResolvedSignal(**att, terminal="excluded", reason="insufficient_forward_depth")
+
+    entry_bar = all_bars[entry_idx]
+    return ResolvedSignal(
+        **att, terminal="priceable", reason=None, entry_bar=entry_bar,
+        forward_bars=tuple(all_bars[entry_idx + 1:]),
+        entry_bar_weak_close=entry_bar.close < candidate.pivot)   # 2.2 annotation only
+
+
+def _signal_groups(conn, *, source, only):
+    """The detections and their (pipeline_run_id, ticker) signal groups, in run_harness's order
+    (CHARC 15: the grouping is shared with the arms run, never copied)."""
+    detections = io.list_pipeline_detections(conn, source=source)
+    # Codex R1-M2: apply the --only ticker filter UP FRONT so total_detections,
+    # unique_signals, and collapsed_duplicate all derive from the same filtered set
+    # (the detection-level funnel must reconcile under --only too).
+    if only:
+        detections = [d for d in detections if d.ticker in only]
+
+    # group detections by (pipeline_run_id, ticker).
+    groups: dict[tuple, list] = defaultdict(list)
+    for d in detections:
+        groups[(d.pipeline_run_id, d.ticker)].append(d)
+    return detections, sorted(groups.items(), key=lambda kv: (kv[0][0] or -1, kv[0][1]))
+
+
+def _sim_params(*, partial_session_n, breakeven_r, horizon_sessions) -> SimParams:
+    """The arm-A SimParams run_harness prices with (CHARC 15: shared with the arms run)."""
+    return SimParams(
+        initial_shares=c.INITIAL_SHARES, partial_session_n=partial_session_n,
+        partial_pct=c.PARTIAL_PCT, breakeven_r_trigger=breakeven_r,
+        maturity_fast_ma_r=c.MATURITY_FAST_MA_R, ma_fast_period=c.MA_FAST_PERIOD,
+        ma_slow_period=c.MA_SLOW_PERIOD, horizon_sessions=horizon_sessions,
+        risk_floor_adr_ratio=c.RISK_FLOOR_ADR_RATIO)
+
+
+def _results_row(*, ticker, detection_date, run_id, hypothesis, bucket, sim,
+                 entry_bar_weak_close) -> dict:
+    """One results.csv row (CHARC 15: shared with the arms run; the formatting is lock 1's)."""
+    return {
+        "ticker": ticker, "detection_date": detection_date,
+        "run_id": run_id, "hypothesis": hypothesis,
+        "bucket": bucket,
+        "realistic_r": f"{sim.realized_r['realistic']:.4f}",
+        "favorable_r": f"{sim.realized_r['favorable_reprice']:.4f}",
+        "exit_reason": sim.exit_reason,
+        "open_at_horizon": str(sim.open_at_horizon),
+        "entry_bar_ambiguous": str(sim.entry_bar_ambiguous),
+        "entry_bar_weak_close": str(entry_bar_weak_close)}
+
+
+def _ledger_row(*, ticker, hypothesis, sim, leg) -> dict:
+    """One per_session.csv row for one leg (CHARC 15 / Codex R1-4: shared with the arms run, which
+    adds only its `arm` column; the formatting is lock 1's)."""
+    fav = (sim.terminal_fill["favorable_reprice"]
+           if (sim.terminal_fill is not None and leg.action == "exit")
+           else leg.price)
+    return {"ticker": ticker, "hypothesis": hypothesis,
+            "action": leg.action, "qty": f"{leg.qty:.4f}",
+            "price": f"{leg.price:.4f}",
+            "price_favorable": f"{fav:.4f}",
+            "session": leg.session}
+
+
 def run_harness(*, db_path, output_dir, source=c.SOURCE,
                 partial_session_n=c.PARTIAL_SESSION_N,
                 breakeven_r=c.BREAKEVEN_R_TRIGGER,
@@ -56,17 +224,7 @@ def run_harness(*, db_path, output_dir, source=c.SOURCE,
     # reintroduced (it is the per-pattern geometry this correction abandons).
     conn = io.open_ro(db_path)
     registry = list_hypotheses(conn, status_filter="active")
-    detections = io.list_pipeline_detections(conn, source=source)
-    # Codex R1-M2: apply the --only ticker filter UP FRONT so total_detections,
-    # unique_signals, and collapsed_duplicate all derive from the same filtered set
-    # (the detection-level funnel must reconcile under --only too).
-    if only:
-        detections = [d for d in detections if d.ticker in only]
-
-    # group detections by (pipeline_run_id, ticker).
-    groups: dict[tuple, list] = defaultdict(list)
-    for d in detections:
-        groups[(d.pipeline_run_id, d.ticker)].append(d)
+    detections, signal_groups = _signal_groups(conn, source=source, only=only)
 
     iso = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     run_dir = Path(output_dir) / f"shadow-expectancy-{iso}"
@@ -82,94 +240,34 @@ def run_harness(*, db_path, output_dir, source=c.SOURCE,
     clamped_bars: dict[tuple, float] = {}   # (ticker, session) -> clamp_pct (DISTINCT clamped bars)
     clamped_events_total = 0                # every clamp operation (signal-weighted inflow)
 
-    params = SimParams(
-        initial_shares=c.INITIAL_SHARES, partial_session_n=partial_session_n,
-        partial_pct=c.PARTIAL_PCT, breakeven_r_trigger=breakeven_r,
-        maturity_fast_ma_r=c.MATURITY_FAST_MA_R, ma_fast_period=c.MA_FAST_PERIOD,
-        ma_slow_period=c.MA_SLOW_PERIOD, horizon_sessions=horizon_sessions,
-        risk_floor_adr_ratio=c.RISK_FLOOR_ADR_RATIO)
+    params = _sim_params(partial_session_n=partial_session_n, breakeven_r=breakeven_r,
+                         horizon_sessions=horizon_sessions)
 
-    for (pipeline_run_id, ticker), dets in sorted(groups.items(),
-                                                  key=lambda kv: (kv[0][0] or -1, kv[0][1])):
+    for (pipeline_run_id, ticker), dets in signal_groups:
         unique_signals += 1
         # every group collapses len(dets) detections to ONE signal -> len(dets) - 1 duplicates,
         # REGARDLESS of the terminal path (preserves total == unique + collapsed). Counted once
         # here so excluded/unattributed multi-detection groups reconcile too (Codex R1-M3).
         collapsed_duplicate += len(dets) - 1
 
-        # collapse = pure BAR-SOURCE choice (longest chain, tie low id); strict date-prefix gate.
-        views = []
-        chains = {}
-        for d in dets:
-            chain = io.read_observation_chain(conn, d.detection_id)
-            chains[d.detection_id] = chain
-            views.append(_DetView(d.detection_id, _series_key(chain)))
-        res = collapse_detections(views)
-        if res.exclusion_reason is not None:
-            # inconsistent_detection_series (substrate-integrity) -> unattributed bucket.
-            signal_outcomes.append(
-                SignalOutcome(None, "unattributed", res.exclusion_reason))
-            continue
-
-        # join: candidate row absent -> no_candidate_join (decided HERE, not in collapse; 3.3).
-        candidate = io.resolve_candidate(conn, pipeline_run_id=pipeline_run_id, ticker=ticker)
-        if candidate is None:
-            signal_outcomes.append(
-                SignalOutcome(None, "unattributed", "no_candidate_join"))
-            continue
-
-        # attribute.
-        hyps = attribute_hypotheses(candidate, registry=registry)
-        if not hyps:
-            signal_outcomes.append(
-                SignalOutcome(None, "unattributed", "matched_no_hypothesis"))
-            continue
-        if len(hyps) > 1:
-            signal_outcomes.append(
-                SignalOutcome(None, "unattributed", "multi_match"))
-            continue
-
-        # canonical bar series (longest chain), date-ascending, parsed.
-        canonical_chain = chains[res.canonical.detection_id]
-        all_bars = [io.parse_bar(o.ohlc_today_json, session=o.observation_date)
-                    for o in canonical_chain]
-
-        # zero frozen observations on the canonical chain -> missing_observations (per-hypothesis;
-        # the reason reserved in ATTRIBUTED_EXCLUDED_REASONS for exactly this). Checked BEFORE
-        # validate/recompute: with no bars there is nothing to price and nothing that justifies
-        # calling the signal `never_triggered` -- routing an attributed zero-observation signal to
-        # never_triggered would silently seat a phantom 0R non-trigger in the scorecard
-        # denominator (a honesty bug; Codex executing-review R1-major). Precedence note: an empty
-        # chain is classified as a data-DEPTH fault here even if the pivot is also null/<=0; with
-        # no bars the depth fault is the primary, more-informative classification.
-        if not all_bars:
-            for h in hyps:
-                signal_outcomes.append(SignalOutcome(h, "excluded", "missing_observations"))
-            continue
-
-        # 19-D reader-side epsilon clamp (brief 2b): widen sub-threshold OHLC shape violations
-        # BEFORE validation so a sub-cent ragged bar no longer excludes the whole signal. The
-        # immutable log is untouched -- this mutates only the in-memory canonical chain. Applied
-        # AFTER collapse (collapse compares verbatim log OHLC via _series_key), so dedup / canonical
-        # choice are unaffected.
-        all_bars, clamp_events = clamp_ragged_bars(all_bars, max_pct=c.OHLC_CLAMP_MAX_PCT)
-        clamped_events_total += len(clamp_events)          # signal-weighted (not deduped)
-        for ev in clamp_events:
+        # CHARC 15: the per-signal resolution (collapse, join, attribute, clamp, validate, entry
+        # recompute) is resolve_signal, shared with the arms orchestration -- ONE path.
+        rs = resolve_signal(conn, pipeline_run_id=pipeline_run_id, ticker=ticker, dets=dets,
+                            registry=registry)
+        # clamp accounting: exactly the signals that reached the clamp step (after the
+        # missing-observations check); clamp_events is empty for every earlier terminal.
+        clamped_events_total += len(rs.clamp_events)          # signal-weighted (not deduped)
+        for ev in rs.clamp_events:
             clamped_bars.setdefault((ticker, ev.session), ev.clamp_pct)   # distinct bar
-
-        # validate BEFORE the recompute (Codex M5 order): a null/<=0 pivot is caught as
-        # no_candidate_pivot before the recompute dereferences it; bad frozen bars -> invalid_ohlc.
-        # Both route PER-HYPOTHESIS (post-attribution), in ATTRIBUTED_EXCLUDED_REASONS.
-        reason = validate_signal(pivot=candidate.pivot, bars=all_bars)
-        if reason is not None:
-            for h in hyps:
-                signal_outcomes.append(SignalOutcome(h, "excluded", reason))
+        if rs.terminal == "unattributed":
+            signal_outcomes.append(SignalOutcome(None, "unattributed", rs.reason))
             continue
-
-        # entry RECOMPUTE (spec 2.1): first canonical bar whose high >= candidate.pivot.
-        entry_idx = next((i for i, b in enumerate(all_bars)
-                          if b.high >= candidate.pivot), None)
-        if entry_idx is None:
+        hyps = list(rs.hyps)
+        if rs.terminal == "excluded":
+            for h in hyps:
+                signal_outcomes.append(SignalOutcome(h, "excluded", rs.reason))
+            continue
+        if rs.terminal == "never_triggered":
             # no forward bar reaches the screening pivot -> never_triggered (attributed terminal;
             # contributes 0R to per-signal expectancy; D11). Emit a non-triggered ShadowTrade so
             # the scorecard denominator matches the funnel's never_triggered count.
@@ -182,17 +280,11 @@ def run_harness(*, db_path, output_dir, source=c.SOURCE,
                     holding_sessions=0, censoring_scenarios=None,
                     entry_bar_weak_close=False))
             continue
-        if entry_idx == len(all_bars) - 1:
-            # zero-forward-depth (Codex R1-#3): trigger on the last bar -> forward_bars empty.
-            # Exclude per-hypothesis; do NOT call simulate (it would fabricate a 0R MTM).
-            for h in hyps:
-                signal_outcomes.append(
-                    SignalOutcome(h, "excluded", "insufficient_forward_depth"))
-            continue
 
-        entry_bar = all_bars[entry_idx]
-        forward_bars = all_bars[entry_idx + 1:]
-        entry_bar_weak_close = entry_bar.close < candidate.pivot   # 2.2 annotation only
+        candidate = rs.candidate
+        entry_bar = rs.entry_bar
+        forward_bars = list(rs.forward_bars)
+        entry_bar_weak_close = rs.entry_bar_weak_close   # 2.2 annotation only
 
         sim = simulate(pivot=candidate.pivot, entry_bar=entry_bar,
                        forward_bars=forward_bars, params=params,
@@ -202,8 +294,7 @@ def run_harness(*, db_path, output_dir, source=c.SOURCE,
                 signal_outcomes.append(SignalOutcome(h, "excluded", "degenerate_risk"))
             continue
         terminal = "open_at_horizon" if sim.open_at_horizon else "closed"
-        detection_date = next(d.detection_date for d in dets
-                              if d.detection_id == res.canonical.detection_id)
+        detection_date = rs.detection_date
         for h in hyps:
             signal_outcomes.append(SignalOutcome(h, terminal, None))
             shadow_trades.append(ShadowTrade(
@@ -213,25 +304,12 @@ def run_harness(*, db_path, output_dir, source=c.SOURCE,
                 holding_sessions=sim.holding_sessions,
                 censoring_scenarios=sim.censoring_scenarios,
                 entry_bar_weak_close=entry_bar_weak_close))
-            results_rows.append({
-                "ticker": ticker, "detection_date": detection_date,
-                "run_id": pipeline_run_id, "hypothesis": h,
-                "bucket": candidate.bucket,
-                "realistic_r": f"{sim.realized_r['realistic']:.4f}",
-                "favorable_r": f"{sim.realized_r['favorable_reprice']:.4f}",
-                "exit_reason": sim.exit_reason,
-                "open_at_horizon": str(sim.open_at_horizon),
-                "entry_bar_ambiguous": str(sim.entry_bar_ambiguous),
-                "entry_bar_weak_close": str(entry_bar_weak_close)})
+            results_rows.append(_results_row(
+                ticker=ticker, detection_date=detection_date, run_id=pipeline_run_id,
+                hypothesis=h, bucket=candidate.bucket, sim=sim,
+                entry_bar_weak_close=entry_bar_weak_close))
             for leg in sim.legs:
-                fav = (sim.terminal_fill["favorable_reprice"]
-                       if (sim.terminal_fill is not None and leg.action == "exit")
-                       else leg.price)
-                ledger_rows.append({"ticker": ticker, "hypothesis": h,
-                                    "action": leg.action, "qty": f"{leg.qty:.4f}",
-                                    "price": f"{leg.price:.4f}",
-                                    "price_favorable": f"{fav:.4f}",
-                                    "session": leg.session})
+                ledger_rows.append(_ledger_row(ticker=ticker, hypothesis=h, sim=sim, leg=leg))
 
     funnel = build_funnel(
         DetectionLevel(total_detections, collapsed_duplicate, unique_signals),
@@ -341,16 +419,33 @@ def _summary_lines(funnel, scorecard, clamp_summary) -> list[str]:
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="shadow-expectancy")
     p.add_argument("--db", dest="db_path", type=Path, required=True)
-    p.add_argument("--output-dir", type=Path, default=Path("exports/research"))
+    # default None: resolved to exports/research on the flag-OFF path only (D43, CHARC 13).
+    p.add_argument("--output-dir", type=Path, default=None)
     p.add_argument("--source", type=str, default=c.SOURCE)
     p.add_argument("--partial-session-n", type=int, default=c.PARTIAL_SESSION_N)
     p.add_argument("--breakeven-r", type=float, default=c.BREAKEVEN_R_TRIGGER)
     p.add_argument("--horizon-sessions", type=int, default=c.HORIZON_SESSIONS)
     p.add_argument("--only", type=str, default=None)
+    # Shadow arms (arc 1): on demand, OFF by default; writes shadow-arms-<iso>/ and never the
+    # four nightly files (brief 1.1, 1.2).
+    p.add_argument("--arms", action="store_true", default=False)
     a = p.parse_args(argv)
     only = tuple(s.strip() for s in a.only.split(",") if s.strip()) if a.only else None
+    if a.arms:
+        if a.output_dir is None:
+            p.error("--arms requires --output-dir (an arms run never writes to the default "
+                    "exports/research)")
+        from research.harness.shadow_expectancy.arms import run_arms  # arms imports run
+        art = run_arms(db_path=a.db_path, output_dir=a.output_dir, source=a.source,
+                       partial_session_n=a.partial_session_n, breakeven_r=a.breakeven_r,
+                       horizon_sessions=a.horizon_sessions, only=only)
+        for name, path in art.paths.items():
+            if name != "dir":
+                print(f"{name + ':':<22}{path}")
+        return 0
+    output_dir = a.output_dir if a.output_dir is not None else Path("exports/research")
     results, per_session, summary, manifest = run_harness(
-        db_path=a.db_path, output_dir=a.output_dir, source=a.source,
+        db_path=a.db_path, output_dir=output_dir, source=a.source,
         partial_session_n=a.partial_session_n, breakeven_r=a.breakeven_r,
         horizon_sessions=a.horizon_sessions, only=only)
     print(f"results.csv:     {results}")
