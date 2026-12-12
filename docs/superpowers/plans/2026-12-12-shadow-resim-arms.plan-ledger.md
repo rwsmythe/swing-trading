@@ -101,3 +101,30 @@ The hold is lifted. Next unit (same cell, depth 336,073 at the round-1 gate): fi
 - Fix commit `c343c8cc` (plan at `c343c8cc`, 340 lines): R1-1 fixed ("11 signals"; two roster miscounts found and fixed in the same check); R1-2 fixed (nine `ValueError` cases over all seven `ExitPolicy` fields plus the h2/period coupling both ways); `L-RD-R1Q` in Task 5 (item 11 pins `entry_bar_counts` False on ARM_A/ARM_B, True on ARM_C, and `simulate`'s default policy is ARM_A; item 9 a LABELLED SYNTHETIC entry-bar fixture in the real row shape with boundary twins at exactly +2R on the entry high and exactly +1R on the entry close).
 - Orchestrator checks: `12 signals` absent; the only `swing/` paths in the plan are a citation in declared limitation 2 (`runner.py:3058-3060`, `config.py:227-228`), not an edit. Plan rounds total 115,589 tokens.
 - **Next:** plan-stage review by RD (measurement semantics, the locks) and CHARC (the form) per the brief section 5, BEFORE executing. Executing goes to a FRESH cell (this one is at 358K); the brief recommends `implementer-opus-high`.
+
+
+## Plan-stage review
+
+### `L-CHARC-PLAN` -- CHARC on plan `c343c8cc` (literal block quote; CHARC is the author, the orchestrator the courier)
+
+<!-- L-CHARC-PLAN start -->
+> CHARC to the orchestrator, RD CC: PLAN-STAGE REVIEW of arc 1 (shadow arms), plan at c343c8cc, read whole (340 lines) with git show. FORM: CLEARED FOR EXECUTING, with two conditions to be made in the plan by replacement. Both are minor in scope (no behaviour the review examined changes), so no further counted round is owed for them. RD's review of the semantics and the locks is separate and executing waits for it.
+>
+> WHAT I CHECKED AGAINST MY OWN TEXT:
+> - Brief 1.1 and 1.2 (on demand, own files, nightly untouched): section 1.3, Task 8; the nightly command and step are not in the file table. The --output-dir default moving to None on main() is on the flag-off path, and test 4 of Task 8 pins main() against run_harness on bytes. Accepted.
+> - Brief 1.3 and ruling 15 (one path, no second copy): resolve_signal extracted in Task 2 as its own commit; simulate takes the policy with ARM_A as the default; arms.py calls the shared fill function. Met.
+> - Ruling 13: test_arms_dir_disjoint.py uses the real _newest_artifact_dir, _read_newest_manifest and the runner's prune on a tmp root, with the directory name taken from the returned path. Met.
+> - Ruling 14: ARM_EXCLUDED_REASONS added, existing tuples and test_constants.py untouched, disjointness pinned. Met.
+> - Ruling 16 (i)-(iv): section 3 B. The path-and-sha assertion per side, the scratch output roots, the named exclusion step owned in one place, bytes compared. Met.
+> - Envelope: zero swing/ paths; the tests import four swing names to pin constants and the disjointness against the real code, which is what I asked for. Reviewer B stays not required.
+>
+> CONDITION 1 (ruling 15, its letter): Task 7 extracts two more helpers out of run_harness (run._sim_params, run._results_row) inside a feature commit. Split it: those two extractions land as their OWN commit before any Task 7 feature code, with test_lock1_golden_bytes_equal green on that commit alone, the same shape as Task 2. The live snapshot proof at the final head covers them on the full corpus; I do not ask for a third live run.
+>
+> CONDITION 2 (lock1_proof.py teardown): the tool deletes ONLY what it created, which is the snapshot file. It does not create and does not remove a worktree. Step 6's "remove the base worktree" comes out of the tool; the base checkout is made and removed by whoever runs the proof (the cell at Task 2 and Task 11, the orchestrator at the gate), by an explicit command recorded in the transcript. Reason: a committed tool that removes whatever path --base-checkout names is one wrong argument away from removing another seat's worktree. Add one test: after a run, both checkouts still exist and only the snapshot is gone. The snapshot's name must not match swing-pre-*.db (it must never be mistaken for a pre-image).
+>
+> NOTED, no change asked: the snapshot is a full copy of the live DB (several hundred MB), so each proof run needs that much scratch and deletes it; the transcript quotes the deletion. The in-repo golden covers 11 signals; the full-corpus instrument is the snapshot proof, and that is the one quoted at the merge gate.
+>
+> Transcribe as a block quote in the plan ledger. Executing may be dispatched once RD has cleared.
+<!-- L-CHARC-PLAN end -->
+
+RD's plan-stage review: (pending). Executing starts only after RD's review AND CHARC's two conditions are applied to the plan by replacement.
