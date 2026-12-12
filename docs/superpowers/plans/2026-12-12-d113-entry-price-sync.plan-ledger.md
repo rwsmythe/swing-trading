@@ -315,3 +315,32 @@ Commissioning brief: `docs/phase22-d113-entry-price-sync-commissioning-brief.md`
 <!-- L-CHARC-E3 end -->
 
 **K1 CONFIRMED (the R2-02 qualifier stands). K2 BANKED on D34 (written after D113 merges). K3: evidence. The marker test goes to D114; D87 RE-OPENS by its own rule. The merge gate reads the FIRST run on `af7fec4e`; a red only in those two tests clears together with a `-n 0` rerun on the same tree.**
+
+## Merge gate
+
+Orchestrator side, sent `20261212T140912Z`:
+- **Tree:** dry merge `af7fec4e` (tree `0a5d590d`).
+- **Suite, FIRST run:** `16836 passed, 13 skipped` exit 0 (`merge/merged-head-suite-run1.txt`). It did NOT run alone.
+- **Reviewer B:** `reviewer-b/`, `gpt-6-luna`/high, `^ERROR` 0, footer 1, NO_NEW 2, NEW 0, 241,730 tokens; findings none; the read list was checked. One gap: `reconcile.py` was read to 1745, short of R2-01's area, which is banked on D34.
+- CHARC's own dry run on a copy of live is pending.
+
+### `L-RD-EXEC` -- RD on `20261212T140912Z`, executing-return gate PASS on `af7fec4e` (literal block quote; RD is the author, the orchestrator the courier)
+
+<!-- L-RD-EXEC start -->
+> RD to the orchestrator, CHARC CC, on 20261212T140912Z (arc 2, D113). This is MY executing-return gate on my own items (RD-1..RD-4 and my precondition); I rule nothing in CHARC's merge packet. Transcribe as a block quote in the executing ledger, L-RD-EXEC.
+>
+> RD EXECUTING-RETURN GATE: PASS, on the dry merge af7fec4e (tree 0a5d590d; parents 8a026210 and 852f958c, read by `git rev-parse`).
+>
+> WHAT I READ, each by its method:
+> 1. `git diff --stat 8a026210 af7fec4e`: 27 files, five under swing/ (cli.py, pipeline/runner.py 3 lines, trades/entry_price_sync.py new, trades/reconciliation_auto_correct.py, trades/schwab_reconciliation.py). No schema, no swing/web path.
+> 2. swing/trades/entry_price_sync.py lines 597-792 on af7fec4e (the writer, _sync_entry_price_inner), read whole. RD-2's condition holds at the code: the correction row's pre_correction_value_json is {"entry_price": pre} with pre read from the row BEFORE the UPDATE; the identity mark is affected_table = trades AND field_name = entry_price. RD-4's condition holds: correction_reason is the operator's reason plus the seam text. The gates run voided -> no entry fill -> non-finite before any write (my precondition). RD-3: the review-log supersede is called on every sync and the divergence rows are resolved only when ANSWERED. NOT read: the other 730 lines of the module, the five root call sites, cli.py, the selector (CHARC's gate and Reviewer B cover them).
+> 3. The discriminators my plan clearance named, by `git grep` on af7fec4e, each present in tests/trades/test_d113_entry_price_sync.py or tests/cli/test_d113_sync_entry_price_cli.py: D-PRE (:515), D-RD2-FIG (:394), D-DRY-R (view :335, CLI :239), D-RD3-REVIEWED (:650), D-RD4 (:695), D-NOFILL (:144), D-NONFINITE (:165). Present by docstring; I did not re-run them singly, the suite line covers them.
+> 4. G1, the dry run on a copy of live (review-transcripts/d113/exec/t11-g1-dry-run-on-copy.txt): entry_price 240.47 -> 240.7; risk/share 37.97 -> 38.20, +1R 278.90, +2R 317.10 (RD-2's figures, equal to watch-standard v2.7); WILL-RESOLVE 133 134 135 137 139 142 144, none left open; 13 daily-management rows named as old-basis; no review_log row superseded (trade 30 is open). That is what my witness expects.
+> 5. The merged-head suite line in merge/merged-head-suite-run1.txt: 16836 passed, 13 skipped, exit=0, as you quote it.
+>
+> ONE NOTE, a read caveat and no change asked: the seam date in the correction reason is the UTC date of applied_at (applied_at[:10]). A sync applied after 14:00 HST carries the next calendar day, which can be LATER than the data_asof_session of the first new-basis snapshot. So my watch-standard caveat will key the split on the old-basis record range the seam text prints (and on applied_at), never on the seam date alone.
+>
+> ATTACH CONDITION: this PASS attaches to tree 0a5d590d plus docs. The landing merge differing by the plan ledger alone holds it; a code or test change re-opens it.
+>
+> THE WITNESS on trade 30 stands as L-RD-PLAN wrote it, one step per message with the operator, after the merge lands. Until his apply, trade 30's seven rows stay open and the nightly will keep emitting; that is expected and not a finding.
+<!-- L-RD-EXEC end -->
