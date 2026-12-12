@@ -496,3 +496,38 @@ From 2026-12-10 to A's merge the operator was asked to record every trade on the
 - Read #6 in December: QUARTERLY + T10 (ETF composition), and the first expectancy look at the widened eras. Every H2 number split by the five lines AND by management.
 - The first risk-flagged A+ fire witness.
 - Carried, not checked: the recorded stop on trades 29, 30 and 31 against each fire row's `initial_stop`; trade 30's row entry price (240.47) against the reconciled 240.70 in v2.7.
+
+## Version 2.10 — 2026-12-12 (THE H2 MANAGEMENT RULE IS RETIRED: H2 trades return to the ordinary advisories)
+
+**RD-authored 2026-12-12 on the operator's word, verbatim: "Return the H2 trades to the ordinary advisories". SUPPLEMENTS v2.9. It RETIRES v2.7's "The H2 management rule" (items 1 to 5, including the time-stop exemption) from the first session after the word, Monday 2026-12-14. v2.7's text stays above as the record of what governed 2026-12-02 .. 2026-12-12; it binds nothing from here.** Nothing else in v2.6 to v2.9 changes: the H2 read rule, the entry-refusal rule and the resting hyp-rec order convention stand.
+
+### What changed
+
+- **From 2026-12-14 a trade carrying the H2 label is managed by the same advisories as any other trade** (`swing/trades/advisory.py:compute_all_suggestions`): breakeven at +1R, the 10MA and 20MA trails, the close-below-MA exits, the time stop (more than 10 calendar days open under +0.5R), the trims. A sale on one of them is NOT a deviation. No advisory code or text changed; the rule was a read convention and its retirement is one.
+- **Why (the evidence, not a decision by the read):** `research/studies/2026-12-12-shadow-arms-read/` (commit `c37785ea`). On broad-watch at 60 or more forward bars the rule's arm (C) minus the ordinary ruleset on the same candidate stop (B) is -0.275R [-0.330, -0.220], n 646, 131 names; on the H2 arm -0.344 [-0.703, +0.014], n 12; on signals failing `proximity_20ma` (exploratory) -0.280 [-0.381, -0.179]. Every row at 30 or more bars is a pre-D84 detection. No arm is positive. The rule was my recommendation of 2026-12-02; the evidence contradicts it and I recommended its retirement.
+- **The what-if path ends.** v2.7 kept each H2 trade on a full path to its initial stop or its +2R trail so the ignored signals could be replayed. From 12-14 an H2 trade may close on an ordinary advisory, so that path exists only for 2026-12-02 .. 2026-12-12. The replay was never built and is not owed.
+- **Arm B is the shadow engine's ordinary ruleset, not the dashboard's advisory list.** How closely an operator acting on the advisories reproduces arm B is NOT measured; the trail-doctrine contradiction (`rd-state` section 5) is still open.
+
+### The management split, THREE groups (binding on every H2 read from here; replaces v2.9's two)
+
+1. **Trailed from the first days:** 14 BULZ, 21 LQDA, 22 ORKA (all closed).
+2. **Held on the initial stop to its exit:** 26 NRIX (closed, manual exit 09-17).
+3. **Held under the v2.7 rule, then ordinary advisories from 2026-12-14:** 29 SG, 30 SN, 31 MGNI (all open). No stop moved on any of the three through 12-11 (`trades.current_stop` = `initial_stop`: 8.98, 202.50, 24.49). A read of group 3 states each trade's R at the seam beside its exit R.
+
+A new H2 trade entered from 2026-12-14 is managed on the ordinary advisories from entry and reads with group 1's kind; the read names it separately until there are enough to pool.
+
+### The three open trades at the seam (read by me 2026-12-12, live DB `mode=ro` schema 44 and the price archive; closes are 2026-12-11)
+
+| trade | entry | stop | close | open R | best R | days open at 12-14 | SMA10 | SMA20 | SMA50 |
+|---|---|---|---|---|---|---|---|---|---|
+| 29 SG | 11.95 | 8.98 | 13.15 | +0.40 | +0.86 | 38 | 13.40 | 12.76 | 11.53 |
+| 30 SN | 240.70 | 202.50 | 241.23 | +0.01 | +0.76 | 12 | 250.90 | 238.11 | 215.82 |
+| 31 MGNI | 31.26 | 24.49 | 31.15 | -0.02 | +0.06 | 4 | 29.54 | 28.35 | 26.08 |
+
+- R and best R are the daily-management rows of 12-11 (`open_R_effective`, `open_MFE_R_to_date`). The moving averages are MY computation on the archive's closes (the 21-bar mean reproduces the rows' `trail_MA_candidate_price` on all three); they are not a read of the rendered dashboard.
+- **What the ordinary advisories compute to on those values, by the code's conditions:** SG and SN each closed BELOW the 10MA (`exit_below_10ma`), each meets the time stop (38 and 12 days, under +0.5R), and each sits above its 20MA with a `trail_20ma` proposal above its stop (about 12.73 and 237.40). MGNI is above all three averages; `trail_10ma` and `trail_20ma` propose about 29.46 and 28.27 against a stop of 24.49. Monday's dashboard is the authority for what is shown.
+
+### Reads owed (standing)
+
+- The January read (#7) reports the H2 management split in three groups and, for 29, 30 and 31, the seam R beside any exit.
+- v2.9's standing reads are unchanged.
