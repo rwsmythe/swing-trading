@@ -260,3 +260,35 @@ Commissioning brief: `docs/phase22-d113-entry-price-sync-commissioning-brief.md`
 <!-- L-CHARC-E2 end -->
 
 **K1 (a): accepted as a declared limitation, with two conditions (see the quote). K2 CONFIRMED.** Both are for the successor's fix unit.
+
+## Fix unit (R1-01, R1-02, L-CHARC-E2 K1) DONE; Reviewer A round 2 CONVERGED
+
+- Fresh cell `implementer-opus-max`, dispatched by the successor generation. Depth at return **about 495K (PAST CAP; retired)**: `cell_depth` read 448,016 mid-unit, and the harness's usage line at return reads 495,363 subagent tokens. Commits:
+  - `ab2fe971` R1-01: the dry run prints an undefined realized R with its reason.
+  - `32625a83` R1-02: the multi-field preflight refuses `entry_price` before its reserved walk. Placed inside `_preflight_reserved_transitions`, so the byte-exact-first order holds on all three heads.
+  - `b07ac1b1` K1 (ii): `test_d_c7_split_pins_declared_limitation_l9_not_the_contract`, first docstring line "D-C7-SPLIT pins a DECLARED LIMITATION (L9), NOT the contract."
+  - `7fd05611` K1 (i): L9 by replacement.
+  - `8e774c92` R2-02: a post-verdict minor.
+- Red first:
+  - `exec-r2/r1-01-red.txt`: TypeError `unsupported format string passed to NoneType.__format__` on 3 cases, plus AttributeError on the view.
+  - `exec-r2/r1-02-red.txt`: 3 failed, entry_intent first. Service bare ReservedJournalFieldError; CLI `1 == 2`; web `500 == 400`.
+- Checked on disk by the orchestrator:
+  - head `8e774c92`; porcelain 0.
+  - `git diff --name-only 8eeed659..HEAD -- swing/`: cli.py, pipeline/runner.py, trades/entry_price_sync.py, trades/reconciliation_auto_correct.py, trades/schwab_reconciliation.py. All in the envelope.
+- **Suite:**
+  - Pre-review head `7fd05611`: `16727 passed, 13 skipped`, exit 0 (`exec-r2/suite-pre-r2.txt`).
+  - Final head `8e774c92`, run 1: `1 failed, 16727 passed`. Run 2: `2 failed, 16726 passed`. Both under concurrent full suites from other cells.
+  - The reds: `tests/trades/test_22a2_cohort_readers.py::test_rd_g_t10_2_a_shown_cohort_n_carries_the_marker` in BOTH runs (a different parameter each time; the unfrozen `_get` path, D87's `_FrozenReplayClock` covering only `_named_page`). In run 2 also `tests/research/test_l2_lock_sys_modules_isolation_regression.py::test_research_l2lock_del_does_not_break_web_route_exception_identity`: `TimeoutExpired` at the 1000 s child budget, with the child's own tail `3 passed`.
+  - Serial rerun of both: `10 passed in 571.80s` (`exec-r2/rerun-run2-failures-n0.txt`).
+  - Neither file is touched by this arc. Per L-CHARC-E1 (arc 3), a red here is EVIDENCE for CHARC, not a flake by assertion. The merge gate's suite is the FIRST run on the merged head.
+
+| Round | Tier / banner | Verdict | Findings | `tokens used` | Cell depth at gate |
+|---|---|---|---|---|---|
+| 2 | strong (`gpt-6.1-sol` / high; codex-cli 0.170.0); `^ERROR` 0; footer 1; exit 0; 1,424,057 B | `NO_NEW_CRITICAL_MAJOR` (anchored 2; `NEW_` 0). The final message, READ by the orchestrator (`exec-r2/final-message-r2.txt`), names two findings, both labelled minor, with no major. **CONVERGED.** | R2-01 minor [PRE-EXISTING] [OUTSIDE ENVELOPE]: `{"entry_price": 1.0, "not_a_column": 1}` gets a bare ReservedJournalFieldError at the byte-exact gate, so the web route returns 500 at `reconcile.py:1771` (the D34 class; the fix is a swing/web edit). Proposed BANKED on D34. R2-02 minor: L9 overstated the entry-split mechanism (a VWAP-keeping split writes no sync row and falls back). FIXED post-verdict at `8e774c92`; it inserts a qualifier into CHARC's K1 (i) wording, so CHARC confirms. | 325,824 | ~448K-495K (past cap) |
+
+- Executing Reviewer A spend: **591,304** (R1 265,480 + R2 325,824).
+- **To CHARC's successor:**
+  - (1) Confirm R2-02's qualifier in L9.
+  - (2) R2-01: bank it on D34.
+  - (3) D87: the marker test needs the freeze on `_get`, and the l2lock child ran ~500 s under concurrent suites, over the 200 s reopen line.
+- **The merge gate (unchanged, L-CHARC-E2):** Reviewer B on the tree being merged; the merged-head suite line and sha (first-run rule); CHARC's own dry run on a copy of live. The merge is NOT tied to the operator's sitting (no schema). Trade 30's seven rows stay open until the operator's apply at the witness.
