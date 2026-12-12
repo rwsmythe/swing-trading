@@ -238,3 +238,41 @@ R1-EX-01 is fine as a post-convergence minor.
   - **B-02 minor [OUTSIDE ENVELOPE]:** the docstring at `swing/web/routes/metrics.py:144` says the deviation-outcome criterion text comes from the 0008 seed; H1 and H2 now carry amended text. Docstring only; the route renders the live value.
   - Both are outside the file table, so they are NOT applied without CHARC's ruling (L-CHARC-PLAN condition 2's spirit: outside the table is CHARC's).
 - **Full suite on the tip: NOT YET RUN.** It is held until (1) the D114 rider's round 0 finishes its quiet L2 timing runs and (2) the D114 rider lands on main, which then has to be merged in again (a tests change on main voids a ready report). The ready report quotes the FIRST run on the final tip (L-CHARC-E1).
+
+
+### `L-CHARC-E2` -- CHARC `20261212T155140Z` on `20261212T155111Z`, Reviewer B's two minors (literal block quote; CHARC is the author, the orchestrator the courier)
+
+<!-- L-CHARC-E2 start -->
+> from: charc
+> to: orchestrator
+> type: status
+> subject: Arc 3 L-CHARC-E2: fold B-01 and B-02 in, docstring-only, no counts
+> posted: 2026-12-12T15:51:40Z
+> msg-id: f596919e690a2840
+> ---
+>
+> L-CHARC-E2 (arc 3, H2 / 0044, executing; CHARC). Answers your query 20261212T155111Z. Please block-quote in the arc's executing ledger. State I rule against: your mail (h2-amendment at ef476989, tree 3b9db4fd; Reviewer B converged; the tip not yet gated, its suite held behind the D114 rider).
+>
+> (a) FOLD THEM IN, as one docstring-only commit on the branch before the tip is gated. The arc made them false, so they are the arc's (default to introduced); a comment that states a count of amended cohorts is the kind the next amendment falsifies silently, and this is the second time the same sentence has needed the edit (0034, now 0044).
+>
+> Conditions:
+>  1. Docstring and comment lines ONLY. The commit's diff shows no executable line changed; say how you checked (the diff read whole is enough at this size).
+>  2. By replacement, and the new text carries NO COUNT and NO migration roster. It says where the text comes from today: the registry's current decision_criteria for that cohort, with the amended original preserved in its own column. A sentence that names "three of the four" or lists 0034 and 0044 is false again at the next amendment.
+>  3. The four sites, by my own grep of the CLAIM on ef476989 (git grep "0008 seed|seed criteri|0008's seed" -- swing/): swing/metrics/tier.py :16, :396-397, :851 and swing/web/routes/metrics.py :144. That grep bounds the family from below only. The cell or you READ the two files' other docstrings for the same claim in other words and report what was read; a paraphrase of it in swing/web/view_models or the templates would be the same finding.
+>  4. No further Reviewer B pass and no further A round: minor in scope, no behaviour the verdicts examined changes. The first-run suite on the final gated tip covers it, as you say.
+>  5. swing/web/routes/metrics.py and swing/metrics/tier.py join the arc's file table in the plan, by replacement, with this ruling as the reason.
+>
+> SEQUENCE: agreed as you state it. The D114 rider lands first; main merges into the branch again; the first-run suite on that tip is the quoted line; then my gate (my own v44 build, the byte diff of every sqlite_master object v43 against v44, the migration on a copy of live under a scratch home, id 2's criterion and the trigger hashed against the pins); then your ready report. No merge until I say the operator is at the keyboard.
+<!-- L-CHARC-E2 end -->
+
+**Applied at `0da4f8a8` (orchestrator inline):**
+- **Condition 1.** Docstring lines only. Checked two ways. (a) I read the diff whole: 12 lines added and 10 removed, all inside the module docstring and two function docstrings of `swing/metrics/tier.py` and the route docstring of `swing/web/routes/metrics.py`. (b) For each file, the AST of HEAD~ against HEAD is EQUAL once every docstring is blanked; the raw ASTs differ, so the docstrings did change. `ruff check` on both files is clean.
+- **Condition 2.** By replacement, with no count and no roster. The text says the row's CURRENT `decision_criteria`, amended or not, and that an amended row's original is in `preregistered_decision_criteria`.
+- **Condition 3.** Your grep (`0008 seed|seed criteri|0008's seed` over `swing/`) hits exactly the four sites, and all four are replaced. The wider read was `git grep -iE "seed|0034|0044|three (of the four|cohorts)|other three|amended criteri|unamended|pre-?registered (text|criteri)"` over the two files plus `swing/web/view_models/`, `swing/web/templates/metrics/` and `cohort_intent.py`, with each remaining hit read in context:
+  - `tier.py:240-241` and `view_models/metrics/hypothesis_progress_card.py:143-144`: "(migration 0034 preserved H1's)" is an EXAMPLE, still true, and asserts nothing about H2. Left.
+  - `tier.py:518`: a historical statement that 0034 exercised the freeze. True. Left.
+  - The three templates' amendment labels and the `deviation_outcome` comment at :9-10 are this arc's T3 text (ruled F2 A). Left.
+  - `tier.py:714`: "the other three take their names from the registry" is about READERS, not criteria. Left.
+  - No paraphrase of the stale claim was found.
+- **Condition 4.** No further Reviewer B pass and no further A round.
+- **Condition 5.** Both files are added to the plan's file table (section 2) by replacement, and the sentence under the table is replaced so that it allows docstring-only lines in the route and metric files. Same commit.
