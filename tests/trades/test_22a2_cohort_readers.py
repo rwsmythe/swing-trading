@@ -22,6 +22,7 @@ to zero".
 from __future__ import annotations
 
 import sqlite3
+import subprocess
 import time
 from pathlib import Path
 
@@ -392,9 +393,10 @@ class _FrozenReplayClock:
     """Stands in for the ``time`` module inside ``frozen_value_evidence`` only.
 
     D87 (CHARC's F2 ruling): these page tests assert what renders per state,
-    and the web replay budget (``WEB_REPLAY_BUDGET_SECONDS``) is their one
-    non-hermetic input. Under suite load the git calls ran past it and the
-    page rendered ``tier2_unverifiable (web_budget_exhausted)`` in a state
+    and the web replay budget (``WEB_REPLAY_BUDGET_SECONDS``) is the
+    non-hermetic input this stand-in holds (``_hold_replay_clock`` installs it
+    and holds the git timeout too, D114). Under suite load the git calls ran
+    past it and the page rendered ``tier2_unverifiable (web_budget_exhausted)`` in a state
     that asserts otherwise. ``monotonic`` returns a constant, so the
     deadline can never pass; every other attribute forwards to the real
     module, so a later ``time.`` use there still works. The budget constant
@@ -419,6 +421,28 @@ class _FrozenReplayClock:
         return getattr(self._real, name)
 
 
+# D114: the git timeout a held page's git calls are handed. Far above any
+# git call this world makes, so a slow box cannot turn a state into
+# ``tier2_unverifiable`` through ``GIT_TIMEOUT_SECONDS`` (10.0 s) either.
+_HELD_GIT_TIMEOUT_SECONDS = 600.0
+
+
+def _hold_replay_clock(monkeypatch) -> _FrozenReplayClock:
+    """Hold both wall-clock limits of a web replay, for the page tests that
+    assert what renders per state (``_named_page`` and ``_marker_page``).
+
+    The web budget is held by ``_FrozenReplayClock`` on ``fve.time`` (the
+    routes import ``WEB_REPLAY_BUDGET_SECONDS`` by value, so the clock is its
+    only seam). The per-call git timeout is held by raising
+    ``fve.GIT_TIMEOUT_SECONDS``, the module global ``_run_git`` reads at call
+    time. Neither production constant changes. The caller asserts the
+    returned clock's ``calls > 0`` after its GET."""
+    clock = _FrozenReplayClock(fve.time)
+    monkeypatch.setattr(fve, "time", clock)
+    monkeypatch.setattr(fve, "GIT_TIMEOUT_SECONDS", _HELD_GIT_TIMEOUT_SECONDS)
+    return clock
+
+
 def _named_page(tmp_path: Path, monkeypatch, state: str, path: str) -> None:
     """One named page in one state.  ``zero`` is the zero-data state: neither
     line renders, the GET is 200, and NO subprocess starts."""
@@ -429,8 +453,7 @@ def _named_page(tmp_path: Path, monkeypatch, state: str, path: str) -> None:
     finally:
         conn.close()
     counter = _GitCounter(monkeypatch) if state == "zero" else None
-    clock = _FrozenReplayClock(fve.time)
-    monkeypatch.setattr(fve, "time", clock)
+    clock = _hold_replay_clock(monkeypatch)
     html = _get(cfg, cfg_path, path)
     assert clock.calls > 0, "the replay never read its clock through fve.time"
     if state == "rewritten":
@@ -536,22 +559,22 @@ _MARKER_PAGES = (
 )
 
 
-@pytest.mark.parametrize(("path", "surface"), _MARKER_PAGES)
-@pytest.mark.parametrize("state", ("rewritten", "unverifiable", "admit"))
-def test_rd_g_t10_2_a_shown_cohort_n_carries_the_marker(
-    tmp_path: Path, ticking_clock, monkeypatch, state: str, path: str, surface: str,
-) -> None:
-    """One excluded -> the marker with count 1 and the canonical surface; zero
-    -> ABSENT (an always-render impl FAILS); one unverifiable -> says
-    ``unverifiable`` (a merged-categories impl FAILS).  Full names are NOT
-    duplicated here."""
+def _marker_world(tmp_path: Path, monkeypatch, state: str):
+    """The marker pages' world, installed: ``(cfg, cfg_path)``."""
     _patch_prices(monkeypatch)
     conn = _world(tmp_path, monkeypatch, state)
     try:
-        cfg, cfg_path = _install(conn, tmp_path, monkeypatch)
+        return _install(conn, tmp_path, monkeypatch)
     finally:
         conn.close()
+
+
+def _marker_page(cfg, cfg_path, monkeypatch, state: str, path: str, surface: str) -> None:
+    """One marker page in one state, asserted, with both replay limits held
+    (D114: the page asserts what renders per state)."""
+    clock = _hold_replay_clock(monkeypatch)
     html = _get(cfg, cfg_path, path)
+    assert clock.calls > 0, "the replay never read its clock through fve.time"
     if state == "rewritten":
         assert f"(1 excluded: see {surface})" in html
         assert "unverifiable: see" not in html
@@ -561,6 +584,54 @@ def test_rd_g_t10_2_a_shown_cohort_n_carries_the_marker(
     else:
         assert f": see {surface})" not in html
     assert "tier-2 not counted" not in html
+
+
+@pytest.mark.parametrize(("path", "surface"), _MARKER_PAGES)
+@pytest.mark.parametrize("state", ("rewritten", "unverifiable", "admit"))
+def test_rd_g_t10_2_a_shown_cohort_n_carries_the_marker(
+    tmp_path: Path, ticking_clock, monkeypatch, state: str, path: str, surface: str,
+) -> None:
+    """One excluded -> the marker with count 1 and the canonical surface; zero
+    -> ABSENT (an always-render impl FAILS); one unverifiable -> says
+    ``unverifiable`` (a merged-categories impl FAILS).  Full names are NOT
+    duplicated here."""
+    cfg, cfg_path = _marker_world(tmp_path, monkeypatch, state)
+    _marker_page(cfg, cfg_path, monkeypatch, state, path, surface)
+
+
+class _FirstCallSlowGit:
+    """A git stand-in for D114's discriminator: the FIRST git call sleeps
+    past the web replay budget, then runs the real git; every later call
+    runs at once.  The budget is a TOTAL, so one late call exhausts it.
+    Every git call's ``timeout`` keyword is recorded."""
+
+    def __init__(self, monkeypatch) -> None:
+        self.timeouts: list[object] = []
+        self._real = subprocess.run
+        monkeypatch.setattr(fve.subprocess, "run", self)
+
+    def __call__(self, args, *a, **kw):
+        if isinstance(args, (list, tuple)) and args and args[0] == "git":
+            if not self.timeouts:
+                time.sleep(fve.WEB_REPLAY_BUDGET_SECONDS + 0.1)
+            self.timeouts.append(kw.get("timeout"))
+        return self._real(args, *a, **kw)
+
+
+def test_d114_the_marker_page_holds_its_replay_clock_and_git_timeout(
+    tmp_path: Path, ticking_clock, monkeypatch,
+) -> None:
+    """D114: the marker test's admit case, with a git whose first call runs
+    past the web budget.  The page holds the replay clock, so the budget
+    cannot expire and no marker renders; it holds the git timeout, so every
+    git call is handed ``_HELD_GIT_TIMEOUT_SECONDS``.  PRE (no hold): the
+    page renders "(1 unverifiable: see hypothesis list)" and each call is
+    handed the production 10.0 s."""
+    cfg, cfg_path = _marker_world(tmp_path, monkeypatch, "admit")
+    git = _FirstCallSlowGit(monkeypatch)
+    _marker_page(cfg, cfg_path, monkeypatch, "admit", "/", "hypothesis list")
+    assert git.timeouts, "the page made no git call"
+    assert set(git.timeouts) == {_HELD_GIT_TIMEOUT_SECONDS}, git.timeouts
 
 
 # --------------------------------------------------------------------------- A2-97
