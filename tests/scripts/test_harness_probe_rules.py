@@ -622,3 +622,22 @@ def test_an_inherited_git_index_file_does_not_give_a_false_ok(tmp_path, monkeypa
     decoy = _decoy_with_a_md_staged(tmp_path)
     monkeypatch.setenv("GIT_INDEX_FILE", str(decoy / ".git" / "index"))
     assert harness_probe._rules_tracking_checks(root)[0][0] == "ATTENTION"
+
+
+def test_a_top_level_path_with_trailing_whitespace_is_kept(tmp_path, monkeypatch):
+    """Codex R2-1 Minor: only git's line terminator is removed from its answer, never
+    trailing whitespace that is part of a (POSIX) path. Windows cannot create such a
+    directory, so git and samefile are faked."""
+    import subprocess
+    _rule(tmp_path, "a.md", ["- one"])
+    (tmp_path / ".git").mkdir()
+    top = str(tmp_path) + " "
+
+    def fake_run(cmd, **kwargs):
+        out = (top + "\n").encode() if "rev-parse" in cmd else b".claude/rules/a.md\0"
+        return subprocess.CompletedProcess(cmd, 0, out, b"")
+
+    monkeypatch.setattr(harness_probe.subprocess, "run", fake_run)
+    monkeypatch.setattr(harness_probe.os.path, "samefile", lambda a, b: a == top)
+    assert harness_probe._rules_tracking_checks(tmp_path) == [
+        ("OK", ".claude/rules: 1 of 1 rules files tracked by git")]

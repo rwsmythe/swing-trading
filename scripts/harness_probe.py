@@ -396,7 +396,10 @@ def _rules_tracking_checks(root: Path) -> list[tuple[str, str]]:
             ["git", "-C", str(root), "rev-parse", "--show-toplevel"],
             capture_output=True, timeout=GIT_TIMEOUT_SECONDS, env=env,
         )
-        top_dir = top.stdout.decode("utf-8", errors="replace").strip()
+        # Only git's line terminator goes: trailing whitespace can be part of a
+        # (POSIX) path (Codex R2-1).
+        top_dir = top.stdout.decode("utf-8", errors="replace")
+        top_dir = top_dir.removesuffix("\n").removesuffix("\r")
         if top.returncode != 0 or not top_dir:
             return [("ATTENTION", f"{unknown} (git rev-parse exit {top.returncode})")]
         if not os.path.samefile(top_dir, root):
