@@ -1,7 +1,7 @@
 # Plan -- arc 1, shadow re-simulation: three exit arms on identical entries
 
 **Branch** `shadow-arms`, **base** `8eeed659`, worktree `.worktrees/shadow-arms`.
-**Inputs, binding:** the brief `docs/phase22-shadow-resim-arms-commissioning-brief.md` (CHARC) and the demand `docs/rd-demand-h2-rule-shadow-resim.md` (RD; its section 3 locks). The rulings are in `docs/superpowers/plans/2026-12-12-shadow-resim-arms.plan-ledger.md`: `L-RD-R0` items 1-12 and `L-CHARC-R0` items 13-16, with their conditions, `L-RD-R1Q`, and the plan-stage conditions `L-CHARC-PLAN` (Task 7a; section 3 B and Task 9) and `L-RD-PLAN` (Task 7b). The census is `docs/superpowers/plans/2026-12-12-shadow-resim-arms.round0-census.md`.
+**Inputs, binding:** the brief `docs/phase22-shadow-resim-arms-commissioning-brief.md` (CHARC) and the demand `docs/rd-demand-h2-rule-shadow-resim.md` (RD; its section 3 locks). The rulings are in `docs/superpowers/plans/2026-12-12-shadow-resim-arms.plan-ledger.md`: `L-RD-R0` items 1-12 and `L-CHARC-R0` items 13-16, with their conditions, `L-RD-R1Q`, the plan-stage conditions `L-CHARC-PLAN` (Task 7a; section 3 B and Task 9) and `L-RD-PLAN` (Task 7b), and `L-RD-Q1` items 1 and 3 with its item 2 superseded by `L-RD-Q1b` (Task 7b items 5 and 5b; section 4). The census is `docs/superpowers/plans/2026-12-12-shadow-resim-arms.round0-census.md`.
 **Envelope:** these paths ONLY: `research/harness/shadow_expectancy/` and `tests/research/shadow_expectancy/`.
 - Zero `swing/` paths, no schema, no pipeline step, no new dependency.
 - `tests/research/shadow_expectancy/test_l2_lock.py` and `test_constants.py` are unmodified.
@@ -54,8 +54,9 @@ A signal unpriceable on one arm is counted by reason ON THAT ARM and still price
 | `research/harness/shadow_expectancy/output.py` | ADD the `ARMS_*_HEADER` tuples and `write_arms_*` writers. Existing writers untouched. |
 | `research/harness/shadow_expectancy/arms.py` | NEW: the orchestration, the per-arm funnel and scorecard, the arms-only statistics. |
 | `research/harness/shadow_expectancy/lock1_proof.py` | NEW: the snapshot byte-equality procedure (CHARC 16). |
-| `tests/research/shadow_expectancy/real_arms_rows.py` | NEW: literal fixtures extracted from the live log (section 4). |
-| `tests/research/shadow_expectancy/extract_real_arms_rows.py` | NEW: the one-shot extractor (`mode=ro`), kept for reproducibility; not collected by pytest. |
+| `tests/research/shadow_expectancy/real_arms_rows.py` | NEW: literal fixtures extracted from the live log (section 4; the 11 signals; the lock-1 golden is built from this module only). |
+| `tests/research/shadow_expectancy/real_arms_rows_both_open.py` | NEW: ONE literal fixture, SSL run 100, the both-open signal (`L-RD-Q1b`). Used ONLY by Task 7b item 5b; never by the golden or any other test. |
+| `tests/research/shadow_expectancy/extract_real_arms_rows.py` | NEW: the one-shot extractor (`mode=ro`), kept for reproducibility; not collected by pytest. It emits both fixture modules. |
 | `tests/research/shadow_expectancy/golden/lock1/{results.csv,per_session.csv,summary.md,manifest.json}` | NEW: the lock-1 golden bytes, generated at base code. |
 | `tests/research/shadow_expectancy/test_lock1_golden.py` | NEW |
 | `tests/research/shadow_expectancy/test_resolve_signal.py` | NEW |
@@ -119,6 +120,11 @@ Every row is seeded through `testkit` (`insert_candidate`, `insert_pipeline_run`
 | fixture: pre-MA latch exposure | DINO run 97 (det 2026-06-09) | latch at forward session 11 (no MA21 yet), C `ma_close_below` at 23 |
 | fixture: lock 4 (A unpriceable, B and C priced) | ARMK run 111 (det 2026-06-24) | A `degenerate_risk`; C `ma_close_below` at 44 |
 | fixture: A's MA exit before any C latch; session-3 partial | TVTX run 100 (det 2026-06-12) | A `ma_close_below` at 12; C latches at 48, `ma_close_below` at 63; session-3 close 54.14 > fill 49.68 |
+| SEPARATE module `real_arms_rows_both_open.py`: B and C both open (`L-RD-Q1b`) | SSL run 100 | B open, C open, chain `expired`, 20 forward bars, last bar 2026-10-16; session-3 close > fill (B's partial) |
+
+**The both-open row's re-check against production (`L-RD-Q1b`).** The prototype outcome above is checked against production code at the earliest point the code exists, and ANY mismatch is a STOP-and-return, never a re-pick.
+- **At Task 1:** the extractor asserts, through the harness's production functions, that the canonical chain's last status is `expired`, that there are 20 forward bars after the production entry recompute, that the last forward bar is 2026-10-16, and that the session-3 close is above the entry fill.
+- **At Task 7b item 5b:** B open and C open are asserted against `run_arms` on production `ARM_B` / `ARM_C`. Neither policy exists before Task 4 and Task 5.
 
 **Ruling 8 split, reported as RD asked: 14 rows touch; 4 are open-fill stop-outs (GTLB runs 204-207), 10 are flagged (CXW runs 137-143 x7, APLE runs 138-139 x2, TLYS run 105 x1, the equality row).**
 
@@ -134,6 +140,7 @@ Commits in order: 1, 2, 3, 4, 5, 6, 7a, 7b, 8, 9, 10 (Task 11 commits only if a 
 
 ### Task 1 -- `test(shadow-arms): real-row fixtures + lock-1 golden bytes at base`
 - Add `extract_real_arms_rows.py`, run it against the live DB (`mode=ro`), and commit the emitted `real_arms_rows.py` (the 11 signals in section 4; the CANONICAL chain only, one detection per signal, so the fixture's collapse counts are its own and not the live group's).
+- The same extractor run also emits `real_arms_rows_both_open.py` (SSL run 100, same record shape) and makes the Task-1 production re-check of section 4. The golden and every Task 1-7a test import `real_arms_rows.py` only.
 - Add `test_lock1_golden.py` with `_drop_started_iso_utc_line` defined in the test for now (Task 9 moves it into `lock1_proof.py` and the test imports it from there; the bytes it produces are identical).
 - Generate `golden/lock1/*` by running `run_harness` at base code on the seeded fixture DB, and record the command and sha in the test's module docstring.
 - Tests:
@@ -261,7 +268,13 @@ Commits in order: 1, 2, 3, 4, 5, 6, 7a, 7b, 8, 9, 10 (Task 11 commits only if a 
   2. `test_entries_identical_across_arms`: per signal, `entry_fill`, `entry_bar.session` and `entry_bar_weak_close` are equal on A, B and C.
   3. `test_log_state_split` (TNA run 90, chain `expired`, -> `LOG_TERMINATED`; a twin whose last status is `triggered_open` -> `LOG_EXTENDING`).
   4. `test_paired_intersection_drops_by_reason` (ARMK run 111 dropped from B-A as `A:degenerate_risk`, kept in C-B).
-  5. `test_paired_mtm_marks_same_last_bar` (TNA run 90: B and C open rows both marked at the last close; the hand-computed difference).
+  5. `test_paired_mtm_one_side_closed` (TNA run 90, `L-RD-Q1` item 1). B is closed `ma_close_below`, holding 21. C is open through all 76 forward bars. The paired C-B `mtm_r` is C's mark at the last close (2026-10-09) minus B's realized R. Both are hand-computed in the test from the fixture literals: C (58.11 - 70.42) / 14.46, B (70.49 - 70.42) / 14.46, difference -0.856155. The row's `left_terminal` is `closed` and its `right_terminal` is `open_at_horizon`.
+  5b. `test_paired_mtm_both_open` (SSL run 100, `L-RD-Q1b`; fixture `real_arms_rows_both_open.py` in its own tmp DB).
+     - **First, the production re-check (section 4).** B and C are both `open_at_horizon` with 20 forward bars. If not, STOP and return.
+     - **The mark.** Both rows are marked at the close of the last forward bar, 2026-10-16 (that bar's session is asserted).
+     - **The partial guard.** B carries a session-3 `partial` leg and C carries none, so the difference is the partial's and nothing else's.
+     - **The difference.** C-B `mtm_r` equals 0.5 x (last close - session-3 close) / rps. The test derives it from the fixture literals; the prototype's +0.484211 is not pasted.
+     - **The docstring** states the depth fact: of the 467 live both-open rows, the maximum depth is 35, so no both-open pair has 60 or more forward bars. Every decision-grade `>= 60` paired C-B row is therefore one-side-closed, the case item 5 pins.
   6. `test_pre_ma_latch_count_and_mix` (DINO run 97 counted; LTH run 104 not, latched at session 21 with the MA existing).
   7. `test_entry_bar_decided_count_zero_on_real_rows_and_one_on_synthetic` (both modes; the Task 5 item 9b synthetic is counted as decided, and every real fixture row is not).
   8. `test_ci_and_suppression` (n=1 -> None; n below the floor -> suppressed flag; a hand-computed 3-row interval).
@@ -369,11 +382,11 @@ Commits in order: 1, 2, 3, 4, 5, 6, 7a, 7b, 8, 9, 10 (Task 11 commits only if a 
 | test_lock1_golden.py | 3 |
 | test_resolve_signal.py | 8 (Task 2) + 2 (Task 7a) = 10 |
 | test_simulator_arms.py | 3 (Task 3; the validation test has 9 cases) + 8 (Task 4) + 12 (Task 5: items 1-8, 9a, 9b, 10, 11) = 23 |
-| test_arms.py | 6 (Task 6) + 10 (Task 7b) = 16 |
+| test_arms.py | 6 (Task 6) + 11 (Task 7b: items 1-4, 5, 5b, 6-10) = 17 |
 | test_constants_arms.py | 4 |
 | test_cli_arms.py | 4 |
 | test_arms_output.py | 3 |
 | test_arms_dir_disjoint.py | 3 |
 | test_lock1_proof.py | 7 |
 | test_l2_lock_arms.py | 2 |
-| **total new** | **75** |
+| **total new** | **76** |
