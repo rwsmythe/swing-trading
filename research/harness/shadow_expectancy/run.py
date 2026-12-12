@@ -44,6 +44,112 @@ def _series_key(chain):
     return tuple((o.observation_date,) + _ohlc_tuple(o.ohlc_today_json) for o in chain)
 
 
+@dataclass(frozen=True)
+class ResolvedSignal:
+    """One (pipeline_run, ticker) signal resolved up to pricing (CHARC 15)."""
+    pipeline_run_id: int | None
+    ticker: str
+    n_dets: int
+    terminal: str                 # 'unattributed' | 'excluded' | 'never_triggered' | 'priceable'
+    reason: str | None            # the funnel reason for the first three; None when priceable
+    hyps: tuple = ()
+    candidate: object = None
+    clamp_events: tuple = ()      # non-empty only for signals that reached the clamp step
+    canonical_detection_id: int | None = None
+    detection_date: str | None = None
+    chain_last_status: str | None = None
+    entry_bar: object = None
+    forward_bars: tuple = ()
+    entry_bar_weak_close: bool = False
+
+
+def resolve_signal(conn, *, pipeline_run_id, ticker, dets, registry) -> ResolvedSignal:
+    """run_harness's per-signal resolution, in its order (collapse, join, attribute, missing
+    observations, clamp, validate, entry recompute, forward depth). Pure read of the log."""
+    base = {"pipeline_run_id": pipeline_run_id, "ticker": ticker, "n_dets": len(dets)}
+
+    # collapse = pure BAR-SOURCE choice (longest chain, tie low id); strict date-prefix gate.
+    views = []
+    chains = {}
+    for d in dets:
+        chain = io.read_observation_chain(conn, d.detection_id)
+        chains[d.detection_id] = chain
+        views.append(_DetView(d.detection_id, _series_key(chain)))
+    res = collapse_detections(views)
+    if res.exclusion_reason is not None:
+        # inconsistent_detection_series (substrate-integrity) -> unattributed bucket.
+        return ResolvedSignal(**base, terminal="unattributed", reason=res.exclusion_reason)
+    canonical_id = res.canonical.detection_id
+    canonical_chain = chains[canonical_id]
+    where = {
+        "canonical_detection_id": canonical_id,
+        "detection_date": next(d.detection_date for d in dets if d.detection_id == canonical_id),
+        "chain_last_status": canonical_chain[-1].status if canonical_chain else None,
+    }
+
+    # join: candidate row absent -> no_candidate_join (decided HERE, not in collapse; 3.3).
+    candidate = io.resolve_candidate(conn, pipeline_run_id=pipeline_run_id, ticker=ticker)
+    if candidate is None:
+        return ResolvedSignal(**base, **where, terminal="unattributed",
+                              reason="no_candidate_join")
+
+    # attribute.
+    hyps = attribute_hypotheses(candidate, registry=registry)
+    if not hyps:
+        return ResolvedSignal(**base, **where, terminal="unattributed",
+                              reason="matched_no_hypothesis", candidate=candidate)
+    if len(hyps) > 1:
+        return ResolvedSignal(**base, **where, terminal="unattributed", reason="multi_match",
+                              candidate=candidate)
+    att = {**base, **where, "hyps": tuple(hyps), "candidate": candidate}
+
+    # canonical bar series (longest chain), date-ascending, parsed.
+    all_bars = [io.parse_bar(o.ohlc_today_json, session=o.observation_date)
+                for o in canonical_chain]
+
+    # zero frozen observations on the canonical chain -> missing_observations (per-hypothesis;
+    # the reason reserved in ATTRIBUTED_EXCLUDED_REASONS for exactly this). Checked BEFORE
+    # validate/recompute: with no bars there is nothing to price and nothing that justifies
+    # calling the signal `never_triggered` -- routing an attributed zero-observation signal to
+    # never_triggered would silently seat a phantom 0R non-trigger in the scorecard
+    # denominator (a honesty bug; Codex executing-review R1-major). Precedence note: an empty
+    # chain is classified as a data-DEPTH fault here even if the pivot is also null/<=0; with
+    # no bars the depth fault is the primary, more-informative classification.
+    if not all_bars:
+        return ResolvedSignal(**att, terminal="excluded", reason="missing_observations")
+
+    # 19-D reader-side epsilon clamp (brief 2b): widen sub-threshold OHLC shape violations
+    # BEFORE validation so a sub-cent ragged bar no longer excludes the whole signal. The
+    # immutable log is untouched -- this mutates only the in-memory canonical chain. Applied
+    # AFTER collapse (collapse compares verbatim log OHLC via _series_key), so dedup / canonical
+    # choice are unaffected.
+    all_bars, clamp_events = clamp_ragged_bars(all_bars, max_pct=c.OHLC_CLAMP_MAX_PCT)
+    att["clamp_events"] = tuple(clamp_events)
+
+    # validate BEFORE the recompute (Codex M5 order): a null/<=0 pivot is caught as
+    # no_candidate_pivot before the recompute dereferences it; bad frozen bars -> invalid_ohlc.
+    # Both route PER-HYPOTHESIS (post-attribution), in ATTRIBUTED_EXCLUDED_REASONS.
+    reason = validate_signal(pivot=candidate.pivot, bars=all_bars)
+    if reason is not None:
+        return ResolvedSignal(**att, terminal="excluded", reason=reason)
+
+    # entry RECOMPUTE (spec 2.1): first canonical bar whose high >= candidate.pivot.
+    entry_idx = next((i for i, b in enumerate(all_bars)
+                      if b.high >= candidate.pivot), None)
+    if entry_idx is None:
+        return ResolvedSignal(**att, terminal="never_triggered", reason="never_triggered")
+    if entry_idx == len(all_bars) - 1:
+        # zero-forward-depth (Codex R1-#3): trigger on the last bar -> forward_bars empty.
+        # Exclude per-hypothesis; do NOT call simulate (it would fabricate a 0R MTM).
+        return ResolvedSignal(**att, terminal="excluded", reason="insufficient_forward_depth")
+
+    entry_bar = all_bars[entry_idx]
+    return ResolvedSignal(
+        **att, terminal="priceable", reason=None, entry_bar=entry_bar,
+        forward_bars=tuple(all_bars[entry_idx + 1:]),
+        entry_bar_weak_close=entry_bar.close < candidate.pivot)   # 2.2 annotation only
+
+
 def run_harness(*, db_path, output_dir, source=c.SOURCE,
                 partial_session_n=c.PARTIAL_SESSION_N,
                 breakeven_r=c.BREAKEVEN_R_TRIGGER,
@@ -97,79 +203,24 @@ def run_harness(*, db_path, output_dir, source=c.SOURCE,
         # here so excluded/unattributed multi-detection groups reconcile too (Codex R1-M3).
         collapsed_duplicate += len(dets) - 1
 
-        # collapse = pure BAR-SOURCE choice (longest chain, tie low id); strict date-prefix gate.
-        views = []
-        chains = {}
-        for d in dets:
-            chain = io.read_observation_chain(conn, d.detection_id)
-            chains[d.detection_id] = chain
-            views.append(_DetView(d.detection_id, _series_key(chain)))
-        res = collapse_detections(views)
-        if res.exclusion_reason is not None:
-            # inconsistent_detection_series (substrate-integrity) -> unattributed bucket.
-            signal_outcomes.append(
-                SignalOutcome(None, "unattributed", res.exclusion_reason))
-            continue
-
-        # join: candidate row absent -> no_candidate_join (decided HERE, not in collapse; 3.3).
-        candidate = io.resolve_candidate(conn, pipeline_run_id=pipeline_run_id, ticker=ticker)
-        if candidate is None:
-            signal_outcomes.append(
-                SignalOutcome(None, "unattributed", "no_candidate_join"))
-            continue
-
-        # attribute.
-        hyps = attribute_hypotheses(candidate, registry=registry)
-        if not hyps:
-            signal_outcomes.append(
-                SignalOutcome(None, "unattributed", "matched_no_hypothesis"))
-            continue
-        if len(hyps) > 1:
-            signal_outcomes.append(
-                SignalOutcome(None, "unattributed", "multi_match"))
-            continue
-
-        # canonical bar series (longest chain), date-ascending, parsed.
-        canonical_chain = chains[res.canonical.detection_id]
-        all_bars = [io.parse_bar(o.ohlc_today_json, session=o.observation_date)
-                    for o in canonical_chain]
-
-        # zero frozen observations on the canonical chain -> missing_observations (per-hypothesis;
-        # the reason reserved in ATTRIBUTED_EXCLUDED_REASONS for exactly this). Checked BEFORE
-        # validate/recompute: with no bars there is nothing to price and nothing that justifies
-        # calling the signal `never_triggered` -- routing an attributed zero-observation signal to
-        # never_triggered would silently seat a phantom 0R non-trigger in the scorecard
-        # denominator (a honesty bug; Codex executing-review R1-major). Precedence note: an empty
-        # chain is classified as a data-DEPTH fault here even if the pivot is also null/<=0; with
-        # no bars the depth fault is the primary, more-informative classification.
-        if not all_bars:
-            for h in hyps:
-                signal_outcomes.append(SignalOutcome(h, "excluded", "missing_observations"))
-            continue
-
-        # 19-D reader-side epsilon clamp (brief 2b): widen sub-threshold OHLC shape violations
-        # BEFORE validation so a sub-cent ragged bar no longer excludes the whole signal. The
-        # immutable log is untouched -- this mutates only the in-memory canonical chain. Applied
-        # AFTER collapse (collapse compares verbatim log OHLC via _series_key), so dedup / canonical
-        # choice are unaffected.
-        all_bars, clamp_events = clamp_ragged_bars(all_bars, max_pct=c.OHLC_CLAMP_MAX_PCT)
-        clamped_events_total += len(clamp_events)          # signal-weighted (not deduped)
-        for ev in clamp_events:
+        # CHARC 15: the per-signal resolution (collapse, join, attribute, clamp, validate, entry
+        # recompute) is resolve_signal, shared with the arms orchestration -- ONE path.
+        rs = resolve_signal(conn, pipeline_run_id=pipeline_run_id, ticker=ticker, dets=dets,
+                            registry=registry)
+        # clamp accounting: exactly the signals that reached the clamp step (after the
+        # missing-observations check); clamp_events is empty for every earlier terminal.
+        clamped_events_total += len(rs.clamp_events)          # signal-weighted (not deduped)
+        for ev in rs.clamp_events:
             clamped_bars.setdefault((ticker, ev.session), ev.clamp_pct)   # distinct bar
-
-        # validate BEFORE the recompute (Codex M5 order): a null/<=0 pivot is caught as
-        # no_candidate_pivot before the recompute dereferences it; bad frozen bars -> invalid_ohlc.
-        # Both route PER-HYPOTHESIS (post-attribution), in ATTRIBUTED_EXCLUDED_REASONS.
-        reason = validate_signal(pivot=candidate.pivot, bars=all_bars)
-        if reason is not None:
-            for h in hyps:
-                signal_outcomes.append(SignalOutcome(h, "excluded", reason))
+        if rs.terminal == "unattributed":
+            signal_outcomes.append(SignalOutcome(None, "unattributed", rs.reason))
             continue
-
-        # entry RECOMPUTE (spec 2.1): first canonical bar whose high >= candidate.pivot.
-        entry_idx = next((i for i, b in enumerate(all_bars)
-                          if b.high >= candidate.pivot), None)
-        if entry_idx is None:
+        hyps = list(rs.hyps)
+        if rs.terminal == "excluded":
+            for h in hyps:
+                signal_outcomes.append(SignalOutcome(h, "excluded", rs.reason))
+            continue
+        if rs.terminal == "never_triggered":
             # no forward bar reaches the screening pivot -> never_triggered (attributed terminal;
             # contributes 0R to per-signal expectancy; D11). Emit a non-triggered ShadowTrade so
             # the scorecard denominator matches the funnel's never_triggered count.
@@ -182,17 +233,11 @@ def run_harness(*, db_path, output_dir, source=c.SOURCE,
                     holding_sessions=0, censoring_scenarios=None,
                     entry_bar_weak_close=False))
             continue
-        if entry_idx == len(all_bars) - 1:
-            # zero-forward-depth (Codex R1-#3): trigger on the last bar -> forward_bars empty.
-            # Exclude per-hypothesis; do NOT call simulate (it would fabricate a 0R MTM).
-            for h in hyps:
-                signal_outcomes.append(
-                    SignalOutcome(h, "excluded", "insufficient_forward_depth"))
-            continue
 
-        entry_bar = all_bars[entry_idx]
-        forward_bars = all_bars[entry_idx + 1:]
-        entry_bar_weak_close = entry_bar.close < candidate.pivot   # 2.2 annotation only
+        candidate = rs.candidate
+        entry_bar = rs.entry_bar
+        forward_bars = list(rs.forward_bars)
+        entry_bar_weak_close = rs.entry_bar_weak_close   # 2.2 annotation only
 
         sim = simulate(pivot=candidate.pivot, entry_bar=entry_bar,
                        forward_bars=forward_bars, params=params,
@@ -202,8 +247,7 @@ def run_harness(*, db_path, output_dir, source=c.SOURCE,
                 signal_outcomes.append(SignalOutcome(h, "excluded", "degenerate_risk"))
             continue
         terminal = "open_at_horizon" if sim.open_at_horizon else "closed"
-        detection_date = next(d.detection_date for d in dets
-                              if d.detection_id == res.canonical.detection_id)
+        detection_date = rs.detection_date
         for h in hyps:
             signal_outcomes.append(SignalOutcome(h, terminal, None))
             shadow_trades.append(ShadowTrade(
