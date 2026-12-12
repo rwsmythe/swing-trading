@@ -71,3 +71,15 @@ Branch `h2-amendment`, worktree `.worktrees/h2-amendment`, base `5235a7d5` (main
 <!-- L-CHARC-R0 end -->
 
 **Round 0 CLOSED: all four items ruled.** F1 (A) with conditions (i)-(v); F2 (A), with the swing/web envelope granted by name for three template strings and one test assertion; F3 (A) with RD's conditions 1-4; F4 (A). The census replaces the brief's "clause for clause" and "no schema object changed" sentences. CHARC's merge gate is now a byte diff of sqlite_master.sql. The plan unit may be dispatched.
+
+## Plan and Reviewer A round 1
+
+- Plan `docs/superpowers/plans/2026-12-12-h2-criteria-amendment.md` at `b3571df8` (304 lines, ASCII). It was written after the cell re-read the restored ledger `750fe7e4`; the cell confirmed both ruling blocks byte-equal to their source commits.
+
+| Round | Tier / banner | Verdict | Findings | `tokens used` | Cell depth at gate (orchestrator-read) |
+|---|---|---|---|---|---|
+| 1 | **strong** (`gpt-6.1-sol` / high; MIS-TIERED, see below); `^ERROR` 0; footer 1; exit 0; 839,318 B | `NEW_CRITICAL_MAJOR_FOUND` (anchored count 2, the twice-printed final message; `NO_NEW` 0). The final message, READ, says it completed the review and opened every required file, and labels three majors, so the token agrees. | R1-01 major (`test_d29_preregistered_provenance_render.py:84-92` asserts ONE provenance block; at v44 H2 renders a second; a mirror the census missed); R1-02 major (C4 used the observational `count_per_cohort`, not the governed `tier.py:725` shape); R1-03 major (0034's `_executable_statements` is a bare `split(";")` and cannot split this literal); R1-04..R1-07 minor. All ACCEPTED, none fixed yet. Verbatim at `review-transcripts/h2-amendment/plan-r1/`. | 206,494 | 368,078 |
+
+- **Mis-tier, the orchestrator's dispatch error:** the plan-unit message said `strong`, but recipe section 3 plan-stage rule 5 runs plan rounds at `fast` with no exception. The round is a valid, complete review at a higher tier and is COUNTED. Round 2 runs at `fast`.
+- R1-07 (the `cohort_intent_authority` docstring at `cohort_intent.py:155-160` becomes false for H2) extends RD's condition 3 to a second docstring in the same module. It goes to RD as an FYI: a prose correction with behaviour unchanged.
+- **Next unit (same cell, under 400K at the gate):** amend the plan for R1-01..R1-07 by replacement, then round 2 at `fast`.
