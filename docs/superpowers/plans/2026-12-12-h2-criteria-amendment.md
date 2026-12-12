@@ -37,9 +37,11 @@ Reasoning, review history and rulings live in the ledger. This file is the task 
 | `swing/web/templates/metrics/hypothesis_progress_card.html.j2` | line 67 label text; the comment at 64-66 corrected | T3 |
 | `swing/web/templates/metrics/tier_comparison.html.j2` | line 108 label text | T3 |
 | `swing/web/templates/metrics/deviation_outcome.html.j2` | line 10 prose | T3 |
+| `swing/metrics/tier.py` | module docstring (:16) and two function docstrings (:396, :851) corrected BY REPLACEMENT: the text is the row's current criterion, amended or not, with NO count and NO migration roster (Reviewer B B-01; joined by CHARC L-CHARC-E2). Docstring lines only | post-B |
+| `swing/web/routes/metrics.py` | the deviation-outcome route docstring (:144) corrected the same way (Reviewer B B-02; L-CHARC-E2). Docstring lines only | post-B |
 | `tests/web/test_routes/test_metrics_routes.py:443-444` (+ the progress-card assertion in the test at :237) | F2 assertions | T3 |
 
-No view model, route, reader, metric, CLI or script line. One test is renamed, in the rename-only commit T1R; no test is renamed in T1. Ruff gate `ruff check swing/` clean.
+No view model, reader, CLI or script line, and no CODE line in a route or metric; `swing/metrics/tier.py` and `swing/web/routes/metrics.py` carry docstring lines only (L-CHARC-E2). One test is renamed, in the rename-only commit T1R; no test is renamed in T1. Ruff gate `ruff check swing/` clean.
 
 ## 3. Task ladder (red first, one commit per task, full fast suite green at every commit)
 

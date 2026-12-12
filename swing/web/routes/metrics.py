@@ -140,8 +140,9 @@ def metrics_deviation_outcome(
     Renders the 4 registered hypothesis_registry cohorts as rows with
     each cohort's ``doctrine_deviation_class`` enum +
     ``expectancy_relative_to_aplus_pct`` (PERCENT delta with sign) +
-    ``decision_criterion_evaluation_text`` rendered verbatim from the
-    migration 0008 seed.
+    ``decision_criterion_evaluation_text`` rendered verbatim from each
+    cohort's current registry ``decision_criteria`` (an amended cohort's
+    pre-registered original is in ``preregistered_decision_criteria``).
 
     Per spec §3.7 R1 M4 LOCK: NO automated decision-criterion evaluation
     in V1 — operator reads + judges. Per spec §4.7 surface LOCK: cohort

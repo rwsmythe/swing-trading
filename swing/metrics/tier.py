@@ -13,9 +13,9 @@ C view-models:
   (percent delta, sign-preserving) + ``decision_criterion_evaluation_text``
   rendered from the LIVE ``hypothesis_registry.decision_criteria`` verbatim
   (manual-only in V1 per spec §3.7 R1 M4 LOCK; NO automated evaluation).
-  That text is the migration-0008 seed for three of the four cohorts; the
-  ``A+ baseline`` row carries the migration-0034 AMENDED criterion (V2.1
-  §VII.F), whose pre-registered original is preserved on the same row in
+  That text is the registry's CURRENT ``decision_criteria`` for the cohort;
+  when a cohort's criterion has been amended by migration (V2.1 §VII.F),
+  its pre-registered original is preserved on the same row in
   ``preregistered_decision_criteria``.
 
 Per spec §4.3 + §4.7 + dispatch brief §0.5 #4 BINDING: both surfaces are
@@ -392,9 +392,9 @@ class DeviationOutcomeRow:
     ``decision_criterion_evaluation_text`` is the LIVE
     ``hypothesis_registry.decision_criteria`` verbatim per spec §3.7 R1 M4
     LOCK — V1 has NO automated pass/fail evaluation; operator reads the
-    text + judges manually. For ``A+ baseline`` that is the migration-0034
-    amended criterion, NOT the 0008 seed; the other three cohorts are
-    still their 0008 seed text.
+    text + judges manually. It is whatever the registry row holds now:
+    the amended criterion for a cohort amended by migration, the
+    pre-registered text otherwise.
 
     ``preregistered_decision_criteria`` carries the row's ORIGINAL
     pre-registered text when it has been amended, and ``None`` when it
@@ -848,8 +848,9 @@ def compute_deviation_outcome(
 
     Per spec §3.7 R1 M4 LOCK: ``decision_criterion_evaluation_text``
     renders the LIVE ``hypothesis_registry.decision_criteria`` verbatim
-    (NO automated pass/fail evaluation in V1) — the 0008 seed for three
-    cohorts, the 0034 amended criterion for ``A+ baseline``.
+    (NO automated pass/fail evaluation in V1) — the row's current
+    criterion, amended or not; an amended row's original is in
+    ``preregistered_decision_criteria``.
 
     Per spec §4.7 SURFACE LOCK: cohort row stays VISIBLE at n<5 (showing
     deviation_class + decision-criterion text) — the relative-expectancy
