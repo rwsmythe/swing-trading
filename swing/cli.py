@@ -3730,6 +3730,157 @@ def journal_correct_entry_date_cmd(
     click.echo(f"  {result.follow_up_command}")
 
 
+def _fmt_basis(value: float) -> str:
+    """A price at >= 2 dp, never rounding away a digit it carries (13.0 ->
+    13.00, 12.305 -> 12.305). Display only; nothing compares on it."""
+    two = f"{value:.2f}"
+    return two if float(two) == value else repr(value)
+
+
+def _echo_entry_price_sync_view(view, anchor_id: int | None) -> None:
+    """The D113 dry run (ASCII only: cp1252 stdout)."""
+    from swing.trades.entry import ascii_safe
+
+    def line(text: str) -> None:
+        click.echo(ascii_safe(text))
+
+    line(f"DRY RUN -- nothing written. trade {view.trade_id} ({view.ticker}, "
+         f"state={view.state}, voided={'yes' if view.voided else 'no'})")
+    for fill_id, qty, price in view.entry_fills:
+        line(f"  entry fill {fill_id}: {qty!r} @ {price!r}")
+    line(f"  entry-fill VWAP: {view.vwap!r}")
+    line(f"  stored rule: {view.stored_rule}; stored value: {view.stored!r}")
+    line(f"  entry_price {view.pre!r} -> {view.stored!r}")
+    line(f"  A-5 difference: {view.diff_before!r} before -> "
+         f"{view.diff_after!r} after (tolerance {view.tolerance!r})")
+    line(f"  risk/share: {view.risk_old:.2f} -> {view.risk_new:.2f}")
+    line(f"  +1R: {view.plus1r_old:.2f} -> {view.plus1r_new:.2f}")
+    line(f"  +2R: {view.plus2r_old:.2f} -> {view.plus2r_new:.2f}")
+    if view.has_exit_fills:
+        old = "typed" if view.prior_sync_head is None else "prior"
+        line(f"  realized R ({old} basis {_fmt_basis(view.pre)}): "
+             f"{view.realized_R_old:.4f}")
+        line(f"  realized R (position basis {_fmt_basis(view.stored)}): "
+             f"{view.realized_R_new:.4f}")
+        line(f"  cohort label: hypothesis_label={view.hypothesis_label} "
+             f"entry_intent={view.entry_intent}")
+    line("  review_log rows that would be superseded: "
+         + (", ".join(str(i) for i in view.review_log_ids) or "none"))
+    line("  prior sync head that would be superseded: "
+         + ("none" if view.prior_sync_head is None
+            else str(view.prior_sync_head)))
+    line(f"  {view.seam_text}")
+    line("  WILL-RESOLVE: "
+         + (", ".join(str(i) for i in view.will_resolve) or "none"))
+    for row in view.stays_open:
+        line(f"  STAYS-OPEN {row.discrepancy_id}: {row.reason}; close it "
+             f"with: {row.resolve_command}")
+    line(f"  candidates (newest first): {list(view.candidate_anchor_ids)}")
+    if view.apply_command is not None:
+        line(f"  apply with: {view.apply_command}")
+    else:
+        line("  no apply command: no open divergence row on this trade is "
+             "answered by this write; the next reconciliation run produces "
+             "one: swing schwab fetch --orders, or the nightly pipeline")
+    if anchor_id is not None:
+        line(f"  anchor {anchor_id}: an open divergence row this write "
+             "answers")
+
+
+@journal_group.command("sync-entry-price")
+@click.argument("trade_id", type=int)
+@click.option(
+    "--discrepancy-id", "discrepancy_id", type=int, default=None,
+    help=(
+        "The open fills-vs-trades divergence row of this trade that the "
+        "write answers; the correction row cites it. Required to apply; "
+        "optional with --dry-run (validated when given). The dry run prints "
+        "the candidates and the exact apply command."
+    ),
+)
+@click.option(
+    "--reason", "reason", default=None,
+    help="Why (required to apply; recorded on the correction row).",
+)
+@click.option(
+    "--dry-run", "dry_run", is_flag=True, default=False,
+    help="Print exactly what would change; write nothing.",
+)
+@click.pass_context
+def journal_sync_entry_price_cmd(ctx, trade_id, discrepancy_id, reason,
+                                 dry_run):
+    """Set trades.entry_price to the trade's entry-fill VWAP (D113).
+
+    RD's ruling (2026-12-12): trades.entry_price is the POSITION's entry
+    price, the entry-fill VWAP. One audited write: the column, an
+    append-only reconciliation_corrections row (pre-image = the old price),
+    the fills-vs-trades divergence rows that the write answers resolved
+    (only those), and a trade_events row. Refuses, naming its reason: no
+    such trade; a voided trade; no entry fill; a non-finite VWAP; nothing to
+    do (and then names the open rows and the command that closes each); an
+    anchor that is not an open divergence row this write answers.
+    """
+    from swing.config_overrides import apply_overrides
+    from swing.data.db import connect
+    from swing.trades.entry import ascii_safe
+    from swing.trades.entry_price_sync import (
+        EntryPriceSyncRefused,
+        _check_anchor,
+        compute_entry_price_sync_view,
+        sync_entry_price,
+    )
+    from swing.trades.reconciliation_auto_correct import (
+        CallerHeldTransactionError,
+    )
+
+    cfg = apply_overrides(ctx.obj["config"])
+    conn = connect(cfg.paths.db_path)
+    durable = False
+    pending_refusal: click.ClickException | None = None
+    try:
+        if dry_run:
+            try:
+                view = compute_entry_price_sync_view(conn, trade_id=trade_id)
+                if discrepancy_id is not None:
+                    _check_anchor(conn, view, discrepancy_id)
+            except EntryPriceSyncRefused as exc:
+                raise click.ClickException(ascii_safe(str(exc))) from exc
+            _echo_entry_price_sync_view(view, discrepancy_id)
+            return
+        try:
+            result = sync_entry_price(
+                conn, trade_id=trade_id, discrepancy_id=discrepancy_id,
+                reason=reason or "",
+            )
+        except (EntryPriceSyncRefused, CallerHeldTransactionError) as exc:
+            raise click.ClickException(ascii_safe(str(exc))) from exc
+        durable = True
+    except click.ClickException as exc:
+        pending_refusal = exc
+        raise
+    finally:
+        _close_after_writes(conn, durable=durable,
+                            pending_refusal=pending_refusal)
+
+    def line(text: str) -> None:
+        click.echo(ascii_safe(text))
+
+    line(f"correction {result.correction_id} applied: trade "
+         f"{result.trade_id} entry_price {result.pre!r} -> "
+         f"{result.stored!r} (stored rule {result.stored_rule})")
+    line("  prior sync head superseded: "
+         + ("none" if result.prior_sync_head is None
+            else str(result.prior_sync_head)))
+    line("  resolved divergence rows: "
+         + (", ".join(str(i) for i in result.answered_ids) or "none"))
+    for row in result.left_open:
+        line(f"  STAYS-OPEN {row.discrepancy_id}: {row.reason}; close it "
+             f"with: {row.resolve_command}")
+    line("  review_log rows superseded: "
+         + (", ".join(str(i) for i in result.review_log_ids) or "none"))
+    line(f"  {result.seam_text}")
+
+
 # The display order for the three cohort keys. Spelled once so the dry-run
 # table and the apply summary cannot drift apart, and taken from the model's
 # own manifest so it cannot drift from what a correction may touch.
