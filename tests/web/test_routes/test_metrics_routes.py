@@ -270,6 +270,9 @@ def test_hypothesis_progress_renders_decision_criteria_text(seeded_db):
     assert _H2_AMENDED_SEGMENT in body
     _assert_h2_original_only_inside_provenance(body)
     assert "Confirm negative mean R-multiple" in body
+    # the label names both amendments (H1 0034, H2 0044)
+    assert "amended by migration 0034" in body
+    assert "H2 by migration 0044" in body
     assert "defensibility of smaller-position approach" in body
 
 
@@ -469,6 +472,9 @@ def test_criterion_surfaces_do_not_claim_the_text_is_frozen_at_0008(seeded_db):
         assert "criterion text from migration 0008" not in body
     assert "amended by migration 0034" in tier
     assert "amended by migration 0034" in deviation
+    # the H2 amendment (migration 0044) is named beside H1's
+    assert "H2 by migration 0044" in tier
+    assert "H2 by migration 0044" in deviation
 
 
 def test_deviation_outcome_decision_criterion_text_has_no_automated_evaluation(
