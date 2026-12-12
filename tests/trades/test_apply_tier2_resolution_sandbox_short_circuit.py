@@ -209,11 +209,20 @@ def test_apply_tier2_resolution_inner_production_no_short_circuit_on_auto_overri
         raise
     # Handler dispatched — correction rows written; parent flipped to
     # operator_resolved_ambiguity with auto_tier1_multi_leg resolved_by.
+    # D113 C-1 (B): the split of this ENTRY fill also writes ONE D113 sync
+    # row (trades / entry_price, the auto shape) beside the N+1 FILL rows.
     n = conn.execute(
-        "SELECT COUNT(*) FROM reconciliation_corrections WHERE discrepancy_id = ?",
+        "SELECT COUNT(*) FROM reconciliation_corrections WHERE discrepancy_id = ? "
+        "AND affected_table = 'fills'",
         (seed["discrepancy_id"],),
     ).fetchone()[0]
     assert n == 3  # 1 anchor (delete) + 2 inserts
+    assert conn.execute(
+        "SELECT applied_by, correction_action, correction_choice "
+        "FROM reconciliation_corrections WHERE discrepancy_id = ? "
+        "AND affected_table = 'trades' AND field_name = 'entry_price'",
+        (seed["discrepancy_id"],),
+    ).fetchall() == [("auto", "auto_applied", None)]
     res, resolved_by = conn.execute(
         "SELECT resolution, resolved_by FROM reconciliation_discrepancies "
         "WHERE discrepancy_id = ?",
@@ -251,15 +260,25 @@ def test_apply_tier2_resolution_inner_sandbox_manual_path_no_short_circuit(
         conn.rollback()
         raise
     # Handler dispatched — correction rows written with operator shape.
+    # D113 C-1 (B): the manual split writes under sandbox today, so the sync
+    # follows it: ONE D113 sync row (the operator shape) beside the N+1 rows.
     rcs = conn.execute(
         "SELECT applied_by, correction_action FROM reconciliation_corrections "
-        "WHERE discrepancy_id = ? ORDER BY correction_id ASC",
+        "WHERE discrepancy_id = ? AND affected_table = 'fills' "
+        "ORDER BY correction_id ASC",
         (seed["discrepancy_id"],),
     ).fetchall()
     assert len(rcs) == 3
     for applied_by, correction_action in rcs:
         assert applied_by == "operator"
         assert correction_action == "operator_resolved_ambiguity"
+    assert conn.execute(
+        "SELECT applied_by, correction_action, correction_choice "
+        "FROM reconciliation_corrections WHERE discrepancy_id = ? "
+        "AND affected_table = 'trades' AND field_name = 'entry_price'",
+        (seed["discrepancy_id"],),
+    ).fetchall() == [
+        ("operator", "operator_resolved_ambiguity", "sync_entry_price")]
 
 
 # ---------------------------------------------------------------------------

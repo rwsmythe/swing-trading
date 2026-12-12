@@ -315,11 +315,19 @@ def test_cvgi_tier1_apply_writes_correction(v19_db: sqlite3.Connection) -> None:
     ).fetchone()[0]
     assert post_price == 5.30
 
-    # reconciliation_corrections row was written.
+    # reconciliation_corrections row was written. D113 C-1 (B): the tier-1
+    # on this ENTRY fill is followed by ONE D113 sync row (trades /
+    # entry_price, the auto shape) on the same discrepancy.
     n = v19_db.execute(
-        "SELECT COUNT(*) FROM reconciliation_corrections",
+        "SELECT COUNT(*) FROM reconciliation_corrections "
+        "WHERE affected_table = 'fills'",
     ).fetchone()[0]
     assert n == 1
+    assert v19_db.execute(
+        "SELECT discrepancy_id, applied_by, correction_action "
+        "FROM reconciliation_corrections "
+        "WHERE affected_table = 'trades' AND field_name = 'entry_price'",
+    ).fetchall() == [(disc_id, "auto", "auto_applied")]
 
     # discrepancy flipped to auto_corrected_from_schwab.
     res = v19_db.execute(
