@@ -370,3 +370,30 @@ def test_dangling_symlink_at_the_snapshot_path_is_refused_and_survives(tmp_path,
     assert lp.main(_argv(_live_db(tmp_path / "live.db"), base, head, scratch)) == 2
     assert "already exists" in capsys.readouterr().out
     assert os.path.lexists(link) and not (tmp_path / "elsewhere.db").exists()
+
+
+def test_relative_paths_are_resolved_before_any_child_runs(tmp_path, monkeypatch, capsys):
+    """Codex R2-2: the children run with cwd = their checkout, so a relative --scratch or
+    --live-db would name a different file there. main resolves the path arguments against the
+    caller's cwd first; every path a child is handed is absolute and names the same file."""
+    base, head = _checkouts(tmp_path)
+    _patch_checkouts(monkeypatch)
+    _patch_runs(monkeypatch)
+    fake_run = lp._run_side
+    seen = []
+
+    def recording_run(checkout, snapshot, out_root, *, arms=False):
+        seen.append((Path(checkout), Path(snapshot), Path(out_root)))
+        return fake_run(checkout, snapshot, out_root, arms=arms)
+    monkeypatch.setattr(lp, "_run_side", recording_run)
+    _live_db(tmp_path / "live.db")
+    monkeypatch.chdir(tmp_path)
+    argv = _argv(Path("live.db"), Path("co-base"), Path("co-head"), Path("s"))
+    assert lp.main(argv) == 0
+    assert "RESULT: ALL EQUAL" in capsys.readouterr().out
+    assert len(seen) == 3
+    for checkout, snapshot, out_root in seen:
+        assert checkout.is_absolute() and snapshot.is_absolute() and out_root.is_absolute()
+        assert snapshot == (tmp_path / "s" / lp.SNAPSHOT_NAME).resolve()
+        assert out_root.parent == (tmp_path / "s").resolve()
+    assert {c for c, _, _ in seen} == {base.resolve(), head.resolve()}

@@ -217,8 +217,10 @@ def main(argv=None) -> int:
                  "--scratch"):
         p.add_argument(flag, required=True)
     a = p.parse_args(argv)
-    live, scratch = Path(a.live_db), Path(a.scratch)
-    base_co, head_co = Path(a.base_checkout), Path(a.head_checkout)
+    # Resolved against the CALLER's cwd, here and once: the children run with cwd = their
+    # checkout, where a relative path would name a different file (Codex R2-2).
+    live, scratch = Path(a.live_db).resolve(), Path(a.scratch).resolve()
+    base_co, head_co = Path(a.base_checkout).resolve(), Path(a.head_checkout).resolve()
     snap = None
     try:
         if fnmatch.fnmatch(SNAPSHOT_NAME, PRE_IMAGE_GLOB):
