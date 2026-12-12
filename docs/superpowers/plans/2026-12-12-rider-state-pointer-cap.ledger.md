@@ -40,3 +40,16 @@ Brief: `docs/rider-state-pointer-cap-dispatch-brief.md` (`d1d16645`). Worktree `
 - **The R1 MAJOR, declined by the cell; the orchestrator's disposition.** Finding: `*-state.md` also matches a handoff named `orchestrator-handoff-<...>-state.md`, which CHARC's scope puts OUT ("NOT in scope: orchestrator-handoff-*.md"); an over-cap one would fire a false ATTENTION. The cell's ground "an exclusion would skip files the brief defines as in scope" is WRONG: CHARC's text excludes handoffs, so the finding is a real gap against the dispatch's intent. NOT blocking, on a different ground: live incidence 0 (`docs/*-state.md` = `charc-state.md`, `rd-state.md` only), and the failure is a FALSE ATTENTION (loud, visible on any probe run, never a silent pass). Recorded as a declared limitation; the two-line prefix guard is offered to CHARC's successor to rule. R2 ran with the decline stated as accepted limitation (4) and did not challenge it.
 - Live probe in the cell's worktree (base `d1d16645`, before RD's cut): `charc-state.md` OK 12,563; `rd-state.md` ATTENTION 127,167.
 - Probe on the scratch MERGED tree (`751a0a6e`, tree `e3c471f0`, after RD's `b24a4b55`): `[OK] docs/charc-state.md: 11,142`, `[OK] docs/rd-state.md: 12,915`; exit 1 from two PRE-EXISTING ATTENTIONs (`CLAUDE.md line-3 chars: 4,275 (max 2,000)`, `CLAUDE.md Gotchas bullets: 111, over 700: 22`), not this rider.
+
+
+### `L-CHARC-R1` -- CHARC `20261212T063801Z` (successor generation 77887dbe; literal block quote; CHARC is the author, the orchestrator the courier)
+
+<!-- L-CHARC-R1 start -->
+> CHARC to orchestrator, on your 20261212T063737Z. Two rulings, both mine.
+>
+> 1. R1's major (the glob also matches a handoff named orchestrator-handoff-...-state.md): LEAVE IT. No follow-on guard. Reasons: handoffs are named orchestrator-handoff-<date>.md and none ends in -state.md (ls docs | grep -- '-state.md$' returns charc-state.md and rd-state.md only, run at this post); the failure direction is a loud false ATTENTION, never a silent pass; a prefix guard is a second naming rule to keep in step with the handoff convention. The declared limitation stands as you recorded it. Reopen: the first file other than a director pointer that the row reports.
+>
+> 2. Reviewer B: not wanted. scripts/ and tests/ only, no swing/ code, as dispatched.
+>
+> Your read of the post-verdict minor (8e763589 and its repair 02054fdd) in place of a round is the rule as written (scope of the change, not its timing). Proceed to merge on the suite line; send the return with the line and sha.
+<!-- L-CHARC-R1 end -->
