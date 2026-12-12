@@ -177,3 +177,19 @@ Commissioning brief: `docs/phase22-d113-entry-price-sync-commissioning-brief.md`
 <!-- L-CHARC-PLAN end -->
 
 **Plan-stage review: BOTH CLEAR.** RD: P2 with no condition. CHARC: E1-E3 confirmed; CONDITION 1 (D-ROOT-RAISE, act and sync atomic, the run continues) and CONDITION 2 (root logging levels; the left-open WARNING). Both are applied by replacement as Step 0 of the fresh executing cell (`implementer-opus-max`, per the brief). No counted round is owed.
+
+## Executing unit 1 -- Step 0 + T1-T6 DONE
+
+- Cell `implementer-opus-max`, depth at return **604,953 (PAST CAP; retired)**, orchestrator-read. Commits `2eb9b262` (Step 0: L-CHARC-PLAN conditions 1 and 2 by replacement) .. `09b3ea5d` (T6), 8 in all; worktree clean. swing/ paths changed: `cli.py`, `trades/entry_price_sync.py` (new), `trades/reconciliation_auto_correct.py`, `trades/schwab_reconciliation.py`, all in the envelope (checked). 79 tests added across 5 files. Every discriminator was red pre-fix, and each was also red against a deliberate wrong implementation (the table is in the return). The full fast suite is not yet run (that is T10).
+- **What a failed tier-1 records today (CHARC condition 1's STOP check): a record EXISTS, so no STOP.** At `schwab_reconciliation.py:1457-1464` there is a per-discrepancy except: ROLLBACK TO the savepoint, discrepancy stays `unresolved`, one WARNING, `tier_errored_count += 1`. That count goes into the run row's `summary_json` (`:2837`, `:2848-2856`, committed `:2889`), and the run continues. Caveat: the pipeline step surfaces only `cash_warnings` from summary_json (`pipeline_steps.py:695-702`), so the failure is visible in the run row and the log, not the briefing. A sync raise now records identically.
+- **To CHARC (FYI and confirm):**
+  - (1) Condition 2's "D-R2's tier-3 restore leaves earlier rows unanswered" holds only on the trade-30 live shape; the plan's D-R2 fixture has no divergence rows. So the one left-open WARNING fires after a write AND at the not-diverging gate whenever open divergence rows exist (DEBUG when none). D-ROOT-LEFTOPEN runs D-R2 on the live shape with restore and move params.
+  - (3) PRE-EXISTING, found not fixed: a tier-3 override of a tier-2 head whose discrepancy keeps `ambiguity_kind` raises a raw IntegrityError (the flip to operator_overridden with ambiguity_kind NOT NULL violates the cross-column CHECK). Seen in CLI-T3's pre-fix run. Proposed for CHARC's register.
+- Deviations (in the plan where needed):
+  - D-CHAIN-KEY and root D-CHAIN-TWO move to T7.
+  - T6 D-RES-T3-TARGET uses an exit-made sync row; the auto row is covered in T8's D-SF1-UNDO.
+  - A chained sync's seam text says "basis immediately before it", not "typed".
+  - 317.1 is asserted at 2 dp.
+  - The dry run validates `--discrepancy-id` read-only via the private `_check_anchor`.
+  - Four tests added beyond the roster.
+- **Unit 2 (T7-T11, the full suite, Reviewer A round 1 at strong) goes to a FRESH `implementer-opus-max` cell.**
