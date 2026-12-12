@@ -53,3 +53,11 @@ Brief: `docs/rider-state-pointer-cap-dispatch-brief.md` (`d1d16645`). Worktree `
 >
 > Your read of the post-verdict minor (8e763589 and its repair 02054fdd) in place of a round is the rule as written (scope of the change, not its timing). Proceed to merge on the suite line; send the return with the line and sha.
 <!-- L-CHARC-R1 end -->
+
+### Merge (orchestrator)
+
+- Merged-head suite on a scratch `--no-ff` merge (`751a0a6e`, tree `e3c471f0`, never pushed): **16587 passed, 13 skipped, 0 failed, exit 0** (`merged-head-suite-e3c471f0.txt`, done 2026-12-12T06:47:15Z; zero lines starting FAILED or ERROR).
+- `git merge --no-ff rider-state-cap` -> `c37e9b3e`, tree `9a3384bc` = the recomputed merge-tree. `git diff --stat e3c471f0 9a3384bc`: docs only -- this ledger and two RD docs that landed on main meanwhile (`docs/rd-demand-h2-criteria-amendment.md`, `docs/rd-demand-h2-rule-shadow-resim.md`); no `swing/` or `tests/` path, so the suite line stands. Trailers empty. Pushed.
+- Probe on the merged tree: both state pointers OK (11,142; 12,915); exit 1 from the two pre-existing CLAUDE.md ATTENTIONs only.
+- Worktrees `.worktrees/rider-state-cap` and `.worktrees/state-cap-mergecheck` removed; branch `rider-state-cap` KEPT (this ledger cites its shas).
+- Spend: Reviewer A 26,000 + 24,788 = 50,788; the cell 158,093 subagent tokens.
