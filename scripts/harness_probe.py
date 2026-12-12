@@ -277,7 +277,8 @@ def _has_paths_frontmatter(text: str) -> bool:
             continue
         inline = _strip_yaml_comment(rest)
         if inline:
-            return inline.replace(" ", "") not in _YAML_EMPTY
+            # All whitespace out, so "[ ]" and "[\t]" read as "[]" (Codex R3-1).
+            return "".join(inline.split()) not in _YAML_EMPTY
         for item in block[i + 1:]:
             value = _strip_yaml_comment(item)
             if not value:

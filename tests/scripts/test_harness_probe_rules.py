@@ -339,6 +339,14 @@ def test_paths_key_needs_a_separator_after_the_colon(tmp_path):
     assert _no_paths_rows(tmp_path) == []
 
 
+def test_an_empty_flow_list_with_any_whitespace_is_no_paths(tmp_path):
+    """Codex R3-1 Minor: `[\\t]` survived a spaces-only normalisation (false OK)."""
+    _root_with_gotchas(tmp_path, [])
+    _fm(tmp_path, "a.md", "paths: [\t]")
+    _fm(tmp_path, "b.md", "paths: [ ]")
+    assert len(_no_paths_rows(tmp_path)) == 2
+
+
 def test_an_unreadable_rules_file_is_attention_and_the_probe_carries_on(tmp_path, monkeypatch):
     _root_with_gotchas(tmp_path, ["- a root bullet"])
     _rule(tmp_path, "a.md", ["- one"])
