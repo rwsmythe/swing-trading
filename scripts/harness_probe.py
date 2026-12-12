@@ -232,13 +232,21 @@ def _research_size_checks(root: Path) -> list[tuple[str, str]]:
     return rows
 
 
+def _printable_ascii(text: str) -> str:
+    """Printable-ASCII form of arbitrary text (a file name): every other
+    character, control characters included, becomes "?", so one report row
+    stays one ASCII line."""
+    return "".join(c if " " <= c <= "~" else "?" for c in text)
+
+
 def _state_pointer_checks(root: Path) -> list[tuple[str, str]]:
     """Report rows (level, line) for each docs/*-state.md against the cap.
 
     Pure + testable (root explicit). One row per state file, in name order;
     ATTENTION only when the character count (as _chars counts, not bytes)
     STRICTLY exceeds STATE_POINTER_CHARS_MAX. No docs/ dir or no state file
-    -> an empty list. The glob does not match orchestrator-handoff-*.md.
+    -> an empty list. The dated orchestrator-handoff-*.md files do not end in
+    -state.md, so the glob does not match them.
     """
     docs_dir = root / "docs"
     if not docs_dir.is_dir():
@@ -248,8 +256,7 @@ def _state_pointer_checks(root: Path) -> list[tuple[str, str]]:
         if not path.is_file():
             continue
         n = _chars(path)
-        # The probe's output contract is ASCII; a file name is arbitrary text.
-        name = path.name.encode("ascii", errors="replace").decode("ascii")
+        name = _printable_ascii(path.name)
         level = "ATTENTION" if n > STATE_POINTER_CHARS_MAX else "OK"
         rows.append((
             level,
