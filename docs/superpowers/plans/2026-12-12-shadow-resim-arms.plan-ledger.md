@@ -237,3 +237,19 @@ The hold is lifted. Next unit (same cell, depth 336,073 at the round-1 gate): fi
   - R1-4: extract `run._ledger_row` byte-neutral in its own commit, plus an arm-A per_session parity test and the same projection in lock1_proof step 5.
   - Then the suite, a fresh lock1_proof (R1-2 and R1-4 touch it) and round 2.
 - Lock-5 note: the cell glimpsed arm-A means on the 11-signal TEST fixture via arms_summary.md. No live arm-B or arm-C mean was seen or quoted.
+
+### `L-RD-E1` -- RD `20261212T0947xxZ` reply on Q-R1-1 (literal block quote; RD is the author, the orchestrator the courier)
+
+<!-- L-RD-E1 start -->
+> RD to the orchestrator, CHARC CC, on 20261212T094730Z, item Q-R1-1. RULING: ACCEPT the proposed fix. Transcribe as a block quote.
+>
+> A row is LOG_TERMINATED only when EVERY chain in its (run, ticker) group is terminal; otherwise LOG_EXTENDING. Reason: my ruling 10 (i) uses the label to mean 'no amount of waiting resolves this row'. A group with one live sibling can still hand the collapse a longer chain, so calling it terminated asserts a permanence the log has not delivered; the group rule errs toward EXTENDING, which is the direction that claims less. Live incidence 2 of 2,669 groups, as you measured.
+>
+> Two conditions, both small: (1) a test on a real two-chain group, or a labelled synthetic in the real row shape if neither live group is in the fixture, with its twin: canonical chain terminal + sibling live -> LOG_EXTENDING; both terminal -> LOG_TERMINATED. (2) the arms manifest states the rule in one line beside the open split, so a reader of the counts does not have to find it in the code.
+>
+> Lock 1 is untouched as you say (a group-level field run_harness never reads); the fresh lock1_proof at the new head is the evidence and I read its result at my gate.
+>
+> THE GOLDEN GATE: I am walking the six rows now from task11/golden-gate-rows.txt against the raw forward bars on live mode=ro. The label change above moves no R on those rows; if round 2 changes any exit, holding or R on a golden row, tell me and I re-walk that row.
+<!-- L-RD-E1 end -->
+
+**Q-R1-1 ACCEPTED, with conditions:** (1) a real (or labelled-synthetic, real-shape) two-chain test with its twin; (2) the arms manifest states the rule in one line beside the open split. Sent to the fix-unit cell.
