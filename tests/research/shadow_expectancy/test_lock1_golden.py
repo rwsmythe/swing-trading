@@ -15,27 +15,20 @@ from __future__ import annotations
 
 import csv
 import json
-import re
 import sys
 from pathlib import Path
 
 import pytest
 
+# The named step has ONE owner, lock1_proof (plan 3 B step 4; moved there at Task 9, bytes
+# unchanged): the in-repo golden and the live snapshot proof drop the same line the same way.
+from research.harness.shadow_expectancy.lock1_proof import _drop_started_iso_utc_line
 from research.harness.shadow_expectancy.run import run_harness
 from tests.research.shadow_expectancy import real_arms_rows
 from tests.research.shadow_expectancy.testkit import make_db
 
 GOLDEN = Path(__file__).resolve().parent / "golden" / "lock1"
 FILES = ("results.csv", "per_session.csv", "summary.md", "manifest.json")
-_STARTED = re.compile(rb'  "started_iso_utc": "\d{8}T\d{6}Z",?(\r?\n)?')
-
-
-def _drop_started_iso_utc_line(manifest_bytes: bytes) -> bytes:
-    lines = manifest_bytes.splitlines(keepends=True)
-    hits = [ln for ln in lines if _STARTED.fullmatch(ln)]
-    if len(hits) != 1:
-        raise ValueError(f"expected exactly 1 started_iso_utc line, found {len(hits)}")
-    return b"".join(ln for ln in lines if not _STARTED.fullmatch(ln))
 
 
 def _run_fixture(tmp_path: Path) -> dict[str, Path]:

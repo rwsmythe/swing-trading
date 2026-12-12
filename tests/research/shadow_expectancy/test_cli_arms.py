@@ -12,8 +12,8 @@ import pytest
 
 from research.harness.shadow_expectancy import constants as c
 from research.harness.shadow_expectancy import run as run_mod
+from research.harness.shadow_expectancy.lock1_proof import _drop_started_iso_utc_line
 from tests.research.shadow_expectancy import real_arms_rows
-from tests.research.shadow_expectancy.test_lock1_golden import _drop_started_iso_utc_line
 from tests.research.shadow_expectancy.testkit import make_db
 
 NIGHTLY = ("results.csv", "per_session.csv", "summary.md", "manifest.json")

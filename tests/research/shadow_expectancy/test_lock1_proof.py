@@ -1,0 +1,173 @@
+"""lock1_proof (plan section 3 B; CHARC 16; L-CHARC-PLAN condition 2).
+
+The checkout proof and the child runs are monkeypatched where a test needs them to succeed or
+differ; the refusals, the comparison, the arm-A projection and the teardown are the tool's own."""
+from __future__ import annotations
+
+import fnmatch
+import importlib
+import sqlite3
+import sys
+from pathlib import Path
+
+import pytest
+
+from research.harness.shadow_expectancy import lock1_proof as lp
+from research.harness.shadow_expectancy.output import RESULTS_HEADER
+
+_SAMPLE = b'{\n  "source": "pipeline",\n  "started_iso_utc": "20261212T000000Z",\n}\n'
+_ROW = "GTX,2026-06-05,1,Broad-watch baseline,watch,-1.0000,-1.0000,initial_stop,False,True,True"
+
+
+def _live_db(path: Path) -> Path:
+    conn = sqlite3.connect(path)
+    conn.execute("CREATE TABLE t (x INTEGER)")
+    conn.execute("INSERT INTO t VALUES (1)")
+    conn.commit()
+    conn.close()
+    return path
+
+
+def _checkouts(tmp_path):
+    cos = []
+    for side in ("base", "head"):
+        co = tmp_path / f"co-{side}"
+        co.mkdir()
+        (co / "SENTINEL").write_text(side, encoding="utf-8")
+        cos.append(co)
+    return cos
+
+
+def _argv(live, base, head, scratch):
+    return ["--live-db", str(live), "--base-checkout", str(base), "--base-sha", "aaa1111",
+            "--head-checkout", str(head), "--head-sha", "bbb2222", "--scratch", str(scratch)]
+
+
+def _patch_checkouts(monkeypatch, *, same_sha=False, outside=None):
+    def fake_rev(checkout, rev):
+        if same_sha:
+            return "f" * 40
+        return ("a" if Path(checkout).name == "co-base" else "b") * 40
+
+    def fake_paths(checkout):
+        sim = Path(checkout) / "research" / "harness" / "shadow_expectancy" / "simulator.py"
+        if outside is not None and Path(checkout).name == "co-head":
+            sim = outside
+        return str(sim), str(Path(checkout) / "swing" / "__init__.py")
+    monkeypatch.setattr(lp, "_git_rev", fake_rev)
+    monkeypatch.setattr(lp, "_child_paths", fake_paths)
+
+
+def _patch_runs(monkeypatch, *, differ=False):
+    """Child runs that write the four files (and, with arms=True, arms_results.csv)."""
+    def fake_run(checkout, snapshot, out_root, *, arms=False):
+        assert Path(snapshot).name == lp.SNAPSHOT_NAME and Path(snapshot).exists()
+        side = Path(checkout).name
+        d = out_root / (("shadow-arms-" if arms else "shadow-expectancy-") + "20261212T000000Z")
+        d.mkdir(parents=True)
+        header = ",".join(RESULTS_HEADER)
+        if arms:
+            (d / "arms_results.csv").write_text(
+                f"arm,{header}\nA,{_ROW}\nB,{_ROW}\n", encoding="utf-8")
+            return d
+        tag = b"head" if (differ and side == "co-head") else b"same"
+        (d / "results.csv").write_text(f"{header}\n{_ROW}\n", encoding="utf-8")
+        (d / "per_session.csv").write_bytes(b"ticker\n" + tag + b"\n")
+        (d / "summary.md").write_bytes(b"# s\n")
+        (d / "manifest.json").write_bytes(_SAMPLE.replace(b"000000Z", b"00000" + (
+            b"1Z" if side == "co-head" else b"0Z")))
+        return d
+    monkeypatch.setattr(lp, "_run_side", fake_run)
+
+
+def test_drop_step_removes_exactly_one_line_lf_and_crlf():
+    assert lp._drop_started_iso_utc_line(_SAMPLE) == b'{\n  "source": "pipeline",\n}\n'
+    crlf = _SAMPLE.replace(b"\n", b"\r\n")
+    assert lp._drop_started_iso_utc_line(crlf) == b'{\r\n  "source": "pipeline",\r\n}\r\n'
+    with pytest.raises(ValueError):
+        lp._drop_started_iso_utc_line(b'{\n  "source": "pipeline"\n}\n')
+    with pytest.raises(ValueError):
+        lp._drop_started_iso_utc_line(_SAMPLE + b'  "started_iso_utc": "20261212T000001Z"\n')
+    # the golden test imports THIS function (one owner)
+    from tests.research.shadow_expectancy import test_lock1_golden
+    assert test_lock1_golden._drop_started_iso_utc_line is lp._drop_started_iso_utc_line
+
+
+def test_same_sha_is_refused(tmp_path, monkeypatch, capsys):
+    base, head = _checkouts(tmp_path)
+    _patch_checkouts(monkeypatch, same_sha=True)
+    _patch_runs(monkeypatch)
+    scratch = tmp_path / "scratch"
+    assert lp.main(_argv(_live_db(tmp_path / "live.db"), base, head, scratch)) == 2
+    assert "same sha" in capsys.readouterr().out
+    assert not (scratch / lp.SNAPSHOT_NAME).exists()
+
+
+def test_simulator_outside_checkout_is_refused(tmp_path, monkeypatch, capsys):
+    base, head = _checkouts(tmp_path)
+    _patch_checkouts(monkeypatch, outside=tmp_path / "elsewhere" / "simulator.py")
+    _patch_runs(monkeypatch)
+    assert lp.main(_argv(_live_db(tmp_path / "live.db"), base, head, tmp_path / "s")) == 2
+    assert "resolves outside its checkout" in capsys.readouterr().out
+
+
+def test_scratch_inside_checkout_is_refused(tmp_path, monkeypatch, capsys):
+    base, head = _checkouts(tmp_path)
+    _patch_checkouts(monkeypatch)
+    _patch_runs(monkeypatch)
+    scratch = head / "scratch"
+    assert lp.main(_argv(_live_db(tmp_path / "live.db"), base, head, scratch)) == 2
+    assert "lies inside checkout" in capsys.readouterr().out
+    assert not scratch.exists()
+
+
+def test_differing_bytes_exit_1_and_print_differ(tmp_path, monkeypatch, capsys):
+    base, head = _checkouts(tmp_path)
+    _patch_checkouts(monkeypatch)
+    _patch_runs(monkeypatch, differ=True)
+    assert lp.main(_argv(_live_db(tmp_path / "live.db"), base, head, tmp_path / "s")) == 1
+    out = capsys.readouterr().out
+    assert "per_session.csv:" in out and "-> DIFFER" in out
+    assert "manifest.json:" in out and "RESULT: DIFFER" in out
+    # counterfactual: the manifest differs ONLY on started_iso_utc and reads EQUAL
+    assert [ln for ln in out.splitlines() if ln.startswith("manifest.json:")][0].endswith("EQUAL")
+
+
+def test_module_imports_no_swing(monkeypatch):
+    src = Path(lp.__file__).read_text(encoding="utf-8")
+    for line in src.splitlines():
+        s = line.strip()
+        if s.startswith(("import ", "from ")):
+            assert "swing" not in s.replace("shadow_expectancy", ""), s
+
+    class _Sentinel:
+        def __getattr__(self, item):
+            raise AssertionError("lock1_proof imported swing")
+    for name in list(sys.modules):
+        if name == "swing" or name.startswith("swing.") or name.startswith(
+                "research.harness.shadow_expectancy"):
+            monkeypatch.delitem(sys.modules, name, raising=False)
+    monkeypatch.setitem(sys.modules, "swing", _Sentinel())
+    importlib.import_module("research.harness.shadow_expectancy.lock1_proof")
+    assert isinstance(sys.modules["swing"], _Sentinel)
+    assert not [n for n in sys.modules if n.startswith("swing.")]
+
+
+def test_run_deletes_only_the_snapshot(tmp_path, monkeypatch, capsys):
+    base, head = _checkouts(tmp_path)
+    live = _live_db(tmp_path / "live.db")
+    scratch = tmp_path / "scratch"
+    _patch_checkouts(monkeypatch)
+    _patch_runs(monkeypatch)
+    assert lp.main(_argv(live, base, head, scratch)) == 0
+    out = capsys.readouterr().out
+    assert "RESULT: ALL EQUAL" in out and "arm-A rows=1 -> EQUAL" in out
+    for co in (base, head):
+        assert co.is_dir() and (co / "SENTINEL").is_file()
+    assert live.is_file()
+    for side in ("base", "head", "head-arms"):
+        assert (scratch / side).is_dir() and list((scratch / side).iterdir())
+    assert not (scratch / lp.SNAPSHOT_NAME).exists()
+    assert f"deleted snapshot: {scratch / lp.SNAPSHOT_NAME}" in out
+    assert not fnmatch.fnmatch(lp.SNAPSHOT_NAME, "swing-pre-*.db")
+    assert sorted(p.name for p in scratch.iterdir()) == ["base", "head", "head-arms"]
