@@ -99,3 +99,15 @@ Commissioning brief: `docs/phase22-d113-entry-price-sync-commissioning-brief.md`
 <!-- L-CHARC-R1 end -->
 
 **Packet LANDED.** Anomaly (a): round 1 stands as FINDINGS-FOUND. R1-02: the cell's shape is upheld, with two conditions. SF-2 (b), CHAIN, with conditions (i)-(iv). SF-3 (b), FIX at `swing/pipeline/runner.py:4189-4193` only, with a reader census of `reconciliation_corrections` across `swing/` and `scripts/` before round 2. SF-1 is in envelope. Round 2 opens once all of these are in the plan by replacement. Next unit: a FRESH cell (the plan cell is at 374,706).
+
+## Plan revision and Reviewer A round 2
+
+- Fresh cell `implementer-opus-high` (the plan cell retired at 374,706). Plan revised in place to `L-CHARC-R1` at `9b65bee7` (417 lines, ASCII): R1-01 partial accept (act correction id per site, split = the anchor), R1-03 and R1-04 accepted, R1-02 shape upheld with its sentence and the identity mark pinned by D-MARK, SF-1 (T8, D-SF1-UNDO), SF-2 chain (section 1 step 5a, D-CHAIN-*, section 8), SF-3 (T7b, D-SF3-COUNT). CHARC's reader census is plan section 7 (15 readers by read, search stated): no production path outside `swing/trades`, `swing/cli.py` and the granted runner predicate needs an edit, so no STOP. Encodings the cell added and reports for the orchestrator's QA: a tier-3 override whose TARGET is a sync row is refused whatever the payload (L18; from the census C-5 (A) text and SF-2 (i)); divergence rows a sync resolves take `resolved_by` = the sync's `applied_by`; the sync row's source JSON carries `act_correction_id`; pre-existing N+1 split inflation of the briefing count declared L19, proposed BANKED.
+- Evidence `~/swing-data/review-transcripts/d113/plan-r2/`: prompt-r2.md (9,812 B), input-r2.md (147,776 B; rulings excerpt WITHOUT the round table), transcript-r2.txt (397,656 B), final-message-r2.md, findings-r2.md; attempt1-* (the disqualified attempt). Working copy `.copowers-findings.md` (rounds 1 and 2) at the worktree root.
+
+| Round | Tier / banner | Verdict | Findings | `tokens used` | Cell depth at gate (orchestrator-read) |
+|---|---|---|---|---|---|
+| 2 attempt 1 | fast; `gpt-6-luna` / medium; `^ERROR` 0; footer 1; exit 0 | none (DISQUALIFIED: zero exec reads; the message says it did not read the code) | -- | 59,541 | -- |
+| 2 (counted) | fast; `gpt-6-luna` / medium; `^ERROR` 0; footer 1; exit 0; 60 exec reads; process exited | `NO_NEW_CRITICAL_MAJOR` (anchored count 2 = the duplicate emission; the other token 0). Final message READ: one finding, labelled minor; "no new critical or major issue" -> consistent, counted CONVERGED | R2-01 minor INSTRUMENT (T7b named a harness that only copies the SQL): ACCEPT, fixed post-verdict at `23f8539f` | 137,462 (196,003 with the disqualified attempt) | (orchestrator fills) |
+
+**Plan loop converged at round 2** (plan rule 4: the first round with zero task-bearing findings). Per the dispatch the cell returns at this gate; no round 3.
