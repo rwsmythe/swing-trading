@@ -25,7 +25,9 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 # v1 thresholds -- keep in sync with tool-director-context.md section 4.2.
-CLAUDE_MD_TOTAL_CHARS_MAX = 100_000
+# 100,000 -> 40,000 (2026-12-12, the boot-weight rider: the code gotchas moved to
+# path-scoped .claude/rules/*.md files and the root keeps only the index).
+CLAUDE_MD_TOTAL_CHARS_MAX = 40_000
 # Reconciled 2026-09-14 to the orchestrator-context trigger table (was 9,000;
 # the probe read OK on 09-08 while the operative trigger was OVER).
 CLAUDE_MD_LINE3_CHARS_MAX = 2_000
