@@ -40,6 +40,7 @@ from research.harness.shadow_expectancy.output import PER_SESSION_HEADER, RESULT
 SNAPSHOT_NAME = "lock1-proof-snapshot.db"
 PRE_IMAGE_GLOB = "swing-pre-*.db"        # a migration pre-image; the snapshot must never match it
 FILES = ("results.csv", "per_session.csv", "summary.md", "manifest.json")
+OUTPUT_ROOTS = ("base", "head", "head-arms")   # under <scratch>; each made fresh by this run
 NIGHTLY_DIR_PREFIX = "shadow-expectancy-"
 _STARTED = re.compile(rb'  "started_iso_utc": "\d{8}T\d{6}Z",?(\r?\n)?')
 _PROBE = ("import research.harness.shadow_expectancy.simulator as s, swing; "
@@ -170,7 +171,7 @@ def _backup_into(src: sqlite3.Connection, dst: sqlite3.Connection) -> None:
 
 def _run_side(checkout, snapshot: Path, out_root: Path, *, arms: bool = False) -> Path:
     """One harness run from `checkout` (cwd and PYTHONPATH there); returns its NEW run dir."""
-    out_root.mkdir(parents=True, exist_ok=True)
+    out_root.mkdir(exist_ok=False)   # this run's own, fresh root; never an existing one (R3-1)
     before = {p.name for p in out_root.iterdir()}
     cmd = [sys.executable, "-m", "research.harness.shadow_expectancy.run",
            "--db", str(snapshot), "--output-dir", str(out_root)] + (["--arms"] if arms else [])
@@ -258,6 +259,12 @@ def main(argv=None) -> int:
 
         # (ii) the snapshot, outside both checkouts
         scratch.mkdir(parents=True, exist_ok=True)
+        # Codex R3-1: every output root must be absent, so no child writes through a link or
+        # junction planted at `<scratch>/<side>` (into a checkout or anywhere else).
+        for root in OUTPUT_ROOTS:
+            if os.path.lexists(scratch / root):
+                raise ProofError(f"{scratch / root} already exists (not created by this run; "
+                                 f"use a fresh scratch)")
         snap = _take_snapshot(live, scratch)
         _say(f"snapshot: {snap} ({snap.stat().st_size} bytes)")
 

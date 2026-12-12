@@ -418,3 +418,47 @@ def test_checkout_inside_scratch_is_refused(tmp_path, monkeypatch, capsys, side)
     assert "lies inside scratch" in capsys.readouterr().out
     assert sorted(p.name for p in cos[side].iterdir()) == ["SENTINEL"]
     assert not (scratch / lp.SNAPSHOT_NAME).exists()
+
+
+def _make_link(kind, link: Path, target: Path) -> None:
+    import os
+    if kind == "symlink":
+        os.symlink(target, link, target_is_directory=True)
+    else:
+        import _winapi                           # Windows only; skipped elsewhere
+        _winapi.CreateJunction(str(target), str(link))
+
+
+@pytest.mark.parametrize("kind", ["symlink", "junction"])
+def test_output_root_linked_into_a_checkout_is_refused(tmp_path, monkeypatch, capsys, kind):
+    """Codex R3-1 (L-CHARC-E1 K1: accepted as a limitation, and hardened): the overlap check
+    compares the scratch ROOT only, and `_run_side` followed an existing `<scratch>/<side>` link,
+    so a link at `<scratch>/base` into the base checkout routed the child's run dir into that
+    checkout. Every output root must be absent before the snapshot; a link or junction counts.
+    Refused, nothing written into the checkout, no snapshot taken."""
+    base, head = _checkouts(tmp_path)
+    _patch_checkouts(monkeypatch)
+    _patch_runs(monkeypatch)
+    scratch = tmp_path / "s"
+    scratch.mkdir()
+    try:
+        _make_link(kind, scratch / "base", base)
+    except (OSError, ImportError, AttributeError) as exc:
+        pytest.skip(f"cannot create a {kind}: {exc}")
+    assert lp.main(_argv(_live_db(tmp_path / "live.db"), base, head, scratch)) == 2
+    out = capsys.readouterr().out
+    assert "REFUSED" in out and "already exists" in out and "base" in out
+    assert sorted(p.name for p in base.iterdir()) == ["SENTINEL"]
+    assert not [p for p in scratch.iterdir() if p.name.startswith(lp.SNAPSHOT_NAME)]
+    assert "snapshot:" not in out
+
+
+def test_output_roots_are_created_fresh(tmp_path, monkeypatch):
+    """Codex R3-1: the real `_run_side` creates its output root exclusively (exist_ok=False), so a
+    root that appeared after main's pre-check is never written through; no child is launched."""
+    def no_child(*args, **kwargs):
+        raise AssertionError("a child was launched into a pre-existing output root")
+    monkeypatch.setattr(lp.subprocess, "run", no_child)
+    (tmp_path / "base").mkdir()
+    with pytest.raises(FileExistsError):
+        lp._run_side(tmp_path, tmp_path / lp.SNAPSHOT_NAME, tmp_path / "base")
