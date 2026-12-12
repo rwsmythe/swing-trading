@@ -202,6 +202,12 @@ def _claude_md_checks(root: Path) -> list[tuple[str, str]]:
             f"{len(rbullets)} bullets, over {CLAUDE_MD_GOTCHA_BULLET_CHARS_MAX}: {rover}",
         ))
         bullets.extend(rbullets)
+        if not _has_paths_frontmatter(rtext):
+            rows.append((
+                "ATTENTION",
+                f"{CLAUDE_RULES_DIR}/{_printable_ascii(path.name)}: no paths: frontmatter "
+                "-- it loads at launch for every session",
+            ))
     scope = f" (CLAUDE.md section + {len(rules)} rules files)" if rules else ""
     if rules:
         total_gotchas = section_chars + rules_chars
@@ -230,6 +236,38 @@ def _claude_md_checks(root: Path) -> list[tuple[str, str]]:
             rows.append(("INFO", f"{len(b)} {preview}"))
 
     return rows
+
+
+def _has_paths_frontmatter(text: str) -> bool:
+    """True when text opens with a YAML frontmatter block whose `paths:` key has
+    at least one value (an inline non-empty value, or one or more "- " items).
+
+    Stdlib only, no YAML parser: the frontmatter is the lines between a first
+    line of exactly "---" and the next line of exactly "---". A `paths:` in the
+    body, an empty `paths:` and `paths: []` all count as NO paths -- each of
+    them leaves the file loading at launch for every session.
+    """
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        return False
+    try:
+        end = next(i for i in range(1, len(lines)) if lines[i].strip() == "---")
+    except StopIteration:
+        return False
+    block = lines[1:end]
+    for i, ln in enumerate(block):
+        if not ln.startswith("paths:"):
+            continue
+        inline = ln[len("paths:"):].strip()
+        if inline:
+            return inline not in ("[]", "''", '""')
+        for item in block[i + 1:]:
+            if item.strip().startswith("- ") and item.strip()[2:].strip():
+                return True
+            if item.strip() and not item.startswith((" ", "\t", "-")):
+                break  # the next top-level key: paths: had no items
+        return False
+    return False
 
 
 def _rules_files(root: Path) -> list[Path]:

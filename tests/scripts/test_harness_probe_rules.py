@@ -154,3 +154,59 @@ def test_rules_rows_are_ascii(tmp_path):
     _rule(tmp_path, "\u00e9t\u00e9.md", ["- \u2014 " + "x" * 800])
     for _level, line in harness_probe._claude_md_checks(tmp_path):
         line.encode("ascii")
+
+
+# ============================================================================
+# (c) a rules file with no `paths:` frontmatter fires ATTENTION: without it the
+#     file loads at launch for EVERY session, silently undoing the move.
+# ============================================================================
+
+
+def _no_paths_rows(root: Path):
+    return [r for r in harness_probe._claude_md_checks(root) if "no paths:" in r[1]]
+
+
+def test_rules_file_without_frontmatter_fires_attention(tmp_path):
+    _root_with_gotchas(tmp_path, [])
+    _rule(tmp_path, "bare.md", ["- one"], paths=False)
+    assert _no_paths_rows(tmp_path) == [(
+        "ATTENTION",
+        ".claude/rules/bare.md: no paths: frontmatter -- it loads at launch for every session",
+    )]
+
+
+def test_frontmatter_without_a_paths_key_fires_attention(tmp_path):
+    _root_with_gotchas(tmp_path, [])
+    _write(tmp_path / RULES / "a.md", "---\ndescription: x\n---\n\n- one\n")
+    assert [r[0] for r in _no_paths_rows(tmp_path)] == ["ATTENTION"]
+
+
+def test_empty_paths_fire_attention(tmp_path):
+    _root_with_gotchas(tmp_path, [])
+    _write(tmp_path / RULES / "a.md", "---\npaths:\n---\n\n- one\n")
+    _write(tmp_path / RULES / "b.md", "---\npaths: []\n---\n\n- one\n")
+    assert len(_no_paths_rows(tmp_path)) == 2
+
+
+def test_paths_only_in_the_body_fires_attention(tmp_path):
+    _root_with_gotchas(tmp_path, [])
+    _write(tmp_path / RULES / "a.md", "# a\n\npaths:\n  - \"swing/**\"\n")
+    assert len(_no_paths_rows(tmp_path)) == 1
+
+
+def test_list_and_inline_paths_are_ok(tmp_path):
+    _root_with_gotchas(tmp_path, [])
+    _rule(tmp_path, "list.md", ["- one"])
+    _write(tmp_path / RULES / "inline.md", '---\npaths: ["swing/web/**"]\n---\n\n- one\n')
+    # Bytes, so the CRLF is exactly what a Windows checkout holds (write_text would
+    # translate each "\n" again on Windows).
+    (tmp_path / RULES / "crlf.md").write_bytes(
+        b'---\r\npaths:\r\n  - "tests/**"\r\n---\r\n\r\n- one\r\n')
+    assert _no_paths_rows(tmp_path) == []
+
+
+def test_every_committed_rules_file_has_paths():
+    """The live tree: the rules files this rider committed all carry paths:."""
+    repo = Path(__file__).resolve().parents[2]
+    assert harness_probe._rules_files(repo)
+    assert _no_paths_rows(repo) == []
