@@ -150,6 +150,31 @@ def resolve_signal(conn, *, pipeline_run_id, ticker, dets, registry) -> Resolved
         entry_bar_weak_close=entry_bar.close < candidate.pivot)   # 2.2 annotation only
 
 
+def _sim_params(*, partial_session_n, breakeven_r, horizon_sessions) -> SimParams:
+    """The arm-A SimParams run_harness prices with (CHARC 15: shared with the arms run)."""
+    return SimParams(
+        initial_shares=c.INITIAL_SHARES, partial_session_n=partial_session_n,
+        partial_pct=c.PARTIAL_PCT, breakeven_r_trigger=breakeven_r,
+        maturity_fast_ma_r=c.MATURITY_FAST_MA_R, ma_fast_period=c.MA_FAST_PERIOD,
+        ma_slow_period=c.MA_SLOW_PERIOD, horizon_sessions=horizon_sessions,
+        risk_floor_adr_ratio=c.RISK_FLOOR_ADR_RATIO)
+
+
+def _results_row(*, ticker, detection_date, run_id, hypothesis, bucket, sim,
+                 entry_bar_weak_close) -> dict:
+    """One results.csv row (CHARC 15: shared with the arms run; the formatting is lock 1's)."""
+    return {
+        "ticker": ticker, "detection_date": detection_date,
+        "run_id": run_id, "hypothesis": hypothesis,
+        "bucket": bucket,
+        "realistic_r": f"{sim.realized_r['realistic']:.4f}",
+        "favorable_r": f"{sim.realized_r['favorable_reprice']:.4f}",
+        "exit_reason": sim.exit_reason,
+        "open_at_horizon": str(sim.open_at_horizon),
+        "entry_bar_ambiguous": str(sim.entry_bar_ambiguous),
+        "entry_bar_weak_close": str(entry_bar_weak_close)}
+
+
 def run_harness(*, db_path, output_dir, source=c.SOURCE,
                 partial_session_n=c.PARTIAL_SESSION_N,
                 breakeven_r=c.BREAKEVEN_R_TRIGGER,
@@ -188,12 +213,8 @@ def run_harness(*, db_path, output_dir, source=c.SOURCE,
     clamped_bars: dict[tuple, float] = {}   # (ticker, session) -> clamp_pct (DISTINCT clamped bars)
     clamped_events_total = 0                # every clamp operation (signal-weighted inflow)
 
-    params = SimParams(
-        initial_shares=c.INITIAL_SHARES, partial_session_n=partial_session_n,
-        partial_pct=c.PARTIAL_PCT, breakeven_r_trigger=breakeven_r,
-        maturity_fast_ma_r=c.MATURITY_FAST_MA_R, ma_fast_period=c.MA_FAST_PERIOD,
-        ma_slow_period=c.MA_SLOW_PERIOD, horizon_sessions=horizon_sessions,
-        risk_floor_adr_ratio=c.RISK_FLOOR_ADR_RATIO)
+    params = _sim_params(partial_session_n=partial_session_n, breakeven_r=breakeven_r,
+                         horizon_sessions=horizon_sessions)
 
     for (pipeline_run_id, ticker), dets in sorted(groups.items(),
                                                   key=lambda kv: (kv[0][0] or -1, kv[0][1])):
@@ -257,16 +278,10 @@ def run_harness(*, db_path, output_dir, source=c.SOURCE,
                 holding_sessions=sim.holding_sessions,
                 censoring_scenarios=sim.censoring_scenarios,
                 entry_bar_weak_close=entry_bar_weak_close))
-            results_rows.append({
-                "ticker": ticker, "detection_date": detection_date,
-                "run_id": pipeline_run_id, "hypothesis": h,
-                "bucket": candidate.bucket,
-                "realistic_r": f"{sim.realized_r['realistic']:.4f}",
-                "favorable_r": f"{sim.realized_r['favorable_reprice']:.4f}",
-                "exit_reason": sim.exit_reason,
-                "open_at_horizon": str(sim.open_at_horizon),
-                "entry_bar_ambiguous": str(sim.entry_bar_ambiguous),
-                "entry_bar_weak_close": str(entry_bar_weak_close)})
+            results_rows.append(_results_row(
+                ticker=ticker, detection_date=detection_date, run_id=pipeline_run_id,
+                hypothesis=h, bucket=candidate.bucket, sim=sim,
+                entry_bar_weak_close=entry_bar_weak_close))
             for leg in sim.legs:
                 fav = (sim.terminal_fill["favorable_reprice"]
                        if (sim.terminal_fill is not None and leg.action == "exit")

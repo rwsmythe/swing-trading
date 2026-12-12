@@ -123,3 +123,49 @@ def test_resolve_priceable_real_row(tmp_path):
     assert rs.detection_date == rec["detection_date"]
     assert rs.chain_last_status == rec["bars"][-1][7]
     assert rs.entry_bar_weak_close == (rs.entry_bar.close < rec["pivot"])
+
+
+# ---------------------------------------------------------------- Task 7a (CHARC 15, byte-neutral)
+
+
+def test_sim_params_helper_equals_inline_construction():
+    from research.harness.shadow_expectancy import constants as c
+    from research.harness.shadow_expectancy.run import _sim_params
+    from research.harness.shadow_expectancy.simulator import SimParams
+    inline = SimParams(
+        initial_shares=c.INITIAL_SHARES, partial_session_n=c.PARTIAL_SESSION_N,
+        partial_pct=c.PARTIAL_PCT, breakeven_r_trigger=c.BREAKEVEN_R_TRIGGER,
+        maturity_fast_ma_r=c.MATURITY_FAST_MA_R, ma_fast_period=c.MA_FAST_PERIOD,
+        ma_slow_period=c.MA_SLOW_PERIOD, horizon_sessions=c.HORIZON_SESSIONS,
+        risk_floor_adr_ratio=c.RISK_FLOOR_ADR_RATIO)
+    assert _sim_params(partial_session_n=c.PARTIAL_SESSION_N, breakeven_r=c.BREAKEVEN_R_TRIGGER,
+                       horizon_sessions=c.HORIZON_SESSIONS) == inline
+    p4 = _sim_params(partial_session_n=4, breakeven_r=c.BREAKEVEN_R_TRIGGER,
+                     horizon_sessions=c.HORIZON_SESSIONS)
+    assert p4.partial_session_n == 4 and p4 == inline.__class__(
+        **{**inline.__dict__, "partial_session_n": 4})
+
+
+def test_results_row_keys_and_format(tmp_path):
+    # CXW run 137 (real), default policy: the row run_harness writes for it.
+    from research.harness.shadow_expectancy import constants as c
+    from research.harness.shadow_expectancy.output import RESULTS_HEADER
+    from research.harness.shadow_expectancy.run import _results_row, _sim_params
+    from research.harness.shadow_expectancy.simulator import simulate
+    conn = make_db(tmp_path)
+    real_arms_rows.seed(conn)
+    conn.close()
+    rs = _resolve(tmp_path, "CXW")
+    params = _sim_params(partial_session_n=c.PARTIAL_SESSION_N, breakeven_r=c.BREAKEVEN_R_TRIGGER,
+                         horizon_sessions=c.HORIZON_SESSIONS)
+    sim = simulate(pivot=rs.candidate.pivot, entry_bar=rs.entry_bar,
+                   forward_bars=list(rs.forward_bars), params=params,
+                   adr_pct=rs.candidate.adr_pct)
+    row = _results_row(ticker="CXW", detection_date=rs.detection_date, run_id=rs.pipeline_run_id,
+                       hypothesis=rs.hyps[0], bucket=rs.candidate.bucket, sim=sim,
+                       entry_bar_weak_close=rs.entry_bar_weak_close)
+    assert tuple(row) == RESULTS_HEADER
+    assert row["realistic_r"] == "0.1411" and row["exit_reason"] == "ma_close_below"
+    assert row["open_at_horizon"] == "False"
+    assert row["entry_bar_ambiguous"] == "True"     # low 28.53 < fill 32.6883
+    assert row["entry_bar_weak_close"] == "True"    # close 32.24 < pivot 32.6883
