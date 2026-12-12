@@ -62,3 +62,15 @@ Commissioning brief: `docs/phase22-d113-entry-price-sync-commissioning-brief.md`
 <!-- L-CHARC-R0 end -->
 
 **Round 0 CLOSED: all 13 items ruled** (RD-1..4 a a a a; C-1..9 B B B B A A A A A, each with the conditions quoted above). The plan unit may be dispatched.
+
+## Plan and Reviewer A round 1
+
+- Plan `docs/superpowers/plans/2026-12-12-d113-entry-price-sync.md` at `cd516d07` (320 lines, ASCII; sha256 `72ee2e6c...cb73d3`): one new file `swing/trades/entry_price_sync.py`; edits to `reconciliation_auto_correct.py`, `schwab_reconciliation.py` (predicate extraction only), `cli.py`; NO `swing/data` edit, NO schema. Tasks T1-T11; limitations L1-L17; plan section 2 maps every ruling condition to a task and a test. Fresh cell `implementer-opus-high`.
+
+| Round | Tier / banner | Verdict | Findings | `tokens used` | Cell depth at gate (orchestrator-read) |
+|---|---|---|---|---|---|
+| 1 attempt 1 | fast; `gpt-6-luna` / medium | none (DISQUALIFIED: the reviewer reported truncated batched reads and could not complete) | -- | 114,203 | -- |
+| 1 (counted) | fast; `gpt-6-luna` / medium; `^ERROR` 0; footer 1; exit 0; 51 single-range reads | **ANOMALY:** anchored token `NO_NEW_CRITICAL_MAJOR` (5248, 5295) while the message labels R1-01, R1-02, R1-03 "Major, TASK-BEARING" (5228-5275). **The orchestrator counts it as FINDINGS-FOUND, not converged** (a clean token over majors the message itself names is not a clean verdict); routed to CHARC for the counting rule. | R1-01 major (cell: PARTIAL ACCEPT); R1-02 major (cell: REJECT, lifecycle contradiction, `correct_entry_date` precedent); R1-03 major (ACCEPT); R1-04 minor (ACCEPT); verbatim in `findings-r1.md` | 102,297 (216,500 with the disqualified attempt) | 374,706 |
+
+- Found by the cell outside the round (uncounted): SF-1 major in envelope (`cli.py` `override-correction` chain-head assumption; fix with the C-7 selector); SF-2 FORK (does a new sync row supersede the trade's prior sync head: (a) unchained, (b) chained across discrepancies per `entry_date_correction.py:1549-1561`; cell recommends (b)); SF-3 major OUTSIDE the envelope (`pipeline/runner.py:4189-4193` tier-1 recent count doubles per synced act: declare, or a one-line filter by CHARC); SF-4 minor.
+- **Routed to CHARC (one packet, `20261212T07xx`, see the mail): the verdict-anomaly counting, SF-2, SF-3.** No round 2 opens until they are ruled. The next unit (fixes + round 2) goes to a FRESH cell: this one is at 374,706.
