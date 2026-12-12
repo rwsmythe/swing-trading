@@ -349,3 +349,24 @@ def test_non_sqlite_failure_in_the_backup_removes_the_owned_partial(tmp_path, mo
     with pytest.raises(exc_type, match="injected non-sqlite failure"):
         lp.main(_argv(_live_db(tmp_path / "live.db"), base, head, scratch))
     assert not [p for p in scratch.iterdir() if p.name.startswith(lp.SNAPSHOT_NAME)]
+
+
+def test_dangling_symlink_at_the_snapshot_path_is_refused_and_survives(tmp_path, monkeypatch,
+                                                                       capsys):
+    """Self-sweep SS-4: `Path.exists()` follows a link, so a DANGLING link at the snapshot path
+    read as absent; the run then wrote through it and the teardown unlinked a path it never
+    created. The pre-check reads the path itself (lexists)."""
+    import os
+    base, head = _checkouts(tmp_path)
+    _patch_checkouts(monkeypatch)
+    _patch_runs(monkeypatch)
+    scratch = tmp_path / "s"
+    scratch.mkdir()
+    link = scratch / lp.SNAPSHOT_NAME
+    try:
+        os.symlink(tmp_path / "elsewhere.db", link)
+    except OSError as exc:                       # no symlink privilege on this box
+        pytest.skip(f"cannot create a symlink: {exc}")
+    assert lp.main(_argv(_live_db(tmp_path / "live.db"), base, head, scratch)) == 2
+    assert "already exists" in capsys.readouterr().out
+    assert os.path.lexists(link) and not (tmp_path / "elsewhere.db").exists()

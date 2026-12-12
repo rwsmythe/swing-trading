@@ -126,7 +126,7 @@ def _take_snapshot(live_db, scratch: Path) -> Path:
     # earlier run's orphan, or a --live-db naming one of them) is refused, never deleted.
     paths = _snapshot_paths(snap)
     for p in paths:
-        if p.exists():
+        if os.path.lexists(p):    # the path itself, so a dangling link counts (self-sweep SS-4)
             raise ProofError(f"{p} already exists (not created by this run; remove it first)")
     owned = False
     try:
