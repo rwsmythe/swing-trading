@@ -425,7 +425,7 @@ def _make_link(kind, link: Path, target: Path) -> None:
     if kind == "symlink":
         os.symlink(target, link, target_is_directory=True)
     else:
-        import _winapi                           # Windows only; skipped elsewhere
+        import _winapi  # Windows only; skipped elsewhere
         _winapi.CreateJunction(str(target), str(link))
 
 
