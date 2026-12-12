@@ -100,3 +100,17 @@ def test_main_exit_code_discriminates_on_state_file(quiet_root, monkeypatch, cap
     code, out = _run_main(quiet_root, monkeypatch, capsys)
     assert code == 1, out
     assert "[ATTENTION] docs/zz-state.md: 20,001 chars (max 20,000)" in out
+
+
+def test_directory_named_like_a_state_file_is_skipped(tmp_path):
+    (tmp_path / "docs" / "archive-state.md").mkdir(parents=True)
+    _write_chars(tmp_path / "docs" / "real-state.md", "x" * 10)
+    rows = harness_probe._state_pointer_checks(tmp_path)
+    assert rows == [("OK", "docs/real-state.md: 10 chars (max 20,000)")]
+
+
+def test_non_ascii_filename_row_is_ascii_safe(tmp_path):
+    _write_chars(tmp_path / "docs" / "\u00e9-state.md", "x" * 10)
+    rows = harness_probe._state_pointer_checks(tmp_path)
+    assert len(rows) == 1
+    rows[0][1].encode("ascii")  # must not raise

@@ -245,11 +245,15 @@ def _state_pointer_checks(root: Path) -> list[tuple[str, str]]:
         return []
     rows: list[tuple[str, str]] = []
     for path in sorted(docs_dir.glob("*-state.md")):
+        if not path.is_file():
+            continue
         n = _chars(path)
+        # The probe's output contract is ASCII; a file name is arbitrary text.
+        name = path.name.encode("ascii", errors="replace").decode("ascii")
         level = "ATTENTION" if n > STATE_POINTER_CHARS_MAX else "OK"
         rows.append((
             level,
-            f"docs/{path.name}: {n:,} chars (max {STATE_POINTER_CHARS_MAX:,})",
+            f"docs/{name}: {n:,} chars (max {STATE_POINTER_CHARS_MAX:,})",
         ))
     return rows
 
