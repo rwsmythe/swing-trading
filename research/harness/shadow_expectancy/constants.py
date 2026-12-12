@@ -86,3 +86,11 @@ ARM_EXCLUDED_REASONS = ("no_candidate_stop", "candidate_stop_at_or_above_entry")
 LOG_TERMINAL_STATUSES = frozenset({
     "invalidated", "expired", "triggered_closed_at_target", "triggered_closed_at_stop",
 })
+# Depth = forward bars in the log after entry (declared limitation 3). Disjoint buckets
+# (label, lower inclusive, upper exclusive or None); their lower bounds are the primaries'
+# cumulative minimums: all (>= 0), >= 30, >= 60 (RD 10).
+DEPTH_BUCKETS = (("<30", 0, 30), ("30-59", 30, 60), (">=60", 60, None))
+# Minimum forward sessions per age bracket (the v2.2 gate's inputs; the verdict is the read's).
+AGE_BRACKETS = (0, 10, 20, 30, 40, 50, 60)
+# Normal-approximation 95% interval multiplier (declared limitation 8; deterministic, no RNG).
+CI_Z = 1.96
