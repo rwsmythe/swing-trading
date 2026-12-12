@@ -83,3 +83,24 @@ Branch `h2-amendment`, worktree `.worktrees/h2-amendment`, base `5235a7d5` (main
 - **Mis-tier, the orchestrator's dispatch error:** the plan-unit message said `strong`, but recipe section 3 plan-stage rule 5 runs plan rounds at `fast` with no exception. The round is a valid, complete review at a higher tier and is COUNTED. Round 2 runs at `fast`.
 - R1-07 (the `cohort_intent_authority` docstring at `cohort_intent.py:155-160` becomes false for H2) extends RD's condition 3 to a second docstring in the same module. It goes to RD as an FYI: a prose correction with behaviour unchanged.
 - **Next unit (same cell, under 400K at the gate):** amend the plan for R1-01..R1-07 by replacement, then round 2 at `fast`.
+
+## Round 2 (fast) -- the plan loop CONVERGED
+
+- Plan amended BY REPLACEMENT for R1-01..R1-07 at `16afd876`.
+  - R1-01: the D29 web test is added to T1. Its count-test rename goes in its own rename-only commit, T1R, never in the version bump. The wider census searched rendered markers (CSS classes, labels, `<details` counts); its stated limit is a marker spelled another way.
+  - R1-02: governed reader shape.
+  - R1-03: a `complete_statement` splitter (13 statements in the condition-(i) order).
+  - R1-04: (42,44) and (42,45) must not fire.
+  - R1-05: A24, the preservation writes the literal.
+  - R1-06: the witness stops web before BEFORE.
+  - R1-07: the second cohort_intent docstring, pinned by C5. Sent to RD as an FYI, no dissent received.
+
+| Round | Tier / banner | Verdict | Findings | `tokens used` | Cell depth at gate (orchestrator-read) |
+|---|---|---|---|---|---|
+| 2 attempt 1 | fast (`gpt-6-luna` / medium) | none: DISQUALIFIED, the review was incomplete (a concatenated read was truncated) and emitted no token; uncounted | -- | 37,109 | -- |
+| 2 (counted) | fast (`gpt-6-luna` / medium); `^ERROR` 0; footer 1; exit 0; 430,547 B | `NO_NEW_CRITICAL_MAJOR` (anchored 2, the twice-printed message; `NEW_` 0). The final message, READ, says it read the plan, the rulings and every required file range, and lists its searches. No findings. | none | 96,216 | **405,126 (PAST CAP; the cell is retired)** |
+
+- Orchestrator QA: every assertion above was checked on disk. The tail of the final message was read.
+- Preservation note: attempt 1's prompt was amended in place before it was copied. Attempt 1's prompt is attempt 2's minus one paragraph (one file per command, bounded ranges).
+- Arc Codex spend: 302,710 counted (R1 206,494 + R2 96,216), plus 37,109 disqualified.
+- **Next:** plan-stage review. CHARC (successor generation) rules the encodings of F1/F2/F4: A13 for (iv), T1R, and the envelope. RD checks C1-C5 and the R1-07 text. Then a fresh executing cell opens with the uncounted self-sweep (plan-stage rule 4).
