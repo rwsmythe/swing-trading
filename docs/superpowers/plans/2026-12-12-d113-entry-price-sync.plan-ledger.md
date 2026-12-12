@@ -111,3 +111,19 @@ Commissioning brief: `docs/phase22-d113-entry-price-sync-commissioning-brief.md`
 | 2 (counted) | fast; `gpt-6-luna` / medium; `^ERROR` 0; footer 1; exit 0; 60 exec reads; process exited | `NO_NEW_CRITICAL_MAJOR` (anchored count 2 = the duplicate emission; the other token 0). Final message READ: one finding, labelled minor; "no new critical or major issue" -> consistent, counted CONVERGED | R2-01 minor INSTRUMENT (T7b named a harness that only copies the SQL): ACCEPT, fixed post-verdict at `23f8539f` | 137,462 (196,003 with the disqualified attempt) | (orchestrator fills) |
 
 **Plan loop converged at round 2** (plan rule 4: the first round with zero task-bearing findings). Per the dispatch the cell returns at this gate; no round 3.
+
+- **Orchestrator QA at the round-2 gate.**
+  - Cell depth at return: **363,662** (orchestrator-read, `cell_depth.py --agent`).
+  - Transcript `plan-r2/transcript-r2.txt` (397,656 B), checked on disk:
+    - `exit-r2.txt` 0;
+    - `^ERROR` 0;
+    - `^tokens used` 1;
+    - `^NO_NEW_CRITICAL_MAJOR` 2 (codex emits the message twice) and `^NEW_CRITICAL_MAJOR_FOUND` 0;
+    - banner `gpt-6-luna` / medium (the fast tier, as round 1).
+  - Final message READ: one finding, R2-01, labelled minor; it says the requested code ranges were read; no major. **Round 2 CONVERGED.** R2-01 was fixed post-verdict at `23f8539f`.
+  - Arc spend so far: round 1 216,500; round 2 196,003.
+- **Routed to plan-stage review.** CHARC rules the three encodings the cell flagged:
+  - E1, the tier-3 target refusal of a sync row;
+  - E2, `resolved_by` equal to the sync's `applied_by`;
+  - E3, L19 banked.
+  RD checks his RD-1..4 conditions and witness steps against the plan.
