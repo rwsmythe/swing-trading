@@ -214,3 +214,26 @@ The hold is lifted. Next unit (same cell, depth 336,073 at the round-1 gate): fi
   6. GTLB `initial_stop`/7 and TLYS `initial_stop`/11 are pinned from production; they agree with live nightly realistic_r -1.0.
   7. `arms._ledger_rows` restates `run_harness`'s 4-line per_session leg expression with an arm column. It is not extracted, and lock 1 covers results rows only. Flagged for Reviewer A.
 - Evidence: `review-transcripts/shadow-arms/exec/`.
+
+## Executing unit 2 -- Tasks 8-11 DONE; Reviewer A round 1 FINDINGS-FOUND
+
+- Fresh cell `implementer-opus-high`, depth at the round-1 gate **302,226** (orchestrator-read). It continues into the fix unit.
+- Commits `8c8697ff` (T8), `3273c693` (T9), `78cc1c7f` (T10); T11 needed no fix. `git diff --name-only 8eeed659..HEAD -- swing/` = 0. Tests: 76 by the roster.
+- **Task 11, checked on disk:**
+  - Full fast suite: `16671 passed, 13 skipped ... (0:24:55)`.
+  - `ruff check swing/` clean.
+  - **lock1_proof at head `78cc1c7f`:** `RESULT: ALL EQUAL` (four files, sha256 equal to Task 2's, and arm-A field equality on 1599 rows). The snapshot was deleted; the base worktree was created and removed by recorded commands (`lock1-task11/transcript.txt`).
+  - The `--arms` manifest counts are in `task11/arms-manifest-counts.txt`, with NO arm-B or arm-C mean.
+  - Golden-gate rows for RD's walk: `task11/golden-gate-rows.txt` (18 rows plus 12 paired). Exit reason and holding match plan section 4; no R value was read.
+
+| Round | Tier / banner | Verdict | Findings | `tokens used` | Cell depth at gate |
+|---|---|---|---|---|---|
+| 1 | strong (`gpt-6.1-sol` / high); `^ERROR` 0; footer 1; exit 0; 1,445,281 B | `NEW_CRITICAL_MAJOR_FOUND` (anchored 2; `NO_NEW` 0). The final message, READ, is complete, with labelled majors that agree with the token. | R1-1 major (an open row's log_state comes from the canonical chain only; 2 of 2,669 live groups have a terminal canonical chain beside a non-terminal sibling); R1-2 major (lock1_proof does not require clean checkouts); R1-3 minor (backup() failure leaves a partial snapshot); R1-4 minor (arm-A per_session parity not pinned; unit-1 note 7). ALL ACCEPTED. | 407,279 | 302,226 |
+
+- Fix unit:
+  - R1-1: LOG_TERMINATED only if EVERY chain in the group is terminal, as a group-level field `run_harness` never reads. This goes to RD because it changes the meaning of RD 10(i)'s label.
+  - R1-2: refuse a dirty checkout (porcelain, untracked included).
+  - R1-3: `_take_snapshot` cleans up after itself and raises ProofError.
+  - R1-4: extract `run._ledger_row` byte-neutral in its own commit, plus an arm-A per_session parity test and the same projection in lock1_proof step 5.
+  - Then the suite, a fresh lock1_proof (R1-2 and R1-4 touch it) and round 2.
+- Lock-5 note: the cell glimpsed arm-A means on the 11-signal TEST fixture via arms_summary.md. No live arm-B or arm-C mean was seen or quoted.
