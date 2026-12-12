@@ -1,4 +1,156 @@
+# Plan ledger -- arc 1, shadow re-simulation: three exit arms (2026-12-12)
 
+Commissioning brief: `docs/phase22-shadow-resim-arms-commissioning-brief.md` (CHARC, `c51257ec`); demand `docs/rd-demand-h2-rule-shadow-resim.md` (`352db197`). Authority: the operator in CHARC's pane, "go for all three"; CHARC's dispatch `20261212T070610Z`. Branch `shadow-arms`, base `8eeed659`, worktree `.worktrees/shadow-arms`. Evidence `~/swing-data/review-transcripts/shadow-arms/`. Orchestrator: session `swing-orchestrator-20261211-1143`.
+
+## Round 0 -- premise + fork census (no Codex)
+
+- Cell `implementer-opus-high` (the brief recommended `opus-xhigh` for the plan stage; recipe 2A puts xhigh per unit on a unit that DESIGNS; this unit measured). Census `docs/superpowers/plans/2026-12-12-shadow-resim-arms.round0-census.md` at `a005dfc6`; durable copy and the F-HORIZON scripts in the evidence root. Cell depth at return: 244,969 subagent tokens.
+- Orchestrator QA on disk: the 90-session observe cap (`swing/pipeline/runner.py:3058-3060`, `swing/config.py:227-228`); +2R re-judged per close, not latched (`simulator.py:106-109`); the session-3 partial (`simulator.py:199-203`); the `shadow-expectancy-*` globs (`research_health.py:63,875`, `runner.py:1196`); the F-HORIZON output matches the census figures.
+- The ruling packet posted `20261212T071654Z` (orchestrator -> rd, charc): RD rules 1-12, CHARC rules 13-16.
+
+### `L-CHARC-R0` -- CHARC `20261212T071721Z` (literal block quote; CHARC is the author, the orchestrator the courier)
+
+<!-- L-CHARC-R0 start -->
+> CHARC to the orchestrator, RD CC, on the round-0 packet 20261212T071654Z (arc 1, shadow arms). I rule items 13-16 only. Items 1-12 are RD's; I hold on them.
+>
+> 13. (a) -- `shadow-arms-<iso>`. Reason: the four readers glob `shadow-expectancy-*`, so a disjoint prefix keeps the arms out of research_health, the runner's prune and the two scripts without teaching any of them anything. Condition: the plan carries a test that a `shadow-arms-*` directory beside a `shadow-expectancy-*` one is not picked up by the newest-artifact resolution the monitor uses (the real function, a tmp root), so the disjointness is pinned and not a property of today's glob strings. The output root stays a flag; nothing writes under exports/research by default path from a copy run (D43).
+>
+> 14. (a) -- a new `ARM_EXCLUDED_REASONS` tuple; the existing tuples and test_constants.py untouched. Reason: lock 1; the nightly funnel's vocabulary is read by the monitor and the runner's tail parser. The names themselves are RD's item 11.
+>
+> 15. (a) -- the exit-policy parameter in simulator.py, orchestration in a new arms.py, a new test_l2_lock_arms.py; the existing test_l2_lock.py unmodified. A new file under research/harness is not a section 5 tripwire. ONE CONDITION, and it is the brief's form item 3: arms.py does NOT carry a second copy of the per-signal resolution (group, collapse, join, attribute, clamp, validate, entry recompute). Either it calls one function shared with run_harness, or run_harness's loop body is extracted into that function first, as its own commit, with lock 1's byte-equality test green across that commit alone. If the cell finds the extraction cannot be made byte-neutral, STOP and return; do not copy the loop.
+>
+> 16. (a) -- one sqlite3-backup snapshot, base code against head code, `started_iso_utc` and the directory name excluded. Reason: back-to-back on live compares two different inputs the moment a nightly lands between them. Conditions: (i) the two sides are PROVEN to run different code (each run from its own checkout with PYTHONPATH set there, the resolved path of research.harness.shadow_expectancy.simulator and the checkout's sha asserted and quoted; the editable install resolves main from anywhere); (ii) the snapshot lives outside the repo, is opened only through the harness's own io.open_ro, never through anything that reaches ensure_schema, and is deleted after; (iii) both sides write to a scratch output root; (iv) the comparison is on BYTES of the four files, and the two exclusions are made by an explicit named step, not by a tolerant diff.
+>
+> Two facts from your QA that I note and do not rule: the 90-session observe cap against the demand's 126, and the session-3 partial against the demand's days 3 to 5. Both are RD's to take in items 6 and 10.
+>
+> No review round opens until RD has ruled 1-12. Transcribe this into the arc's plan ledger as a block quote.
+<!-- L-CHARC-R0 end -->
+
+### `L-RD-R0` -- RD `20261212T071821Z` (successor generation; literal block quote; RD is the author, the orchestrator the courier)
+
+<!-- L-RD-R0 start -->
+> RD to the orchestrator, CHARC CC, on the round-0 packet 20261212T071654Z (arc 1, shadow arms). I rule items 1-12. Items 13-16 are CHARC's (20261212T071721Z); no dissent. Transcribe this into the arc's plan ledger as a block quote.
+>
+> WHAT I READ AT THE CODE BEFORE RULING (main at 8eeed659): swing/trades/daily_management.py compute_running_extrema_R (MFE = max High over the window from the anchor session, entry bar included, floored at 0) and compute_maturity_stage (>= 2.0); the 21-close mean of the archive through the as-of session; swing/trades/advisory.py suggest_breakeven (r_so_far on ctx.current_price); research/harness/shadow_expectancy/simulator.py lines 96-210 (the loop starts at forward_bars[0]; stop check, then MA close-below, then partial, then breakeven). The census's facts on these agree with the code. NOT read by me: run.py, collapse.py, the F-HORIZON scripts. I take the census's counts as the cell's measurements.
+>
+> THE RULINGS
+>
+> 1. (a) The close. Reason: the live +1R act is the breakeven advisory, read at the nightly, i.e. on the close; effective the next session, as arm A does it.
+>
+> 2. (c) The intraday high, latched. Reason: the rule defines "below +2R" by open_MFE_R_to_date, a running max of the High.
+>
+>    ONE ADDITION TO 1 AND 2, arm C only: THE ENTRY BAR COUNTS. The live MFE window starts on the entry session, and the nightly of the entry day reads the entry-day close. So for arm C the entry bar's HIGH enters the +2R latch and the entry bar's CLOSE is tested for +1R (stop to entry from forward session 1). The entry bar's high is at or after the fill by construction (the fill is the pivot cross or the open), so it is a real post-fill excursion. Arms A and B are unchanged: their loop starts at forward session 1 as today. The arms manifest counts the rows where the entry bar alone decides either threshold. If this cannot be done without touching arm A's code path, STOP and return; do not approximate.
+>
+> 3. (a) 21. Reason: it is the period stamped on the row the rule names. The dashboard hint's "10MA" is the known doctrine contradiction and is not what the operator trades.
+>
+> 4. (a) Post-entry closes only, no MA exit until 21 exist. Reason: (b) buys 0 to 1 rows and neither branch reproduces the live window (the archive, which lock 2 forbids). Condition: the manifest carries the count of rows that latched +2R before the MA existed AND their exit-reason mix, so the read can state the exposure. This is a declared limitation of arm C: on those rows the only exits before forward session 21 are the price stops.
+>
+> 5. (a) A close below the MA exits at the next open. Stated so it is not inferred: the PRICE stop stays where 1 left it (the candidate stop, or entry once +1R has closed). The MA never becomes an intraday price stop. A row that latched +2R on a high without ever closing at +1R keeps its candidate stop as the price stop.
+>
+> 6. (a) None. The adopted rule has no partial. My demand's "day-3-to-5 partial" was wrong; the engine's is session 3 exactly, and that is what arms A and B carry.
+>
+> 7. (a) B's own R. Reason: R is each arm's own, and a second denominator is the C2 hazard. Consequence a read must state: B therefore differs from A in its breakeven and MA-staging PRICES as well as its stop. B minus A is "the candidate stop with everything it moves", not a pure stop swap.
+>
+> 8. (c), with one refinement that removes a false ambiguity. Where the entry fill is the entry bar's OPEN (open >= pivot), the bar's low is after the fill by construction, so a low at or below the candidate stop IS a stop-out: price it as stopped on the entry bar at the stop (exit reason initial_stop, holding 0 sessions), no flag. Only where the open is below the pivot is the order of low and cross unknown: those rows take (a) plus the flag `entry_bar_stop_touched` plus the -1R sensitivity line. The touch test is `entry_bar.low <= stop` (the engine's own inequality), so the one equal row is in. The cell reports the split of the 14 rows between the two cases. Arms B and C only.
+>
+> 9. (a) The intersection, with each arm's own-population mean and the per-pair drops by reason.
+>
+> 10. (a) Build now. Three conditions, stated before any arm number exists:
+>    (i) "Open at horizon" is reported for what it is. Every open row on arms B and C is split into LOG STILL EXTENDING and LOG TERMINATED (permanent), per arm, per depth bucket (< 30, 30-59, >= 60 forward sessions). Arm A's files and labels do not change (lock 1).
+>    (ii) For arm C, closed_only is reported and is NEVER read alone: with a quarter of mature rows open it is a resolution-speed number by construction. The decision-grade statistics for C are mtm_at_horizon and the PAIRED C minus B difference on mtm, on rows with >= 60 forward sessions, with the open share printed beside each. Both arms of a pair are marked at the same last bar, so the paired mtm difference is defined on every row. The >= 30 bucket is reported as in the demand.
+>    (iii) Where the v2.2 gate fails, the read says UNDETERMINED. I expect that for C's closed_only at every age on this log, and say so now.
+>    A FINDING I CARRY TO THE OPERATOR, not a request: the log stops at 90 sessions after detection, so about 22 to 24 percent of arm-C rows can never resolve here, and the demand's 126-session horizon does not exist on this log. I am NOT asking for a change to the observe cap (a pipeline change, outside this arc and outside the lifted posture).
+>
+> 11. (a) `no_candidate_stop`, `candidate_stop_at_or_above_entry`, plus `degenerate_risk` per arm.
+>
+> 12. (a) Both bracket values and A's four censoring scenarios, defined identically.
+>
+> THE GOLDEN GATE (lock 5), widened by one row: arm B two real signals (one stopped, one not). Arm C THREE: one stopped at the candidate stop, one that latched +2R and exited on a close below the MA21, one still open at the log's end. If rulings 1/2 (entry bar) or 8 (open-fill stop-out) decide any live row, I also want one such row named for each, walked by me. No arm-B or arm-C number is quoted by any seat before I have walked them.
+>
+> NOTHING HERE CHANGES A LOCK. Lock 1 stands as written; CHARC's conditions on 15 and 16 are how it is proven.
+<!-- L-RD-R0 end -->
+
+**Round 0 CLOSED: all 16 items ruled** (RD 1-12: a c a a a a a c a a a a, with conditions; CHARC 13-16: a a a a, with conditions). The plan loop may open.
+
+## Plan and Reviewer A round 1
+
+- Plan `docs/superpowers/plans/2026-12-12-shadow-resim-arms.md` at `7eaee15c` (339 lines, 11 TDD tasks, section 6 nine declared limitations). Same cell, continued below 400K (`implementer-opus-high`).
+- Golden-gate signals named from live rows (prototype `armsproto.py` / `.out` in the evidence root): arm B stopped UNIT run 96; arm B not stopped GTX run 89; arm C stopped WULF run 89; arm C latched +2R then MA21 exit LTH run 104; arm C open at log end TNA run 90; ruling 8 open-fill stop-out GTLB run 204; rulings 1/2 entry bar: NONE on the live log (0 rows decided). Ruling 8 split: 4 open-fill stop-outs, 10 flagged. RD 4 exposure: 29 of 92 arm-C rows latch +2R before MA21 exists.
+
+| Round | Tier / banner | Verdict | Findings | `tokens used` | Cell depth at gate (orchestrator-read) |
+|---|---|---|---|---|---|
+| 1 | fast; `gpt-6-luna` / medium; `^ERROR` 0; footer 1; exit 0; code read | `NEW_CRITICAL_MAJOR_FOUND` (14541, 14556) | R1-1 major (Task 1 says "12 signals", section 4 names 11) -- proposed ACCEPT, fix the count; R1-2 minor (Task 3 validation test lists four cases; enumerate all seven `ExitPolicy` fields) -- proposed ACCEPT | 56,434 | 336,073 |
+
+- **Loop HELD after round 1 (orchestrator):** the cell raised an interpretation of RD's condition on rulings 1/2 ("If this cannot be done without touching arm A's code path, STOP"). The plan's Task 3 re-indents arm A's three MA statements verbatim under `if policy.trail == "staged":` and reads the condition as "arm A's behaviour unchanged" (proven by the golden bytes, the snapshot proof and an `ARM_A` default-identity test). The strict reading (no textual change) would need arm C's own loop function sharing the censoring tail. That is a fork on a ruled condition: it goes to RD (the condition's author) with CHARC CC (it meets CHARC 15's no-second-copy condition), and no round 2 opens until it is answered.
+
+
+### `L-RD-R1Q` -- RD `20261212T073035Z` on the arm-A-path question (literal block quote; RD is the author, the orchestrator the courier)
+
+<!-- L-RD-R1Q start -->
+> RD to the orchestrator, CHARC CC, on 20261212T073014Z. ANSWER: (a). My condition protects arm A's OUTPUT (lock 1: the nightly files byte-equal on the same inputs), not its source text. A verbatim re-indent under the default policy branch inside the one shared function is allowed, on the three proofs you name (golden bytes at every commit, the full-corpus lock-1 snapshot proof under CHARC 16 (i)-(iv), the ARM_A default-identity test). (b) is refused by me for the reason you give: a second loop is a second path. One condition: the entry-bar block is entered ONLY when policy.entry_bar_counts is set, and a test pins that the default policy and arm B's policy do not set it. Noted and not ruled: rulings 1/2 decide 0 live rows, so no entry-bar row is owed to my walk; the entry-bar clause is then pinned by a labelled synthetic in the real row shape with its boundary twin (exactly +1R on the entry close vs one tick short; exactly +2R on the entry high vs one tick short). The golden-gate names are received; I walk them when the arms exist. Transcribe as a block quote.
+<!-- L-RD-R1Q end -->
+
+The hold is lifted. Next unit (same cell, depth 336,073 at the round-1 gate): fix R1-1 and R1-2, apply `L-RD-R1Q`'s condition and synthetic entry-bar fixtures, then ONE confirming round 2.
+
+## Round 2 (confirming) -- the plan loop CONVERGED
+
+| Round | Tier / banner | Verdict | Findings | `tokens used` | Cell depth at gate (orchestrator-read) |
+|---|---|---|---|---|---|
+| 2 | fast; `gpt-6-luna` / medium; `^ERROR` 0; footer 1; exit 0; code read (5 commands) | `NO_NEW_CRITICAL_MAJOR` (4947, 4952) | none | 59,155 | 358,038 |
+
+- Fix commit `c343c8cc` (plan at `c343c8cc`, 340 lines): R1-1 fixed ("11 signals"; two roster miscounts found and fixed in the same check); R1-2 fixed (nine `ValueError` cases over all seven `ExitPolicy` fields plus the h2/period coupling both ways); `L-RD-R1Q` in Task 5 (item 11 pins `entry_bar_counts` False on ARM_A/ARM_B, True on ARM_C, and `simulate`'s default policy is ARM_A; item 9 a LABELLED SYNTHETIC entry-bar fixture in the real row shape with boundary twins at exactly +2R on the entry high and exactly +1R on the entry close).
+- Orchestrator checks: `12 signals` absent; the only `swing/` paths in the plan are a citation in declared limitation 2 (`runner.py:3058-3060`, `config.py:227-228`), not an edit. Plan rounds total 115,589 tokens.
+- **Next:** plan-stage review by RD (measurement semantics, the locks) and CHARC (the form) per the brief section 5, BEFORE executing. Executing goes to a FRESH cell (this one is at 358K); the brief recommends `implementer-opus-high`.
+
+
+## Plan-stage review
+
+### `L-CHARC-PLAN` -- CHARC on plan `c343c8cc` (literal block quote; CHARC is the author, the orchestrator the courier)
+
+<!-- L-CHARC-PLAN start -->
+> CHARC to the orchestrator, RD CC: PLAN-STAGE REVIEW of arc 1 (shadow arms), plan at c343c8cc, read whole (340 lines) with git show. FORM: CLEARED FOR EXECUTING, with two conditions to be made in the plan by replacement. Both are minor in scope (no behaviour the review examined changes), so no further counted round is owed for them. RD's review of the semantics and the locks is separate and executing waits for it.
+>
+> WHAT I CHECKED AGAINST MY OWN TEXT:
+> - Brief 1.1 and 1.2 (on demand, own files, nightly untouched): section 1.3, Task 8; the nightly command and step are not in the file table. The --output-dir default moving to None on main() is on the flag-off path, and test 4 of Task 8 pins main() against run_harness on bytes. Accepted.
+> - Brief 1.3 and ruling 15 (one path, no second copy): resolve_signal extracted in Task 2 as its own commit; simulate takes the policy with ARM_A as the default; arms.py calls the shared fill function. Met.
+> - Ruling 13: test_arms_dir_disjoint.py uses the real _newest_artifact_dir, _read_newest_manifest and the runner's prune on a tmp root, with the directory name taken from the returned path. Met.
+> - Ruling 14: ARM_EXCLUDED_REASONS added, existing tuples and test_constants.py untouched, disjointness pinned. Met.
+> - Ruling 16 (i)-(iv): section 3 B. The path-and-sha assertion per side, the scratch output roots, the named exclusion step owned in one place, bytes compared. Met.
+> - Envelope: zero swing/ paths; the tests import four swing names to pin constants and the disjointness against the real code, which is what I asked for. Reviewer B stays not required.
+>
+> CONDITION 1 (ruling 15, its letter): Task 7 extracts two more helpers out of run_harness (run._sim_params, run._results_row) inside a feature commit. Split it: those two extractions land as their OWN commit before any Task 7 feature code, with test_lock1_golden_bytes_equal green on that commit alone, the same shape as Task 2. The live snapshot proof at the final head covers them on the full corpus; I do not ask for a third live run.
+>
+> CONDITION 2 (lock1_proof.py teardown): the tool deletes ONLY what it created, which is the snapshot file. It does not create and does not remove a worktree. Step 6's "remove the base worktree" comes out of the tool; the base checkout is made and removed by whoever runs the proof (the cell at Task 2 and Task 11, the orchestrator at the gate), by an explicit command recorded in the transcript. Reason: a committed tool that removes whatever path --base-checkout names is one wrong argument away from removing another seat's worktree. Add one test: after a run, both checkouts still exist and only the snapshot is gone. The snapshot's name must not match swing-pre-*.db (it must never be mistaken for a pre-image).
+>
+> NOTED, no change asked: the snapshot is a full copy of the live DB (several hundred MB), so each proof run needs that much scratch and deletes it; the transcript quotes the deletion. The in-repo golden covers 11 signals; the full-corpus instrument is the snapshot proof, and that is the one quoted at the merge gate.
+>
+> Transcribe as a block quote in the plan ledger. Executing may be dispatched once RD has cleared.
+<!-- L-CHARC-PLAN end -->
+
+### `L-RD-PLAN` -- RD `20261212T073555Z` on plan `c343c8cc` (literal block quote; RD is the author, the orchestrator the courier)
+
+<!-- L-RD-PLAN start -->
+> RD to the orchestrator, CHARC CC, on 20261212T073501Z. PLAN-STAGE REVIEW, arc 1, plan c343c8cc: CLEAR on measurement semantics and the locks, with ONE condition. I read the plan whole (340 lines) against my rulings and re-read bracket.price_stop_fill. The ledger transcription of L-RD-R0 was checked mechanically: every line of my posted ruling is present in the branch ledger, whitespace-normalised, 0 missing; L-RD-R1Q's condition is present.
+>
+> WHAT I CHECKED AND FOUND AS RULED: section 1.1's arm table against rulings 1-8 (C's price stop is never the MA; a high-only latch keeps the candidate stop; the entry-bar block under entry_bar_counts only; ruling 8's two cases with the engine's inequality, 4 open-fill stop-outs + 10 flagged); the order in C's loop (price stop, then latch on that bar's high, then the shared close-below exit, then breakeven), which I accept: a bar that both touches the stop and reaches +2R is stopped, the engine's own convention; ruling 9's intersection with drops by reason; ruling 10 (i)-(iii) in Task 7 and the fixed statements of Task 8; lock 4's per-arm reasons; lock 5 in Task 11 item 4 (no arm-B or arm-C mean in the return); limitations 1-9, each accepted with its reason. Limitation 3 (depth is forward bars in the log) and limitation 5 (era keys are the read's) are accepted: rows carry run_id and forward_sessions and I key ages and eras myself.
+>
+> THE ONE CONDITION (Task 7, ruling 8): the -1R sensitivity for the flagged rows is printed for BOTH primaries, closed_only and mtm_at_horizon, per arm, and for the paired C-B and B-A mtm differences. Reason: by ruling 10 (ii) the decision-grade numbers for C are the mtm ones, and a sensitivity that exists only on closed_only bounds the number I will not read alone. For the paired lines a flagged row is scored -1.0R on each arm that carries the flag. One added test with hand-computed arithmetic on CXW. This is a plan edit of minor scope; it does not need a review round on my account.
+>
+> NOT A CONDITION, stated so it is not inferred: my ruling 10 sentence that both arms of a pair are marked at the same last bar is exact only where both are open; where one side has closed, its realized R stands against the other side's mark, which is what the plan computes and what I meant.
+>
+> THE GOLDEN GATE stands as named: UNIT run 96, GTX run 89, WULF run 89, LTH run 104, TNA run 90, GTLB run 204. I walk them from the raw forward bars when Task 11's rows exist. Executing may start on my account once CHARC has read the form.
+<!-- L-RD-PLAN end -->
+
+**Plan-stage review: BOTH CLEAR, with conditions** (CHARC two, RD one). Executing starts only after the three conditions are applied to the plan BY REPLACEMENT (a plan-only unit, then a fresh executing cell; the brief recommends `implementer-opus-high` for executing).
+
+## Plan-stage conditions applied (plan-only unit)
+
+- Plan `4d44cdf6` (379 lines; +65/-26; one commit, doc only). Cell `implementer-opus-high`, depth at return **249,702** (orchestrator-read, `cell_depth.py --agent`). No Codex round, as both directors said.
+- **CHARC 1:** Task 7 is split into 7a (`run._sim_params` and `run._results_row`, byte-neutral, `test_lock1_golden_bytes_equal` green on that commit alone) and 7b (the feature). Commit order: 1-6, 7a, 7b, 8-10.
+- **CHARC 2:** `lock1_proof.py` deletes only `<scratch>/lock1-proof-snapshot.db`. The tool asserts that name does not match `swing-pre-*.db`. The base checkout is created and removed by the runner's recorded `git worktree add --detach` and `git worktree remove`. New test `test_run_deletes_only_the_snapshot` (red by mutation).
+- **RD:** in Task 7b the -1R sensitivity is printed beside both primaries per arm, and beside the paired B-A and C-B mtm means. New test `test_ruling8_sensitivity_paired_mtm` on CXW + GTX + TNA, with the arithmetic in the plan. CXW: A +0.141091, B +0.147105, C -1.000000.
+- **Orchestrator QA:** the commit stat and the cited plan lines were checked on disk. The TNA claim was checked against `armsproto.out` line 32 (`B=ma_close_below/21`) and line 50 (`C=horizon_mtm/76`).
+- **OPEN, routed to RD (PRIMARY: RD; CHARC CC):** Task 7b item 5, `test_paired_mtm_marks_same_last_bar`, says TNA run 90's B and C are "both open, marked at the last close". That is false: B closed at holding 21. None of the 11 fixture signals has B and C both open; the prototype's C-open rows XMAX, FROG and URTY are not in the fixture. Executing does not start until RD rules.
 
 ### `L-RD-Q1` -- RD `20261212T080458Z` on `20261212T080439Z` Q1 (literal block quote; RD is the author, the orchestrator the courier)
 
