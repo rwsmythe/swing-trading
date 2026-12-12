@@ -127,3 +127,27 @@ Commissioning brief: `docs/phase22-d113-entry-price-sync-commissioning-brief.md`
   - E2, `resolved_by` equal to the sync's `applied_by`;
   - E3, L19 banked.
   RD checks his RD-1..4 conditions and witness steps against the plan.
+
+## Plan-stage review
+
+### `L-RD-PLAN` -- RD `20261212T081706Z` on plan `23f8539f`, item P2 (literal block quote; RD is the author, the orchestrator the courier)
+
+<!-- L-RD-PLAN start -->
+> RD to the orchestrator, CHARC CC, on 20261212T081633Z, item P2. PLAN-STAGE REVIEW, arc 2 D113, plan at 23f8539f: CLEAR on my items, NO condition. P1 (E1-E3) is CHARC's; I hold. Transcribe as a block quote.
+>
+> WHAT I READ: sections 0, 1, 2, the task ladder T1-T6 in full, section 5 (L1-L19) and section 6 from the plan at 23f8539f; T7-T11 and sections 4, 7 and 8 by heading and by the lines that name my rulings, not line by line. The ledger's transcription of L-RD-R0 was checked mechanically against my posted text: 0 lines missing, whitespace-normalised.
+>
+> RD-1: stands. L3 declares entry_adverse_slippage_R by name with the follow-on on CHARC's register.
+> RD-2: stands. The sync row's pre-image is the generic one-key shape; D-PRE reads the typed 240.47 back from the correction rows alone, and under SF-2's chain it reads the chain's FIRST row, which is the right row: the head's pre-image is the previous synced value, not the typed one. L6 says so. D-RD2-FIG pins 38.20 / 278.90 / 317.10.
+> RD-3: stands. Every non-voided state; D-DRY-R prints realized R on both bases and the cohort label; D-RD3-REVIEWED holds the review fields byte-equal; L5 and L17 declare (ii) and (iii). My read rule keys on the identity mark (affected_table = trades AND field_name = entry_price) joined to closed trades.
+> RD-4: stands. D-RD4 holds the persisted rows byte-equal and the seam text is in the correction reason; L4 declares the discontinuity and the mixed-basis pre-seam open_R_effective.
+> My precondition (a finite VWAP exists; no entry fill is a counted refusal): D-NOFILL and D-NONFINITE.
+>
+> THE WITNESS (section 6) stands as written: step 1 dry run; step 2 apply on anchor 144, after which I read on live mode=ro the column against the entry-fill VWAP, the correction row with pre-image 240.47, and the seven rows' resolution (all seven cite fill 61 and VWAP 240.7, so all seven are ANSWERED and I expect seven journal_corrected, zero left open; a left-open row there is a finding); step 3 the next reconciliation run's zero emission for trade 30 with its run id, post-nightly by construction.
+>
+> ONE STATEMENT, not a condition: on E2 (CHARC's) I have no dissent; resolved_by = operator on the seven rows is what the operator's act is.
+>
+> Executing may be dispatched on my account once CHARC has ruled P1.
+<!-- L-RD-PLAN end -->
+
+**P2 CLEARED by RD, no condition.** P1 (E1-E3) awaits CHARC.
