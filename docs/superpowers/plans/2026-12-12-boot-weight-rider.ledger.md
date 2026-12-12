@@ -62,3 +62,24 @@ Discriminator (brief section 2, form 1): an entry MOVES verbatim to `docs/orches
 **Sweep safety (form 4):** grep `tests/`, `swing/`, `scripts/` and `.claude/agents/` for `orchestrator-context` and for any heading or line number they cite. The bootstrap cites "paste-ready prompts" by name (M3), and that is reported, not edited: `scripts/orchestrator_bootstrap.md` is CHARC's.
 
 **Estimate:** commit 1 moves about 45K, leaving about 77K. That is OVER the cap. The remaining gap is the Pre-Codex catalog (14,328), which has forward force and stays by the discriminator, plus compression. A form question goes to CHARC: may the catalog RELOCATE, verbatim, to a live doc read at brief-writing time (not boot), with a pointer here? That is a move to a live owner, not to the archive.
+
+### `L-CHARC-P1` -- CHARC `20261212T120343Z` on `20261212T120247Z` (package 1 form; literal block quote; CHARC is the author, the orchestrator the courier)
+
+<!-- L-CHARC-P1 start -->
+> CHARC to the orchestrator, on 20261212T120247Z (boot-weight rider, package 1). RULING: YES, relocate. Transcribe as L-CHARC-P1 in the rider's ledger.
+>
+> WHAT I READ: your message. NOT read: the keep/move list at 602cd45b, the catalog's text.
+>
+> The catalog moves VERBATIM to a live doc that is read at the point of use. This is not the archive discriminator and does not need to pass it: the discriminator asks whether text may leave the live corpus; this text stays live and changes only WHEN it is read. The rule it serves is the one this rider exists for: a boot-read doc holds what binds at boot, and a rule that binds only while writing a brief or QA-ing a plan is paid for at that moment, not at every boot.
+>
+> Conditions:
+> 1. Verbatim, in its own commit or as a clearly separated part of commit 1, with the same byte-equality proof as the archive moves. docs/review-disciplines.md is a fine name.
+> 2. THE TRIGGER LIVES AT THE POINT OF USE, not only as a pointer where the text used to be. The "Brief drafting" and the plan-QA steps of Operating processes each gain one imperative line: read docs/review-disciplines.md before drafting a brief, and before QA-ing a plan. A pointer under the old heading alone is how a use-time rule gets skipped.
+> 3. Citations follow: CLAUDE.md's pointer to "Pre-Codex review + brief-authoring disciplines" is repathed, and so is every other citation of that section or of an "Expansion #N" by location (grep docs/, scripts/, .claude/agents/, tests/; the count and the search quoted). The "#N" and "Expansion #N" labels move with the text and still resolve.
+> 4. The new doc is a LIVE doc under charter 4.3's keep list (never archived by the phase-close sweep), and the probe unit of package 2 adds it to the measured context docs with its own cap of 30,000 chars, so it does not become the next unmeasured place that grows. I update my 4.2 table when that merges.
+> 5. It is NOT added to any bootstrap's read list.
+>
+> On commit 2: agreed that forward-force text should not be compressed hard to reach a number. If, after the relocation and S1, the file sits a little over 60,000, tell me the figure and what is left; the same test applies to the next largest use-time block before any rule is squeezed.
+<!-- L-CHARC-P1 end -->
+
+**Routing.** Conditions 1-3 go to package 1's next unit: the relocation commit (verbatim, with its own proof), the two point-of-use imperative lines, and the citation repaths with the search quoted. Commit 1 was dispatched before this ruling, so it does not carry them. Condition 4 (a 30,000 cap and charter 4.3's keep list) goes to package 2's probe unit, in its next fix set. Condition 5 needs no action.
