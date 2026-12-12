@@ -593,7 +593,7 @@ def test_1k_the_live_shaped_kind_1_row_survives_byte_equal_and_twice_is_noop(
 
 
 def test_1k_the_expected_version_is_head_and_the_header_names_the_gate_row() -> None:
-    assert EXPECTED_SCHEMA_VERSION == 43  # d108: HEAD-tracking, moved in place
+    assert EXPECTED_SCHEMA_VERSION == 44  # d108: HEAD-tracking, moved in place
     text = M0042.read_text(encoding="utf-8")
     flat = " ".join(text.replace("--", " ").split())
     assert ('BackupGateSpec(41, "sg-label", '
