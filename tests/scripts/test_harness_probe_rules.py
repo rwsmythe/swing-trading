@@ -9,8 +9,13 @@ The rider (docs/phase22-rider-boot-weight-commissioning-brief.md section 3.3 ite
   compression list does not vanish with the move;
 - ATTENTION for a rules file with no `paths:` frontmatter (it would load at launch for
   every session and silently undo the move);
-- a per-document cap: docs/orchestrator-context.md at 60,000, the other charters at
-  120,000 (package 1 of the rider).
+- a per-document cap: docs/orchestrator-context.md at 65,000 (60,000 until L-CHARC-P1A
+  moved it to the measurement), the other charters at 120,000 (package 1 of the rider);
+- fix set (b): the two use-time docs package 1 created are measured, with their own caps
+  (docs/review-disciplines.md 30,000, L-CHARC-P1 cond 4; docs/retention-discipline.md
+  15,000, L-CHARC-P1D cond 3), and each rules file's row reports WHOLE-file chars
+  (frontmatter included -- a rules file loads whole) with ATTENTION over 15,000
+  (L-CHARC-P2: the load meter; the 55,000 bullet-sum row stays the growth meter).
 
 Every test builds a synthetic root under tmp_path; none reads the live repo, so the live
 docs being over a cap (orchestrator-context.md is, until package 1 lands) fails no test.
@@ -224,10 +229,9 @@ def test_every_committed_rules_file_has_paths():
 
 
 # ============================================================================
-# (d) a per-document cap: docs/orchestrator-context.md at 60,000 (package 1 of the
-#     rider); the other charters stay at 120,000. Synthetic roots only: the LIVE
-#     orchestrator-context.md is over 60,000 until package 1 lands, and the probe
-#     is EXPECTED to show ATTENTION on it until then; no test reads the live doc.
+# (d) a per-document cap: docs/orchestrator-context.md at 65,000 (package 1 of the
+#     rider set 60,000; L-CHARC-P1A moved it to 65,000, the measurement); the other
+#     charters stay at 120,000. Synthetic roots only; no test reads the live doc.
 # ============================================================================
 
 
@@ -237,18 +241,24 @@ def _doc_row(root: Path, rel: str):
     return rows[0]
 
 
-def test_orchestrator_context_cap_is_60000_boundary_pair(tmp_path):
+def test_orchestrator_context_cap_is_65000_boundary_pair(tmp_path):
     rel = "docs/orchestrator-context.md"
-    _write(tmp_path / rel, "o" * 60_000)
-    assert _doc_row(tmp_path, rel) == ("OK", f"{rel}: 60,000 chars (max 60,000)")
-    _write(tmp_path / rel, "o" * 60_001)
-    assert _doc_row(tmp_path, rel) == ("ATTENTION", f"{rel}: 60,001 chars (max 60,000)")
+    _write(tmp_path / rel, "o" * 65_000)
+    assert _doc_row(tmp_path, rel) == ("OK", f"{rel}: 65,000 chars (max 65,000)")
+    _write(tmp_path / rel, "o" * 65_001)
+    assert _doc_row(tmp_path, rel) == ("ATTENTION", f"{rel}: 65,001 chars (max 65,000)")
 
 
 def test_other_charters_keep_the_120000_cap(tmp_path):
-    for rel in harness_probe.CONTEXT_DOCS:
-        if rel == "docs/orchestrator-context.md":
-            continue
+    others = [rel for rel in harness_probe.CONTEXT_DOCS
+              if rel not in harness_probe.CONTEXT_DOC_CHARS_MAX_BY_DOC]
+    assert others == [
+        "docs/research-director-context.md",
+        "docs/tool-director-context.md",
+        "docs/research-director-watch-standard.md",
+        "docs/harness-architecture.md",
+    ]
+    for rel in others:
         _write(tmp_path / rel, "c" * 60_001)
         assert _doc_row(tmp_path, rel) == ("OK", f"{rel}: 60,001 chars (max 120,000)")
         _write(tmp_path / rel, "c" * 120_001)
@@ -263,7 +273,7 @@ def test_a_missing_context_doc_is_info_skipped(tmp_path):
 def test_main_reports_the_per_document_cap(tmp_path, monkeypatch, capsys):
     import sys
     _write(tmp_path / "CLAUDE.md", "# t\n\nline2\nline3\n")
-    _write(tmp_path / "docs" / "orchestrator-context.md", "o" * 60_001)
+    _write(tmp_path / "docs" / "orchestrator-context.md", "o" * 65_001)
     monkeypatch.setattr(sys, "argv", [
         "harness_probe.py", "--root", str(tmp_path),
         "--memory-dir", str(tmp_path / "no-such-memory-dir"),
@@ -271,7 +281,7 @@ def test_main_reports_the_per_document_cap(tmp_path, monkeypatch, capsys):
     code = harness_probe.main()
     out = capsys.readouterr().out
     assert code == 1, out
-    assert "[ATTENTION] docs/orchestrator-context.md: 60,001 chars (max 60,000)" in out
+    assert "[ATTENTION] docs/orchestrator-context.md: 65,001 chars (max 65,000)" in out
 
 
 # ============================================================================
@@ -466,3 +476,82 @@ def test_main_reports_an_untracked_rules_file(tmp_path, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert code == 0, out
     assert "[OK] .claude/rules: 1 of 1 rules files tracked by git" in out
+
+
+# ============================================================================
+# Fix set (b): the two use-time docs package 1 created are measured context docs
+# with their own caps, and a rules file's row is the LOAD meter (whole-file chars,
+# ATTENTION over 15,000). The 55,000 bullet-sum row is unchanged (the growth meter).
+# ============================================================================
+
+
+def test_the_two_use_time_docs_are_measured_context_docs():
+    assert "docs/review-disciplines.md" in harness_probe.CONTEXT_DOCS
+    assert "docs/retention-discipline.md" in harness_probe.CONTEXT_DOCS
+    assert harness_probe.CONTEXT_DOC_CHARS_MAX_BY_DOC == {
+        "docs/orchestrator-context.md": 65_000,
+        "docs/review-disciplines.md": 30_000,
+        "docs/retention-discipline.md": 15_000,
+    }
+
+
+def test_review_disciplines_cap_is_30000_boundary_pair(tmp_path):
+    rel = "docs/review-disciplines.md"
+    _write(tmp_path / rel, "r" * 30_000)
+    assert _doc_row(tmp_path, rel) == ("OK", f"{rel}: 30,000 chars (max 30,000)")
+    _write(tmp_path / rel, "r" * 30_001)
+    assert _doc_row(tmp_path, rel) == ("ATTENTION", f"{rel}: 30,001 chars (max 30,000)")
+
+
+def test_retention_discipline_cap_is_15000_boundary_pair(tmp_path):
+    rel = "docs/retention-discipline.md"
+    _write(tmp_path / rel, "t" * 15_000)
+    assert _doc_row(tmp_path, rel) == ("OK", f"{rel}: 15,000 chars (max 15,000)")
+    _write(tmp_path / rel, "t" * 15_001)
+    assert _doc_row(tmp_path, rel) == ("ATTENTION", f"{rel}: 15,001 chars (max 15,000)")
+
+
+_FM = '---\npaths:\n  - "swing/web/**"\n---\n\n'
+
+
+def _rule_of_chars(root: Path, name: str, total: int) -> None:
+    """A rules file of exactly `total` chars, frontmatter included: the
+    frontmatter, then one bullet padded to fill, then a newline."""
+    pad = total - len(_FM) - len("- \n")
+    _write(root / RULES / name, _FM + "- " + "z" * pad + "\n")
+
+
+def _rules_row(root: Path, name: str):
+    rows = _rows_starting(harness_probe._claude_md_checks(root), f".claude/rules/{name}:")
+    assert len(rows) == 1, rows
+    return rows[0]
+
+
+def test_rules_file_whole_file_cap_is_15000_boundary_pair(tmp_path):
+    _root_with_gotchas(tmp_path, [])
+    _rule_of_chars(tmp_path, "a.md", 15_000)
+    assert _rules_row(tmp_path, "a.md") == (
+        "OK", ".claude/rules/a.md: 15,000 chars (max 15,000), 1 bullets, over 700: 1")
+    _rule_of_chars(tmp_path, "a.md", 15_001)
+    assert _rules_row(tmp_path, "a.md") == (
+        "ATTENTION", ".claude/rules/a.md: 15,001 chars (max 15,000), 1 bullets, over 700: 1")
+
+
+def test_rules_file_cap_counts_the_frontmatter(tmp_path):
+    """The BODY alone is under 15,000; the whole file (a rules file loads whole) is
+    over it, so the row fires."""
+    _root_with_gotchas(tmp_path, [])
+    _rule_of_chars(tmp_path, "a.md", 15_001)
+    body = "".join(harness_probe._split_frontmatter(
+        (tmp_path / RULES / "a.md").read_text(encoding="utf-8"))[1])
+    assert len(body) < 15_000
+    assert _rules_row(tmp_path, "a.md")[0] == "ATTENTION"
+
+
+def test_the_bullet_sum_row_is_unchanged_by_the_load_meter(tmp_path):
+    """Two questions, two rows: a rules file over 15,000 whole fires its own row; the
+    55,000 bullet-sum row still measures bullet text and stays OK."""
+    _root_with_gotchas(tmp_path, [])
+    _rule_of_chars(tmp_path, "a.md", 15_001)
+    level, line = _total_row(harness_probe._claude_md_checks(tmp_path))
+    assert level == "OK" and line.endswith(f": {15_001 - len(_FM) - 1:,} (max 55,000)")

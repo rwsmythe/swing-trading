@@ -40,9 +40,22 @@ CLAUDE_MD_GOTCHA_BULLET_CHARS_MAX = 700
 CONTEXT_DOC_CHARS_MAX = 120_000
 # Per-document caps that override CONTEXT_DOC_CHARS_MAX (the boot-weight rider
 # package 1, 2026-12-12: orchestrator-context.md cost one seat ~48K tokens a boot).
-CONTEXT_DOC_CHARS_MAX_BY_DOC = {"docs/orchestrator-context.md": 60_000}
+# orchestrator-context.md 60,000 -> 65,000 (L-CHARC-P1A: the cap moved to the
+# measurement, 63,324, so it now protects growth). The two use-time docs package 1
+# created are measured so neither becomes the next unmeasured place that grows:
+# review-disciplines.md (L-CHARC-P1 cond 4) and retention-discipline.md
+# (L-CHARC-P1D cond 3).
+CONTEXT_DOC_CHARS_MAX_BY_DOC = {
+    "docs/orchestrator-context.md": 65_000,
+    "docs/review-disciplines.md": 30_000,
+    "docs/retention-discipline.md": 15_000,
+}
 # The path-scoped rules files (the boot-weight rider, 2026-12-12), relative to root.
 CLAUDE_RULES_DIR = ".claude/rules"
+# A rules file loads WHOLE when a matching path is read, so its row reports
+# whole-file chars, frontmatter included, ATTENTION over this (L-CHARC-P2: the
+# load meter; the CLAUDE_MD_GOTCHAS_CHARS_MAX bullet-sum row is the growth meter).
+RULES_FILE_CHARS_MAX = 15_000
 # Seconds allowed for each git call of the rules-tracking check (L-CHARC-R0).
 GIT_TIMEOUT_SECONDS = 30
 # The state pointer cap (docs/harness-architecture.md section 6, operator-directed
@@ -70,6 +83,8 @@ CONTEXT_DOCS = (
     "docs/tool-director-context.md",
     "docs/research-director-watch-standard.md",
     "docs/harness-architecture.md",
+    "docs/review-disciplines.md",
+    "docs/retention-discipline.md",
 )
 SESSION_ARTIFACT_GLOBS = (".copowers*", ".codex-review*")
 
@@ -142,7 +157,8 @@ def _claude_md_checks(root: Path) -> list[tuple[str, str]]:
     header, or EOF) additionally reports its own char total and its
     top-level bullet ("- " line) count, naming the five largest bullets over
     CLAUDE_MD_GOTCHA_BULLET_CHARS_MAX as INFO lines. Every top-level
-    .claude/rules/*.md file adds a row of its own, and then the combined chars
+    .claude/rules/*.md file adds a row of its own (its WHOLE-file chars,
+    ATTENTION over RULES_FILE_CHARS_MAX), and then the combined bullet chars
     and the bullet count span the section PLUS the rules files. A missing
     "## Gotchas" header reports INFO "section not found" and skips the
     root-section row (the rules rows still run) -- never a crash.
@@ -216,9 +232,12 @@ def _claude_md_checks(root: Path) -> list[tuple[str, str]]:
         # YAML and is not a gotcha (Codex R1-3).
         rbullets = [ln for ln in _split_frontmatter(rtext)[1] if ln.startswith("- ")]
         rover = sum(len(ln) > CLAUDE_MD_GOTCHA_BULLET_CHARS_MAX for ln in rbullets)
+        # The load meter: WHOLE-file chars, frontmatter included (L-CHARC-P2).
+        level = "ATTENTION" if len(rtext) > RULES_FILE_CHARS_MAX else "OK"
         rows.append((
-            "OK",
-            f"{CLAUDE_RULES_DIR}/{_printable_ascii(path.name)}: {len(rtext):,} chars, "
+            level,
+            f"{CLAUDE_RULES_DIR}/{_printable_ascii(path.name)}: {len(rtext):,} chars "
+            f"(max {RULES_FILE_CHARS_MAX:,}), "
             f"{len(rbullets)} bullets, over {CLAUDE_MD_GOTCHA_BULLET_CHARS_MAX}: {rover}",
         ))
         bullets.extend(rbullets)
