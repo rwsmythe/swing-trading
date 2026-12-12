@@ -78,3 +78,11 @@ H2_TRAIL_MA_PERIOD = 21
 # The +2R latch (RD 2): open_MFE_R_to_date's intraday-high basis, `>= 2.0` as
 # compute_maturity_stage judges it.
 H2_TRAIL_LATCH_R = 2.0
+# Per-arm unpriceable reasons (lock 4, RD 11; CHARC 14: a NEW tuple -- ATTRIBUTED_EXCLUDED_REASONS
+# and the nightly funnel's vocabulary are untouched). degenerate_risk stays in the existing tuple.
+ARM_EXCLUDED_REASONS = ("no_candidate_stop", "candidate_stop_at_or_above_entry")
+# The observe step's terminal chain statuses (swing/pipeline/runner.py _OBS_TERMINAL_STATUSES;
+# pinned by test_constants_arms.py): a chain in one of these the log will NEVER extend.
+LOG_TERMINAL_STATUSES = frozenset({
+    "invalidated", "expired", "triggered_closed_at_target", "triggered_closed_at_stop",
+})
