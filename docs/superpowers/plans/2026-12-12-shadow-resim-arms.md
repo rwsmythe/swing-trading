@@ -1,7 +1,7 @@
 # Plan -- arc 1, shadow re-simulation: three exit arms on identical entries
 
 **Branch** `shadow-arms`, **base** `8eeed659`, worktree `.worktrees/shadow-arms`.
-**Inputs, binding:** the brief `docs/phase22-shadow-resim-arms-commissioning-brief.md` (CHARC) and the demand `docs/rd-demand-h2-rule-shadow-resim.md` (RD; its section 3 locks). The rulings are in `docs/superpowers/plans/2026-12-12-shadow-resim-arms.plan-ledger.md`: `L-RD-R0` items 1-12 and `L-CHARC-R0` items 13-16, with their conditions. The census is `docs/superpowers/plans/2026-12-12-shadow-resim-arms.round0-census.md`.
+**Inputs, binding:** the brief `docs/phase22-shadow-resim-arms-commissioning-brief.md` (CHARC) and the demand `docs/rd-demand-h2-rule-shadow-resim.md` (RD; its section 3 locks). The rulings are in `docs/superpowers/plans/2026-12-12-shadow-resim-arms.plan-ledger.md`: `L-RD-R0` items 1-12 and `L-CHARC-R0` items 13-16, with their conditions, `L-RD-R1Q`, and the plan-stage conditions `L-CHARC-PLAN` (Task 7a; section 3 B and Task 9) and `L-RD-PLAN` (Task 7b). The census is `docs/superpowers/plans/2026-12-12-shadow-resim-arms.round0-census.md`.
 **Envelope:** these paths ONLY: `research/harness/shadow_expectancy/` and `tests/research/shadow_expectancy/`.
 - Zero `swing/` paths, no schema, no pipeline step, no new dependency.
 - `tests/research/shadow_expectancy/test_l2_lock.py` and `test_constants.py` are unmodified.
@@ -13,10 +13,10 @@ This plan is a task ladder and a test roster. The reasoning for each choice live
 
 ## 1. What ships
 
-1. **A shared per-signal resolver.** `run.resolve_signal(...)` is extracted from `run_harness`'s loop body, byte-neutral (CHARC 15). `run_harness` and the new `arms.run_arms` both call it. There is no second copy of group, collapse, join, attribute, clamp, validate and entry recompute.
+1. **A shared per-signal resolver.** `run.resolve_signal(...)` is extracted from `run_harness`'s loop body, byte-neutral (CHARC 15). `run_harness` and the new `arms.run_arms` both call it. There is no second copy of group, collapse, join, attribute, clamp, validate and entry recompute. The `SimParams` construction and the `results.csv` row are extracted the same way, as `run._sim_params` and `run._results_row`, in their own byte-neutral commit (Task 7a).
 2. **An exit-policy parameter on `simulator.simulate`.** `policy=ARM_A` is the default and IS today's behaviour (brief section 1.3). `ARM_B` and `ARM_C` are two more frozen instances.
 3. **`arms.run_arms(...)`, reached only through `python -m research.harness.shadow_expectancy.run --arms --output-dir <dir>`.** It is off by default. It writes `shadow-arms-<iso>/` holding `arms_results.csv`, `arms_per_session.csv`, `arms_paired.csv`, `arms_summary.md` and `arms_manifest.json`, and never the four nightly files.
-4. **`lock1_proof.py`**, the CHARC 16 snapshot procedure as a committed, re-runnable tool. Its output is quoted at the merge gate.
+4. **`lock1_proof.py`**, the CHARC 16 snapshot procedure as a committed, re-runnable tool. Its output is quoted at the merge gate. It deletes only the snapshot it created; it never creates or removes a checkout.
 
 ### 1.1 The three arms (as ruled)
 
@@ -30,7 +30,7 @@ This plan is a task ladder and a test roster. The reasoning for each choice live
 - **RD 5:** in C the MA is NEVER a price stop. The price stop is the candidate stop, or entry once a CLOSE has reached +1R. A row that latches +2R on a high without ever closing at +1R keeps its candidate stop.
 - **Ruling 8 (B and C only).** The touch test is `entry_bar.low <= initial_stop`, the engine's inequality.
   - If `entry_bar.open >= pivot` (the fill is the open): **stopped on the entry bar at the stop.** `exit_reason="initial_stop"`, `holding_sessions=0`, fill `price_stop_fill(arm, stop, bar_open=entry_bar.open)`, which equals the stop on both brackets. No flag.
-  - Otherwise: no entry-bar stop check, `entry_bar_stop_touched=True`, plus a -1R sensitivity line.
+  - Otherwise: no entry-bar stop check, `entry_bar_stop_touched=True`, and the row enters the -1R sensitivity of Task 7b.
 - **Thresholds compare in one form**, `_running_r(entry_fill, rps, price) >= T`. That is the existing `simulator.py:96-97` form and the live `compute_running_extrema_R` / `compute_maturity_stage` form (`(High - entry) / rps`, then `>= 2.0`).
 
 ### 1.2 Unpriceable per arm (lock 4, RD 11, CHARC 14)
@@ -47,7 +47,7 @@ A signal unpriceable on one arm is counted by reason ON THAT ARM and still price
 
 | path | change |
 |---|---|
-| `research/harness/shadow_expectancy/run.py` | Extract `ResolvedSignal` + `resolve_signal`, and route `run_harness` through it (byte-neutral). `main()` gains `--arms`; `--output-dir` becomes required when `--arms` is set. |
+| `research/harness/shadow_expectancy/run.py` | Extract `ResolvedSignal` + `resolve_signal` (Task 2) and `_sim_params` + `_results_row` (Task 7a), and route `run_harness` through them (byte-neutral). `main()` gains `--arms`; `--output-dir` becomes required when `--arms` is set. |
 | `research/harness/shadow_expectancy/simulator.py` | `ExitPolicy` + `ARM_A`/`ARM_B`/`ARM_C` (+ `ARM_C_NO_ENTRY_BAR`, used for counting only). `simulate(..., policy=ARM_A, candidate_stop=None)`. New defaulted `SimResult` fields. |
 | `research/harness/shadow_expectancy/constants.py` | ADD only: `ARM_EXCLUDED_REASONS`, `H2_TRAIL_MA_PERIOD = 21`, `H2_TRAIL_LATCH_R = 2.0`, `LOG_TERMINAL_STATUSES`, `ARMS_DIR_PREFIX = "shadow-arms-"`, `DEPTH_BUCKETS`, `AGE_BRACKETS`, `CI_Z = 1.96`. Existing names untouched. |
 | `research/harness/shadow_expectancy/funnel.py` | `build_funnel(..., excluded_reasons=ATTRIBUTED_EXCLUDED_REASONS)`: a keyword with today's tuple as default (byte-neutral). |
@@ -78,16 +78,19 @@ A signal unpriceable on one arm is counted by reason ON THAT ARM and still price
 - The directory name is excluded by addressing the files by name inside each run directory.
 - The goldens are generated ONCE, at base code, in Task 1, before any production line changes. The task records the generator command and the sha it ran at.
 
-**(B) The live snapshot proof (`lock1_proof.py`, CHARC 16 (i)-(iv)).** Run at Task 2 (the extraction commit alone) and again at the final head.
-1. **Snapshot.** `sqlite3.connect('file:<live>?mode=ro', uri=True).backup(sqlite3.connect(<scratch>/snap.db))`, where `<scratch>` lies outside the repo. Plain sqlite3; the module imports nothing from `swing` (a test asserts this). The snapshot is opened afterwards only by the harness's own `io.open_ro` inside the child runs (ii).
+**(B) The live snapshot proof (`lock1_proof.py`, CHARC 16 (i)-(iv)).** Run at Task 2 (the extraction commit alone) and again at the final head (Task 11, and by the orchestrator at the merge gate).
+
+**Checkouts are the runner's, never the tool's.** Whoever runs the proof (the cell at Tasks 2 and 11, the orchestrator at the gate) creates the base checkout before the run and removes it after, by explicit commands recorded in the transcript: `git worktree add --detach .worktrees/shadow-arms-lock1-base <BEFORE sha>` before, `git worktree remove .worktrees/shadow-arms-lock1-base` after. The tool receives both checkouts as arguments and never creates, moves or removes either one.
+
+1. **Snapshot.** `sqlite3.connect('file:<live>?mode=ro', uri=True).backup(sqlite3.connect(<scratch>/lock1-proof-snapshot.db))`, where `<scratch>` lies outside the repo. The file name is the module constant `SNAPSHOT_NAME = "lock1-proof-snapshot.db"`, and the tool asserts it does not match `swing-pre-*.db` (`fnmatch`), so it can never be taken for a migration pre-image. Plain sqlite3; the module imports nothing from `swing` (a test asserts this). The snapshot is opened afterwards only by the harness's own `io.open_ro` inside the child runs (ii).
 2. **Two checkouts, proven different (i).**
-   - Base is a detached worktree `.worktrees/shadow-arms-lock1-base` at the BEFORE sha. Head is the worktree at the AFTER sha.
+   - Base is the runner's detached worktree `.worktrees/shadow-arms-lock1-base` at the BEFORE sha. Head is the worktree at the AFTER sha.
    - For each side, a child `python -c` (cwd = checkout, `PYTHONPATH=<checkout>`) prints `research.harness.shadow_expectancy.simulator.__file__` and `swing.__file__`.
    - The tool asserts both paths lie under that checkout, and that `git -C <checkout> rev-parse HEAD` equals the expected sha. It asserts the two shas differ and the two simulator paths differ, then QUOTES all four lines.
 3. **Run (iii).** Per side: `python -m research.harness.shadow_expectancy.run --db <snap> --output-dir <scratch>/<side>` (cwd and `PYTHONPATH` = the checkout). This is the flag-off path.
 4. **Compare (iv).** The BYTES of `results.csv`, `per_session.csv`, `summary.md` and `manifest.json`, after the same named step `_drop_started_iso_utc_line` (imported from one place: `lock1_proof.py` owns it and the golden test imports it). The tool prints sha256 and size per file per side, and exits non-zero on any difference.
 5. **Arm-A field equality (brief 1.4).** The head side also runs `--arms` on the same snapshot. The tool asserts that the arm-A rows of `arms_results.csv`, projected onto `RESULTS_HEADER` in order, equal `results.csv`'s data rows exactly (string equality per field, same row order).
-6. **Teardown (ii).** Delete the snapshot and remove the base worktree; print what was deleted.
+6. **Teardown (ii).** Delete the snapshot file, the one path the tool deletes, and print its path. Both checkouts and the per-side output directories under `<scratch>` are left in place.
 
 ---
 
@@ -123,7 +126,9 @@ Live clauses with ZERO incidence are tested as follows. `no_candidate_stop` (0 l
 
 ---
 
-## 5. Task ladder (red first; one commit per task; pathspec commits, conventional, no amend)
+## 5. Task ladder (red first; one commit per task, Task 7 being two tasks 7a and 7b; pathspec commits, conventional, no amend)
+
+Commits in order: 1, 2, 3, 4, 5, 6, 7a, 7b, 8, 9, 10 (Task 11 commits only if a fix is needed).
 
 > Each task: write the red test(s), run them and see them fail for the stated reason, implement, see them pass, run `python -m pytest tests/research/shadow_expectancy -q -p no:randomly`, commit. `test_lock1_golden.py` must be green at every commit from Task 1 on.
 
@@ -146,7 +151,7 @@ Live clauses with ZERO incidence are tested as follows. `no_candidate_stop` (0 l
 - `resolve_signal(conn, *, pipeline_run_id, ticker, dets, registry)` reproduces `run.py:100-195` in order. `run_harness` keeps its accumulators and emits the same `SignalOutcome`s, `ShadowTrade`s, rows and clamp accounting from the `ResolvedSignal`. The clamp is accounted exactly where it is today: for every signal that reached the clamp step, which is after the missing-observations check.
 - Red: `test_resolve_signal.py`, one test per terminal on the real rows plus testkit minimal shapes: unattributed (`no_candidate_join`, `matched_no_hypothesis`), `missing_observations`, `invalid_ohlc`, `no_candidate_pivot`, `never_triggered`, `insufficient_forward_depth`, priceable. These fail on import (no `resolve_signal`).
 - Green: the new tests, ALL existing `tests/research/shadow_expectancy/` tests unmodified, and `test_lock1_golden_bytes_equal`.
-- **Then run `lock1_proof.py`'s procedure (section 3 B) by hand with base = Task 1's sha and head = Task 2's sha** (the tool itself lands in Task 9; at Task 2 the cell runs the same six steps as commands and saves the transcript to `~/swing-data/review-transcripts/shadow-arms/lock1-task2/`). **If the bytes are not equal and cannot be made equal without changing behaviour, STOP and return (CHARC 15); do not copy the loop.**
+- **Then run `lock1_proof.py`'s procedure (section 3 B) by hand with base = Task 1's sha and head = Task 2's sha** (the tool itself lands in Task 9; at Task 2 the cell runs the same six steps as commands, creates and removes the base worktree by the two explicit `git worktree` commands of section 3 B, and saves the transcript to `~/swing-data/review-transcripts/shadow-arms/lock1-task2/`). **If the bytes are not equal and cannot be made equal without changing behaviour, STOP and return (CHARC 15); do not copy the loop.**
 
 ### Task 3 -- `feat(shadow-arms): ExitPolicy on simulate; ARM_A default is today`
 - `ExitPolicy(frozen)`: `name`, `stop_source` in {`entry_bar_low`, `candidate`}, `entry_bar_stop: bool`, `partial: bool`, `trail` in {`staged`, `h2`}, `trail_ma_period: int | None`, `entry_bar_counts: bool`. `__post_init__` validates each field against an explicit frozenset (Literal hints are not runtime-enforced) and requires `trail_ma_period` to be set iff `trail == "h2"`.
@@ -222,11 +227,21 @@ Live clauses with ZERO incidence are tested as follows. `no_candidate_stop` (0 l
      - `H2_TRAIL_LATCH_R`: `compute_maturity_stage(2.0) == ">=+2R_trail_eligible"` and `compute_maturity_stage(1.9999)` is not;
      - `LOG_TERMINAL_STATUSES == swing.pipeline.runner._OBS_TERMINAL_STATUSES`.
 
-### Task 7 -- `feat(shadow-arms): run_arms orchestration + arms statistics`
+### Task 7a -- `refactor(shadow-arms): extract _sim_params and _results_row from run_harness (byte-neutral)` (CHARC 15)
+- `run._sim_params(*, partial_session_n, breakeven_r, horizon_sessions) -> SimParams` reproduces `run.py:85-90` (same constants, same field order).
+- `run._results_row(*, ticker, detection_date, run_id, hypothesis, bucket, sim, entry_bar_weak_close) -> dict` reproduces `run.py:216-225` (same expressions, same 4-dp and `str(bool)` formatting).
+- `run_harness` calls both in place of the inline code; nothing else in `run.py` changes. No arms code lands in this commit.
+- Red (`test_resolve_signal.py`; both fail on import):
+  1. `test_sim_params_helper_equals_inline_construction`: `_sim_params(partial_session_n=c.PARTIAL_SESSION_N, breakeven_r=c.BREAKEVEN_R_TRIGGER, horizon_sessions=c.HORIZON_SESSIONS)` equals a `SimParams` built field by field from the constants as `run.py:85-90` builds it; a non-default `partial_session_n=4` is carried through.
+  2. `test_results_row_keys_and_format` (CXW run 137, default policy): keys equal `RESULTS_HEADER` in order; `realistic_r == "0.1411"`, `exit_reason == "ma_close_below"`, `open_at_horizon == "False"`, `entry_bar_ambiguous == "True"` (low 28.53 < fill 32.6883), `entry_bar_weak_close == "True"` (close 32.24 < pivot 32.6883).
+- Green: the two new tests, ALL existing `tests/research/shadow_expectancy/` tests unmodified, and `test_lock1_golden_bytes_equal` on this commit alone. No live snapshot run at this task: the final-head proof (Task 11) covers these extractions on the full corpus.
+- **If the bytes are not equal and cannot be made equal without changing behaviour, STOP and return (CHARC 15).**
+
+### Task 7b -- `feat(shadow-arms): run_arms orchestration + arms statistics`
 - `arms.run_arms(*, db_path, output_dir, source=c.SOURCE, partial_session_n, breakeven_r, horizon_sessions, only=None) -> ArmsArtifacts`.
   - Same grouping and order as `run_harness`; it calls `resolve_signal` once per group and `price_signal` per priceable signal.
-  - The arm-A `SimParams` are built EXACTLY as `run_harness` builds them, through one shared helper `run._sim_params(...)` (extracted in this task; `run_harness` calls it too; the golden stays green).
-- Per row (arm x signal) it keeps: the `RESULTS_HEADER` fields computed by the same expressions as `run.py:216-225` (moved into one shared helper `run._results_row(...)`, called by both), plus `arm`, `stop`, `risk_per_share`, `forward_sessions = len(forward_bars)`, `depth_bucket`, `log_state` (`LOG_TERMINATED` iff `chain_last_status in LOG_TERMINAL_STATUSES`, else `LOG_EXTENDING`), `holding_sessions`, the `mtm_r` and `closed_only_r` scenario values (realistic and favorable), and the flags `entry_bar_stop_touched`, `stopped_on_entry_bar`, `latched_2r_session`, `ma_existed_at_latch`, `entry_bar_reached_1r`, `entry_bar_latched_2r`.
+  - The arm-A `SimParams` are built by `run._sim_params(...)` (Task 7a), the helper `run_harness` calls.
+- Per row (arm x signal) it keeps: the `RESULTS_HEADER` fields from `run._results_row(...)` (Task 7a), plus `arm`, `stop`, `risk_per_share`, `forward_sessions = len(forward_bars)`, `depth_bucket`, `log_state` (`LOG_TERMINATED` iff `chain_last_status in LOG_TERMINAL_STATUSES`, else `LOG_EXTENDING`), `holding_sessions`, the `mtm_r` and `closed_only_r` scenario values (realistic and favorable), and the flags `entry_bar_stop_touched`, `stopped_on_entry_bar`, `latched_2r_session`, `ma_existed_at_latch`, `entry_bar_reached_1r`, `entry_bar_latched_2r`.
 - Statistics, per arm x hypothesis (realistic bracket headline; favorable beside it):
   - **Primaries:** `closed_only` and `mtm_at_horizon` means, with `n`, a 95% normal interval (`mean +- CI_Z * sd / sqrt(n)`, sample sd, `None` when `n < 2`) and suppression below `SAMPLE_FLOOR_MEAN`, for ALL rows and for the depth buckets `>= 30` and `>= 60`.
   - **Age-bracket table (v2.2 inputs):** minimum forward sessions 0/10/20/30/40/50/60 against the closed-only mean, n, the interval, the exit-reason mix and the open share.
@@ -236,7 +251,11 @@ Live clauses with ZERO incidence are tested as follows. `no_candidate_stop` (0 l
   - **Counts (manifest):**
     - RD 4: rows that latched +2R before the MA21 existed, and their exit-reason mix.
     - RD 1/2: `entry_bar_reached_1r`, `entry_bar_latched_2r`, and `entry_bar_decided` (rows whose `(exit_reason, holding_sessions, realized_r)` differ from `ARM_C_NO_ENTRY_BAR` on the same signal).
-    - RD 8 per arm: `stopped_on_entry_bar` and `entry_bar_stop_touched`, the latter with the -1R sensitivity mean (closed-only, flagged rows scored -1.0R) beside the unadjusted mean.
+    - RD 8 per arm: the `stopped_on_entry_bar` and `entry_bar_stop_touched` counts.
+  - **Ruling-8 -1R sensitivity (RD 8, `L-RD-PLAN`).** A flagged row (`entry_bar_stop_touched`; arms B and C only) is scored -1.0R in both brackets, closed or open. The sensitivity mean is printed beside the unadjusted mean:
+    - per arm x hypothesis x depth bucket, for BOTH primaries, `closed_only` and `mtm_at_horizon`;
+    - for the paired `B-A` and `C-B` mean `mtm_r` differences, per hypothesis x depth bucket. Each side of a pair is scored -1.0R when THAT arm carries the flag, so a pair flagged on both sides contributes -1.0 - (-1.0) = 0.
+    - Arm A never carries the flag, so its sensitivity equals its unadjusted mean (printed, not omitted).
 - Red (real rows; arithmetic hand-computed in the test from the fixture literals, with no recomputation through the code under test):
   1. `test_arm_a_rows_equal_results_csv_field_for_field`: same DB, `run_harness` and `run_arms`; arm-A rows projected onto `RESULTS_HEADER` == `results.csv` rows, same order (brief 1.4).
   2. `test_entries_identical_across_arms`: per signal, `entry_fill`, `entry_bar.session` and `entry_bar_weak_close` are equal on A, B and C.
@@ -246,7 +265,26 @@ Live clauses with ZERO incidence are tested as follows. `no_candidate_stop` (0 l
   6. `test_pre_ma_latch_count_and_mix` (DINO run 97 counted; LTH run 104 not, latched at session 21 with the MA existing).
   7. `test_entry_bar_decided_count_zero_on_real_rows_and_one_on_synthetic` (both modes; the Task 5 item 9b synthetic is counted as decided, and every real fixture row is not).
   8. `test_ci_and_suppression` (n=1 -> None; n below the floor -> suppressed flag; a hand-computed 3-row interval).
-  9. `test_ruling8_sensitivity_line` (CXW scored -1.0R in the sensitivity mean only).
+  - **Items 9 and 10 share one population: the ruling-8 sensitivity on CXW (RD 8).** It is the fixture DB, `run_arms(..., only=("CXW", "GTX", "TNA"))`, hypothesis `Broad-watch baseline` (all three), realistic bracket, depth bucket all (forward bars 70, 76, 76, so the `>= 30` and `>= 60` buckets are asserted equal to it). The expected values are computed in the test from the named fixture prices by the expressions below; the 6-dp figures are the plan's check values (`abs=1e-6`). The reader clamp widens only CXW's 2026-08-14 low and 2026-08-19 high and TNA's 2026-07-06 low; none enters this arithmetic or crosses a threshold.
+     - **CXW run 137** (flagged on B and C). Entry bar 2026-08-06: O 28.82, H 34.00, L 28.53, C 32.24; pivot 32.68830, so fill = pivot (open < pivot); candidate stop 28.70000; L 28.53 <= 28.70 with open < pivot -> flagged, no entry-bar stop.
+       - A: rps = 32.68830 - 28.53000 = 4.15830. Session-3 close 33.92 > fill -> 50 @ 33.92. No close reaches +1R (36.8466), so SMA20 throughout; first close below it is forward session 31 (2026-09-21, 32.41 < SMA20 34.0985) -> 50 @ next open 32.63, holding 32. P&L = 50 x 1.231697 + 50 x (-0.058300) = 58.66985; R = 58.66985 / 415.830 = **+0.141091**.
+       - B: rps = 32.68830 - 28.70000 = 3.98830. +1R (36.6766) and +2R (40.6649) are never closed at, and the stop 28.70 is untouched before session 32, so B's legs are A's: R = 58.66985 / 398.830 = **+0.147105**.
+       - C: rps 3.98830. Entry high ratio (34.00 - 32.6883) / 3.98830 = 0.329 < 2; entry close below the fill. No forward high reaches 40.6649 (max 36.55), so no latch and no MA exit; no close reaches 36.6766; no partial. First low <= 28.70 is forward session 47 (2026-10-22, low 28.43; session 44's low 28.709999 is a non-touch by 0.0099983) -> fill min(28.70, open 29.37) = 28.70, R = **-1.000000** exactly.
+     - **GTX run 89** (unflagged: entry low 33.36 > stop 26.80; fill 34.34). A: `initial_stop` at forward session 5, **-1.0**. B: rps 7.54000; session-3 close 33.76 < fill, no partial; first SMA20 close-below at forward session 20 (2026-07-15, 31.84 < 33.3935) -> next open 31.25; R = (31.25 - 34.34) / 7.54 = **-0.409814**. C: no latch; `initial_stop` at forward session 45, fill = stop 26.80, **-1.0**.
+     - **TNA run 90** (unflagged: entry low 67.87 > stop 55.96; fill 70.42). A: `initial_stop` at 3, **-1.0**. B: rps 14.46000; session-3 close 67.83 < fill; first SMA20 close-below at forward session 20 (2026-07-15, 71.33 < 71.9555) -> next open 70.49; R = (70.49 - 70.42) / 14.46 = **+0.004841**. C: open through all 76 forward bars, mtm at the last close 58.11 (2026-10-09): (58.11 - 70.42) / 14.46 = **-0.851314**; excluded from `closed_only`.
+  9. `test_ruling8_sensitivity_both_primaries_per_arm`:
+
+     | arm | `closed_only` n / unadjusted / sensitivity | `mtm_at_horizon` n / unadjusted / sensitivity |
+     |---|---|---|
+     | A | 3 / -0.619636 / -0.619636 | 3 / -0.619636 / -0.619636 |
+     | B | 3 / -0.085956 / -0.468324 | 3 / -0.085956 / -0.468324 |
+     | C | 2 / -1.000000 / -1.000000 | 3 / -0.950438 / -0.950438 |
+
+     A = (0.141091 - 1 - 1) / 3. B = (0.147105 - 0.409814 + 0.004841) / 3, sensitivity (-1 - 0.409814 + 0.004841) / 3. C mtm = (-1 - 1 - 0.851314) / 3. What it separates: a flag that is ignored (B sensitivity -0.085956); a flag applied to A (A -1.0); a flag applied to every row of a flagged arm (B -1.0); an mtm line copied from `closed_only` (C mtm -1.0, n 2). On C the sensitivity equals the unadjusted value because CXW's C row already ends at -1.0R; the docstring says so.
+  10. `test_ruling8_sensitivity_paired_mtm`:
+     - `B-A` rows: CXW 0.147105 - 0.141091 = +0.006014; GTX -0.409814 + 1 = +0.590186; TNA 0.004841 + 1 = +1.004841. Unadjusted mean **+0.533680**. Sensitivity (B flagged on CXW, A never): CXW -1 - 0.141091 = -1.141091, mean **+0.151312**.
+     - `C-B` rows: CXW -1 - 0.147105 = -1.147105; GTX -1 + 0.409814 = -0.590186; TNA (C open, B closed) -0.851314 - 0.004841 = -0.856155. Unadjusted mean **-0.864482**. Sensitivity (both sides flagged on CXW): CXW -1 - (-1) = 0, mean **-0.482113**.
+     - What it separates: scoring only the left side of `C-B` (-0.864482); scoring A as well as B in `B-A` (+0.531676); scoring only the right side of `B-A` (+0.533680).
 
 ### Task 8 -- `feat(shadow-arms): arms artifact + --arms flag (off by default)`
 - `output.py`: `ARMS_RESULTS_HEADER = ("arm",) + RESULTS_HEADER + (...)` (section 7), `ARMS_PER_SESSION_HEADER = ("arm",) + PER_SESSION_HEADER`, and `ARMS_PAIRED_HEADER`; writers reuse `_write_csv` and `_assert_ascii`.
@@ -271,7 +309,7 @@ Live clauses with ZERO incidence are tested as follows. `no_candidate_stop` (0 l
      - `swing.pipeline.runner._prune_shadow_expectancy_artifacts(root, keep=0)` leaves the arms dir in place.
 
 ### Task 9 -- `feat(shadow-arms): lock1_proof tool`
-- `lock1_proof.main(argv)`: `--live-db`, `--base-checkout`, `--base-sha`, `--head-checkout`, `--head-sha`, `--scratch` (must not lie inside either checkout; asserted). It runs section 3 B steps 1-6, prints a fixed ASCII report (shas, resolved paths, per-file sha256 and size per side, EQUAL/DIFFER per file, arm-A field-equality row count) and exits 0 only if everything is equal.
+- `lock1_proof.main(argv)`: `--live-db`, `--base-checkout`, `--base-sha`, `--head-checkout`, `--head-sha`, `--scratch` (must not lie inside either checkout; asserted). Both checkouts must already exist (asserted); the tool never creates, moves or removes either one. It runs section 3 B steps 1-6, prints a fixed ASCII report (shas, resolved paths, per-file sha256 and size per side, EQUAL/DIFFER per file, arm-A field-equality row count, the deleted snapshot path) and exits 0 only if everything is equal. The only path it deletes is `<scratch>/SNAPSHOT_NAME`, the file it created.
 - `_drop_started_iso_utc_line` moves here; `test_lock1_golden.py` imports it (its bytes are unchanged; the golden test is green).
 - Red (`test_lock1_proof.py`):
   1. The step removes exactly one line, and raises on 0 or 2.
@@ -280,6 +318,7 @@ Live clauses with ZERO incidence are tested as follows. `no_candidate_stop` (0 l
   4. Scratch inside a checkout -> refuse.
   5. Differing bytes -> exit 1 and DIFFER printed.
   6. The module imports no `swing` (a source scan of import lines, plus a `sys.modules` sentinel, as in `test_l2_lock.py`).
+  7. `test_run_deletes_only_the_snapshot` (CHARC, `L-CHARC-PLAN` condition 2): a tmp live DB (plain sqlite3, one table), two tmp checkout dirs each holding a sentinel file, and the checkout-proof and child-run steps monkeypatched to succeed with equal bytes. After `main` returns 0: both checkout dirs and their sentinels still exist, the live DB and the per-side output dirs under scratch still exist, and `<scratch>/SNAPSHOT_NAME` no longer exists; `fnmatch(SNAPSHOT_NAME, "swing-pre-*.db")` is False. Red: the tool does not exist before this task; the mutation that adds a `shutil.rmtree(base_checkout)` to teardown makes it fail (recorded in the commit message body).
 
 ### Task 10 -- `test(shadow-arms): L2 lock over the new modules`
 - `test_l2_lock_arms.py`: the `test_l2_lock.py` pattern applied to (`arms`, `lock1_proof`). It covers the forbidden set (`yfinance`, `schwabdev`, `swing.integrations.schwab`, `swing.data.ohlcv_archive`), the source scan, and also that `lock1_proof` imports no `swing.*`. `test_l2_lock.py` is unmodified.
@@ -288,7 +327,7 @@ Live clauses with ZERO incidence are tested as follows. `no_candidate_stop` (0 l
 ### Task 11 -- verification (no commit unless a fix is needed)
 1. Full fast suite: `python -m pytest -m "not slow" -q` -> green; quote the tail line.
 2. `ruff check swing/` -> unchanged (zero `swing/` paths in `git diff --stat 8eeed659..HEAD`, quoted).
-3. `lock1_proof.py` with base = `8eeed659` and head = HEAD on a fresh live snapshot; quote the full report.
+3. `lock1_proof.py` with base = `8eeed659` and head = HEAD on a fresh live snapshot; quote the full report. The cell creates the base worktree before (`git worktree add --detach .worktrees/shadow-arms-lock1-base 8eeed659`) and removes it after (`git worktree remove .worktrees/shadow-arms-lock1-base`), both commands and their output in the transcript (section 3 B).
 4. One `--arms` run on the same snapshot into scratch; quote the manifest counts (RD 4, RD 1/2, RD 8, the open splits). **No arm-B or arm-C mean is quoted in the return** (lock 5). The golden-gate signals' per-arm rows are extracted for RD's walk.
 
 ---
@@ -300,7 +339,7 @@ Live clauses with ZERO incidence are tested as follows. `no_candidate_stop` (0 l
 3. **Depth is forward bars in the log**, not calendar NYSE sessions. A permanent one-session hole (the non-finite skip, `runner.py` observe step) reduces it by one. Reason: the log is the only bar source (lock 2).
 4. **The v2.2 verdict is the read's.** The artifact prints the gate's inputs (age brackets, exit mix, intervals, open shares) and never prints UNDETERMINED or a banked verdict itself. Reason: v2.2 binds the READ (watch standard section 3/5 supplement, item 4), and the winner-resolution window is re-derived per ruleset by the reader.
 5. **Era keys** (pre-D84, stage 1, stage 2) are not computed by the tool. Every row carries `run_id` and the read keys eras, as read #6 does. Reason: the era boundaries are RD's, live in the watch standard, and would otherwise be a second copy.
-6. **Ruling-8 flagged rows** (10 live) are priced optimistically, with a -1R sensitivity line beside them (RD 8). Reason: daily bars do not order the low and the cross.
+6. **Ruling-8 flagged rows** (10 live) are priced optimistically, with a -1R sensitivity beside both primaries (`closed_only`, `mtm_at_horizon`) per arm and beside the paired `B-A` and `C-B` mtm differences (RD 8, `L-RD-PLAN`). Reason: daily bars do not order the low and the cross.
 7. **Zero-incidence clauses.** `no_candidate_stop` and `candidate_stop_at_or_above_entry` are tested on real rows with one named perturbed field. The entry-bar +1R / +2R addition is tested on a labelled synthetic in the real row shape (L-RD-R1Q). Reason: 0 live rows exist; a constructed row is the only discriminator.
 8. **Intervals are normal-approximation 95%** (deterministic, no RNG). Reason: they are reproducible across runs; small-n rows are suppressed by the existing floor.
 9. **Arm A inside the arms artifact keeps A's semantics** (per-close +2R staging, trail from entry). The arms artifact adds `log_state` and depth to A's rows, but A's nightly files and labels are unchanged (lock 1).
@@ -316,10 +355,10 @@ Live clauses with ZERO incidence are tested as follows. `no_candidate_stop` (0 l
   - `harness_version`, `arms_contract_version: 1`, `source`, `started_iso_utc`;
   - `params` (A's params + `arm_policies`: each `ExitPolicy` as a dict);
   - `funnel_by_arm`, `scorecard_by_arm` (the unchanged `build_hypothesis_scorecard` per arm);
-  - `primaries`, `age_brackets`, `open_split`, `paired`;
-  - `counts`: `pre_ma_latch`, `entry_bar`, `ruling8`;
+  - `primaries` (each `closed_only` and `mtm_at_horizon` mean carries `ruling8_minus1r_mean` beside it), `age_brackets`, `open_split`, `paired` (each mean `mtm_r` difference carries `ruling8_minus1r_mean` beside it);
+  - `counts`: `pre_ma_latch`, `entry_bar`, `ruling8` (per arm: `stopped_on_entry_bar`, `entry_bar_stop_touched`);
   - `l2_lock_preserved: true`.
-- **`arms_summary.md`**: Task 8's fixed statements, then per arm x hypothesis the primaries, the age brackets, the open split, the paired tables and the counts.
+- **`arms_summary.md`**: Task 8's fixed statements, then per arm x hypothesis the primaries with the ruling-8 -1R sensitivity beside each, the age brackets, the open split, the paired tables with the sensitivity beside each mtm difference, and the counts.
 
 ---
 
@@ -328,13 +367,13 @@ Live clauses with ZERO incidence are tested as follows. `no_candidate_stop` (0 l
 | file | tests |
 |---|---|
 | test_lock1_golden.py | 3 |
-| test_resolve_signal.py | 8 |
+| test_resolve_signal.py | 8 (Task 2) + 2 (Task 7a) = 10 |
 | test_simulator_arms.py | 3 (Task 3; the validation test has 9 cases) + 8 (Task 4) + 12 (Task 5: items 1-8, 9a, 9b, 10, 11) = 23 |
-| test_arms.py | 6 (Task 6) + 9 (Task 7) = 15 |
+| test_arms.py | 6 (Task 6) + 10 (Task 7b) = 16 |
 | test_constants_arms.py | 4 |
 | test_cli_arms.py | 4 |
 | test_arms_output.py | 3 |
 | test_arms_dir_disjoint.py | 3 |
-| test_lock1_proof.py | 6 |
+| test_lock1_proof.py | 7 |
 | test_l2_lock_arms.py | 2 |
-| **total new** | **71** |
+| **total new** | **75** |
