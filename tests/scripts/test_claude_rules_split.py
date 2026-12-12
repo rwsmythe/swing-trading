@@ -57,3 +57,49 @@ def test_root_gotchas_index_names_every_rules_file():
     section = text[text.index("\n## Gotchas\n"):]
     for p in _rules_files():
         assert f"`.claude/rules/{p.name}`" in section, p.name
+
+
+# ----------------------------------------------------------------- the belt (3.3 item 4) --
+# Round 0 measured that a piped Bash read (P5) and a Codex cell (P6) do NOT receive a
+# path-scoped rule, so the protection is an instruction every reader carries: the same
+# sentence in the root index, in every implementer cell definition, and (with the files
+# NAMED, since Codex reads nothing implicitly) in the Codex lane's staged preamble.
+BELT = (
+    "Before editing or reviewing a file, Read the rules file that the `## Gotchas` index "
+    "in `CLAUDE.md` lists for its tree; a cell does this for every path in its envelope "
+    "before its first edit."
+)
+AGENTS_DIR = REPO_ROOT / ".claude" / "agents"
+CODEX_PREAMBLE = AGENTS_DIR / "implementer-codex-sol-high.md"
+RECIPE = REPO_ROOT / "docs" / "implementer-dispatch-recipe.md"
+
+
+def _one_line(text: str) -> str:
+    """Agent files wrap prose; compare with runs of whitespace collapsed."""
+    return " ".join(text.split())
+
+
+def test_root_carries_the_belt():
+    assert BELT in (REPO_ROOT / "CLAUDE.md").read_text(encoding="utf-8")
+
+
+def test_every_implementer_cell_definition_carries_the_belt():
+    cells = sorted(AGENTS_DIR.glob("implementer-*.md"))
+    assert len(cells) >= 6
+    for p in cells:
+        assert BELT in _one_line(p.read_text(encoding="utf-8")), p.name
+
+
+def test_codex_preamble_names_every_rules_file():
+    text = CODEX_PREAMBLE.read_text(encoding="utf-8")
+    for p in _rules_files():
+        assert f"`.claude/rules/{p.name}`" in text, p.name
+
+
+def test_recipe_dispatch_section_and_review_prompt_list_name_the_rules_files():
+    text = RECIPE.read_text(encoding="utf-8")
+    sec0 = text[text.index("## 0. The shape of a dispatch"):text.index("## 1. Worktree")]
+    assert "lists the rules files" in sec0 and ".claude/rules/" in sec0
+    carry = text[text.index("**What the review PROMPT must carry"):
+                 text.index("**THE PLAN-STAGE PROTOCOL")]
+    assert ".claude/rules/" in carry and "Reviewer B" in carry
