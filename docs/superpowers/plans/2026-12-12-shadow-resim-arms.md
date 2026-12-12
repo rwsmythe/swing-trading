@@ -119,7 +119,7 @@ Every row is seeded through `testkit` (`insert_candidate`, `insert_pipeline_run`
 
 **Ruling 8 split, reported as RD asked: 14 rows touch; 4 are open-fill stop-outs (GTLB runs 204-207), 10 are flagged (CXW runs 137-143 x7, APLE runs 138-139 x2, TLYS run 105 x1, the equality row).**
 
-Live clauses with ZERO incidence are tested on a real row with ONE field perturbed, and the perturbation is named in the test docstring: `no_candidate_stop` (0 live), `candidate_stop_at_or_above_entry` (0 live), and the entry-bar +1R / +2R addition (0 live). Boundary twins are a real row with one bar value set exactly at the threshold, plus its one-tick-short twin. Each twin carries a guard assertion that its computed ratio is on the intended side (`>= T` vs `< T`), so a float-rounding twin cannot pass vacuously.
+Live clauses with ZERO incidence are tested as follows. `no_candidate_stop` (0 live) and `candidate_stop_at_or_above_entry` (0 live) use a real row with ONE field perturbed, and the perturbation is named in the test docstring. The entry-bar +1R / +2R addition (0 live) uses a LABELLED SYNTHETIC in the real row shape (Task 5 item 9, L-RD-R1Q). Boundary twins are a real row with one bar value set exactly at the threshold, plus its one-tick-short twin. Each twin carries a guard assertion that its computed ratio is on the intended side (`>= T` vs `< T`), so a float-rounding twin cannot pass vacuously.
 
 ---
 
@@ -128,7 +128,7 @@ Live clauses with ZERO incidence are tested on a real row with ONE field perturb
 > Each task: write the red test(s), run them and see them fail for the stated reason, implement, see them pass, run `python -m pytest tests/research/shadow_expectancy -q -p no:randomly`, commit. `test_lock1_golden.py` must be green at every commit from Task 1 on.
 
 ### Task 1 -- `test(shadow-arms): real-row fixtures + lock-1 golden bytes at base`
-- Add `extract_real_arms_rows.py`, run it against the live DB (`mode=ro`), and commit the emitted `real_arms_rows.py` (the 12 signals in section 4; the CANONICAL chain only, one detection per signal, so the fixture's collapse counts are its own and not the live group's).
+- Add `extract_real_arms_rows.py`, run it against the live DB (`mode=ro`), and commit the emitted `real_arms_rows.py` (the 11 signals in section 4; the CANONICAL chain only, one detection per signal, so the fixture's collapse counts are its own and not the live group's).
 - Add `test_lock1_golden.py` with `_drop_started_iso_utc_line` defined in the test for now (Task 9 moves it into `lock1_proof.py` and the test imports it from there; the bytes it produces are identical).
 - Generate `golden/lock1/*` by running `run_harness` at base code on the seeded fixture DB, and record the command and sha in the test's module docstring.
 - Tests:
@@ -159,7 +159,7 @@ Live clauses with ZERO incidence are tested on a real row with ONE field perturb
 - New `SimResult` fields, all defaulted so A's constructions are unchanged: `entry_bar_stop_touched: bool = False`, `stopped_on_entry_bar: bool = False`, `latched_2r_session: int | None = None` (0 = the entry bar), `ma_existed_at_latch: bool | None = None`, `entry_bar_reached_1r: bool = False`, `entry_bar_latched_2r: bool = False`. (`log_state` belongs to the signal, not the simulation; it is computed in arms.py.)
 - Red:
   - `test_arm_a_policy_default_is_identity`: for every fixture signal, `simulate(...)` vs `simulate(..., policy=ARM_A)` give `SimResult` equality over all fields, and the prototype A column. It fails on the unknown `policy` keyword.
-  - `test_exit_policy_rejects_unknown_values` (x4 fields).
+  - `test_exit_policy_rejects_unknown_values`, parametrized over ALL SEVEN fields (R1-2), one case each, plus the coupling both ways: `name` not a non-empty str; `stop_source` not in {`entry_bar_low`, `candidate`}; `trail` not in {`staged`, `h2`}; `entry_bar_stop`, `partial`, `entry_bar_counts` each a non-bool (e.g. `1`); `trail_ma_period` not a positive int (e.g. `0`); `trail="h2"` with `trail_ma_period=None`; `trail="staged"` with `trail_ma_period=21`. Nine cases; each raises `ValueError`.
   - `test_candidate_policy_without_stop_raises`.
 - Green also: `test_lock1_golden_bytes_equal` and the whole existing suite unmodified.
 
@@ -196,12 +196,13 @@ Live clauses with ZERO incidence are tested on a real row with ONE field perturb
   6. `test_arm_c_ma21_not_before_21_closes` (DINO run 97): latch at forward session 11, `ma_existed_at_latch` False, and no MA exit before forward session 21, even where the close is below the SMA of the closes available so far (the test computes that SMA itself).
   7. `test_arm_c_breakeven_on_close_in_c_r`: exact +1R close -> stop to entry next session; twin one tick short -> not.
   8. `test_arm_c_price_stop_is_candidate_until_close_1r` (RD 5): a twin of LTH where a HIGH latches +2R but no close reaches +1R; a later low between the candidate stop and the entry -> NOT stopped. The control twin, with a close >= +1R earlier, IS stopped at entry (`breakeven_stop`).
-  9. `test_arm_c_entry_bar_counts_both_modes` (perturbed real row; 0 live incidence, named):
-     - (a) entry-bar high exactly at +2R: under `ARM_C` latched at session 0; under `ARM_C_NO_ENTRY_BAR` not. One tick short: neither.
-     - (b) entry-bar close exactly at +1R: under `ARM_C` the stop is at entry from forward session 1 (a forward low between candidate stop and entry stops `breakeven_stop`); under the counterfactual it does NOT stop there.
-     - Both modes are asserted on the counterfactual fields, not only "it fired".
-  10. `test_arm_c_entry_bar_addition_never_reaches_arm_a_or_b`: the same perturbed rows under `ARM_A` and `ARM_B` keep the pre-Task-5 results (captured as literals in the test).
-  11. `test_lock1_golden_bytes_equal` stays green (no A change).
+  9. **The entry-bar clause on a LABELLED SYNTHETIC (L-RD-R1Q; rulings 1/2 decide 0 live rows, so no real row exists).** The fixture is named `SYNTHETIC_ENTRY_BAR_*` and its docstring says SYNTHETIC. It takes the real row shape: a testkit candidate (`bucket="watch"`, the real broad-watch criteria rows copied from UNIT run 96), a pipeline run, a detection, and an observation chain whose JSON carries `open/high/low/close/volume/provider`, with the live emitter's `status="triggered_open"` / `status_change_event="entry_fired"` on the entry bar. Dyadic-exact prices: pivot 10.0, entry open 9.5 (so fill = pivot = 10.0), candidate stop 8.0, rps_C = 2.0, entry-bar low 9.25 (above the stop, so ruling 8 is not touched). Each twin carries a guard asserting `(price - 10.0) / 2.0` is on its intended side before the behaviour assertion.
+     - 9a. `test_arm_c_entry_bar_high_exactly_2r_latches`: entry high 14.0 (ratio exactly 2.0) -> under `ARM_C`, `latched_2r_session == 0` and `entry_bar_latched_2r`; under `ARM_C_NO_ENTRY_BAR`, `latched_2r_session` is not 0 (asserted on the field). Twin: entry high 13.99 (ratio 1.995) -> not latched at session 0 under either policy.
+     - 9b. `test_arm_c_entry_bar_close_exactly_1r_moves_stop`: entry close 12.0 (ratio exactly 1.0), entry high 12.5; the first forward bar has low 9.0 (between the stop 8.0 and the entry 10.0). Under `ARM_C`: `entry_bar_reached_1r`, `exit_reason == "breakeven_stop"`, `holding_sessions == 1`. Under `ARM_C_NO_ENTRY_BAR`: not stopped at forward session 1 (the counterfactual field asserted). Twin: entry close 11.99 (ratio 0.995) -> not stopped at forward session 1 under `ARM_C`.
+     - Both modes are asserted on the counterfactual fields, not only "it fired" (recipe section 2).
+  10. `test_arm_c_entry_bar_addition_never_reaches_arm_a_or_b`: the 9a and 9b synthetic rows (exact-threshold members) under `ARM_A` and `ARM_B` give results equal, field for field, to the same rows' results captured at the END OF TASK 4 (before any Task-5 code exists). They are captured as literals in the test, with the capture sha in the docstring.
+  11. `test_entry_bar_counts_set_only_on_arm_c` (L-RD-R1Q condition): `ARM_A.entry_bar_counts is False`, `ARM_B.entry_bar_counts is False`, `ARM_C.entry_bar_counts is True`; and the default policy of `simulate` (read from `inspect.signature(simulate).parameters["policy"].default`) IS `ARM_A`. Red: `ARM_C` does not exist before this task. In the code, the entry-bar block is entered ONLY under `if policy.entry_bar_counts:`, and 9a/9b plus this test pin that from both sides.
+  - `test_lock1_golden_bytes_equal` stays green (no A change; an existing test, not counted as new).
 
 ### Task 6 -- `feat(shadow-arms): per-arm pricing + funnel + reason vocabulary`
 - `constants.py`: `ARM_EXCLUDED_REASONS = ("no_candidate_stop", "candidate_stop_at_or_above_entry")`.
@@ -243,7 +244,7 @@ Live clauses with ZERO incidence are tested on a real row with ONE field perturb
   4. `test_paired_intersection_drops_by_reason` (ARMK run 111 dropped from B-A as `A:degenerate_risk`, kept in C-B).
   5. `test_paired_mtm_marks_same_last_bar` (TNA run 90: B and C open rows both marked at the last close; the hand-computed difference).
   6. `test_pre_ma_latch_count_and_mix` (DINO run 97 counted; LTH run 104 not, latched at session 21 with the MA existing).
-  7. `test_entry_bar_decided_count_zero_on_real_rows_and_one_on_perturbed` (both modes).
+  7. `test_entry_bar_decided_count_zero_on_real_rows_and_one_on_synthetic` (both modes; the Task 5 item 9b synthetic is counted as decided, and every real fixture row is not).
   8. `test_ci_and_suppression` (n=1 -> None; n below the floor -> suppressed flag; a hand-computed 3-row interval).
   9. `test_ruling8_sensitivity_line` (CXW scored -1.0R in the sensitivity mean only).
 
@@ -263,7 +264,7 @@ Live clauses with ZERO incidence are tested on a real row with ONE field perturb
   2. `test_flag_on_requires_output_dir`.
   3. `test_flag_on_writes_five_files_and_not_the_four`.
   4. `test_flag_off_main_output_unchanged`: a main() run vs `run_harness` direct, the bytes equal after the named step (both-modes per recipe 2).
-  5. `test_arms_output.py`: headers exact; ASCII; manifest keys (section 7) present; `l2_lock_preserved` true.
+  5. `test_arms_output.py`: `test_arms_headers_exact` (the three CSV headers equal section 7 in order); `test_arms_files_ascii` (all five files encode as ASCII); `test_arms_manifest_keys` (section 7's keys present and `l2_lock_preserved` true).
   6. `test_arms_dir_disjoint.py` (CHARC 13; the REAL functions, a tmp root):
      - a real `run_arms` output dir (its name taken from the returned path, not a literal) beside a `shadow-expectancy-20261201T000000Z/` holding a valid manifest -> `swing.monitoring.research_health._newest_artifact_dir(root)` returns the expectancy dir and `_read_newest_manifest(root)` returns `("ok", ...)` for it;
      - an arms dir ALONE -> `_newest_artifact_dir` is `None`;
@@ -300,7 +301,7 @@ Live clauses with ZERO incidence are tested on a real row with ONE field perturb
 4. **The v2.2 verdict is the read's.** The artifact prints the gate's inputs (age brackets, exit mix, intervals, open shares) and never prints UNDETERMINED or a banked verdict itself. Reason: v2.2 binds the READ (watch standard section 3/5 supplement, item 4), and the winner-resolution window is re-derived per ruleset by the reader.
 5. **Era keys** (pre-D84, stage 1, stage 2) are not computed by the tool. Every row carries `run_id` and the read keys eras, as read #6 does. Reason: the era boundaries are RD's, live in the watch standard, and would otherwise be a second copy.
 6. **Ruling-8 flagged rows** (10 live) are priced optimistically, with a -1R sensitivity line beside them (RD 8). Reason: daily bars do not order the low and the cross.
-7. **Zero-incidence clauses** (`no_candidate_stop`, `candidate_stop_at_or_above_entry`, the entry-bar +1R / +2R addition) are tested on real rows with one named perturbed field. Reason: 0 live rows exist; a constructed row is the only discriminator.
+7. **Zero-incidence clauses.** `no_candidate_stop` and `candidate_stop_at_or_above_entry` are tested on real rows with one named perturbed field. The entry-bar +1R / +2R addition is tested on a labelled synthetic in the real row shape (L-RD-R1Q). Reason: 0 live rows exist; a constructed row is the only discriminator.
 8. **Intervals are normal-approximation 95%** (deterministic, no RNG). Reason: they are reproducible across runs; small-n rows are suppressed by the existing floor.
 9. **Arm A inside the arms artifact keeps A's semantics** (per-close +2R staging, trail from entry). The arms artifact adds `log_state` and depth to A's rows, but A's nightly files and labels are unchanged (lock 1).
 
@@ -328,7 +329,7 @@ Live clauses with ZERO incidence are tested on a real row with ONE field perturb
 |---|---|
 | test_lock1_golden.py | 3 |
 | test_resolve_signal.py | 8 |
-| test_simulator_arms.py | 4 (Task 3) + 8 (Task 4) + 11 (Task 5) = 23 |
+| test_simulator_arms.py | 3 (Task 3; the validation test has 9 cases) + 8 (Task 4) + 12 (Task 5: items 1-8, 9a, 9b, 10, 11) = 23 |
 | test_arms.py | 6 (Task 6) + 9 (Task 7) = 15 |
 | test_constants_arms.py | 4 |
 | test_cli_arms.py | 4 |
