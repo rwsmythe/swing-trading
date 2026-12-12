@@ -71,3 +71,14 @@ Commissioning brief: `docs/phase22-shadow-resim-arms-commissioning-brief.md` (CH
 <!-- L-RD-R0 end -->
 
 **Round 0 CLOSED: all 16 items ruled** (RD 1-12: a c a a a a a c a a a a, with conditions; CHARC 13-16: a a a a, with conditions). The plan loop may open.
+
+## Plan and Reviewer A round 1
+
+- Plan `docs/superpowers/plans/2026-12-12-shadow-resim-arms.md` at `7eaee15c` (339 lines, 11 TDD tasks, section 6 nine declared limitations). Same cell, continued below 400K (`implementer-opus-high`).
+- Golden-gate signals named from live rows (prototype `armsproto.py` / `.out` in the evidence root): arm B stopped UNIT run 96; arm B not stopped GTX run 89; arm C stopped WULF run 89; arm C latched +2R then MA21 exit LTH run 104; arm C open at log end TNA run 90; ruling 8 open-fill stop-out GTLB run 204; rulings 1/2 entry bar: NONE on the live log (0 rows decided). Ruling 8 split: 4 open-fill stop-outs, 10 flagged. RD 4 exposure: 29 of 92 arm-C rows latch +2R before MA21 exists.
+
+| Round | Tier / banner | Verdict | Findings | `tokens used` | Cell depth at gate (orchestrator-read) |
+|---|---|---|---|---|---|
+| 1 | fast; `gpt-6-luna` / medium; `^ERROR` 0; footer 1; exit 0; code read | `NEW_CRITICAL_MAJOR_FOUND` (14541, 14556) | R1-1 major (Task 1 says "12 signals", section 4 names 11) -- proposed ACCEPT, fix the count; R1-2 minor (Task 3 validation test lists four cases; enumerate all seven `ExitPolicy` fields) -- proposed ACCEPT | 56,434 | 336,073 |
+
+- **Loop HELD after round 1 (orchestrator):** the cell raised an interpretation of RD's condition on rulings 1/2 ("If this cannot be done without touching arm A's code path, STOP"). The plan's Task 3 re-indents arm A's three MA statements verbatim under `if policy.trail == "staged":` and reads the condition as "arm A's behaviour unchanged" (proven by the golden bytes, the snapshot proof and an `ARM_A` default-identity test). The strict reading (no textual change) would need arm C's own loop function sharing the censoring tail. That is a fork on a ruled condition: it goes to RD (the condition's author) with CHARC CC (it meets CHARC 15's no-second-copy condition), and no round 2 opens until it is answered.
