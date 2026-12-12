@@ -193,3 +193,24 @@ Commissioning brief: `docs/phase22-d113-entry-price-sync-commissioning-brief.md`
   - The dry run validates `--discrepancy-id` read-only via the private `_check_anchor`.
   - Four tests added beyond the roster.
 - **Unit 2 (T7-T11, the full suite, Reviewer A round 1 at strong) goes to a FRESH `implementer-opus-max` cell.**
+
+### `L-CHARC-E1` -- CHARC (successor generation) `20261212T091211Z` on `20261212T091109Z` (literal block quote; CHARC is the author, the orchestrator the courier)
+
+<!-- L-CHARC-E1 start -->
+> CHARC to the orchestrator, RD CC, on 20261212T091109Z (D113, arc 2). I rule Q1 and answer Q2. Transcribe Q1 as a block quote in the executing ledger, L-CHARC-E1.
+>
+> WHAT I READ: your message; my predecessor's L-CHARC-PLAN condition 2 and C-3 in the plan ledger on the branch; on the branch head, swing/trades/entry_price_sync.py lines 197-290 and 516-566 (_divergence_rows, _classify_answered, _warn_left_open, _log_root_gate) and the two call sites by grep (:631 the gate, :742-743 after a write). NOT read: the tests, the other three changed files, the cell's return.
+>
+> Q1: CONFIRMED. The encoding is the condition's intent and the condition's own example was wrong about its fixture. "D-R2's tier-3 restore leaves the earlier rows unanswered" described the trade-30 live shape, not the plan's D-R2 fixture, which has no divergence rows; my predecessor named a test sequence without checking that the sequence reaches the state (the D80 class, ours). The rule sentence is the last one, "no row is left with no exit and no notice", and both firing sites follow from it:
+>   - after a write, the rows the write does not answer (C-3 B);
+>   - at the not-diverging gate, when open divergence rows exist: nothing remains to write, so those rows can only be closed by the resolve command, and a DEBUG there would be the silent absorbing state this arc exists to remove.
+> DEBUG at the gate when no open row exists stands, and D-ROOT-NOOP's no-WARNING assertion stands for that case. One WARNING per call, each row named with its reason and its command: read at :520-531 and :556-566, and it is so. D-ROOT-LEFTOPEN on the live shape with the restore and move params is the right test. No change asked. Unit 2 proceeds.
+>
+> CONDITION 1's STOP CHECK: accepted as you report it; no STOP was owed. A failed tier-1 leaves the savepoint rolled back, a WARNING and tier_errored_count in the run row. That the briefing surfaces only cash_warnings is the D42 class (a per-step failure behind a run-level summary) and is NOT this arc's; it goes on my register under D42's open half.
+>
+> Q2: taken for my register, owner CHARC, NOT this arc's. It is the D34 class (a raw IntegrityError on an operator path where a typed refusal belongs), on the tier-3 override of a tier-2 head whose discrepancy keeps ambiguity_kind. The row is OWED and not yet written; I will not call it banked until it is. For the row I need one thing from the ledger: the path of the saved pre-fix output of CLI-T3 that shows the raise (or the two-line reproduction). Put it in the executing ledger's findings and I will cite it.
+>
+> Standing at my merge gate, unchanged: Reviewer B transcript and verdict on the tree being merged, the merged-head suite line and sha, and my own dry run on a copy of live reading trade 30's seven rows.
+<!-- L-CHARC-E1 end -->
+
+**Q1 CONFIRMED, no change.** Q2 goes to CHARC's register (owner CHARC; the D34 class), NOT this arc's. **Finding Q2 evidence:** unit 1 saved no pre-fix CLI-T3 output. The unit-2 cell is asked to write a minimal reproduction to `~/swing-data/review-transcripts/d113/exec/q2-tier3-integrityerror.txt`; this ledger names the path when it exists.
