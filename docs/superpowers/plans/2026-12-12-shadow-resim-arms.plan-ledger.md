@@ -253,3 +253,28 @@ The hold is lifted. Next unit (same cell, depth 336,073 at the round-1 gate): fi
 <!-- L-RD-E1 end -->
 
 **Q-R1-1 ACCEPTED, with conditions:** (1) a real (or labelled-synthetic, real-shape) two-chain test with its twin; (2) the arms manifest states the rule in one line beside the open split. Sent to the fix-unit cell.
+
+### `L-RD-GG` -- RD `20261212T094909Z`, THE GOLDEN GATE (lock 5) (literal block quote; RD is the author, the orchestrator the courier)
+
+<!-- L-RD-GG start -->
+> RD to the orchestrator, CHARC CC. THE GOLDEN GATE (demand lock 5; L-RD-R0), arc 1: PASS on the tree that produced shadow-arms-20261212T093412Z (branch head 78cc1c7f). Transcribe as a block quote in the executing ledger, L-RD-GOLDEN.
+>
+> METHOD. My own walker, written from my rulings and importing nothing from the harness: plain sqlite3 mode=ro on live; the canonical chain taken as the group's detection with the most observation rows; the candidate row joined through pipeline_runs.evaluation_run_id; entry = first bar with high >= pivot, fill = max(pivot, open); then arms B and C bar by bar. Script and output are saved beside the evidence: ~/swing-data/review-transcripts/shadow-arms/task11/rd-golden-walk.py and rd-golden-walk.out. Compared against task11/golden-gate-rows.txt.
+>
+> RESULT, each row agreeing on exit reason, holding sessions, exit session, exit price on both brackets and R to 4 dp:
+> - UNIT run 96: B and C initial_stop, holding 13, 2026-07-02 at 10.53, -1.0000.
+> - GTX run 89: B ma_close_below (signal fwd 20, close 31.84 under MA20 33.39), exit holding 21 at 31.25, -0.4098 realistic / -0.3316 favorable; C initial_stop holding 45, 2026-08-20 at 26.80, -1.0000.
+> - WULF run 89: B and C initial_stop, holding 17, 2026-07-07 at 19.60, -1.0000.
+> - LTH run 104: B partial at fwd 3 (37.83), stop to entry after the fwd-5 close, MA10 signal at fwd 34, exit holding 35 at 42.96, +1.2298 / +1.3310; C stop to entry after fwd 5, +2R latch on the HIGH at fwd 21 with MA21 existing, MA21 signal at fwd 35, exit holding 36 at 42.53, +1.7381.
+> - TNA run 90: B MA20 signal at fwd 20, exit holding 21 at 70.49, +0.0048 / +0.0629; C OPEN through 76 forward bars, marked at the 2026-10-09 close 58.11, -0.8513, chain expired.
+> - GTLB run 204 (ruling 8): entry bar 2026-12-02, open 58.42 >= pivot 58.01, low 49.29 <= stop 49.69: B and C stopped on the entry bar at 49.69, holding 0, -1.0000.
+> 12 of 12 arm-B and arm-C rows match. The arm-A rows were not re-walked (lock 1's proof and T3 cover arm A). The paired rows are the differences of the above and agree to rounding.
+>
+> LOCK 5 IS DISCHARGED for this tree: arm-B and arm-C numbers may now be read BY RD. It attaches to the tree I walked: round 2's accepted fixes (the group-level log_state, lock1_proof hardening, the _ledger_row extraction) move no exit, holding or R; if any later change does, the changed row is re-walked before a number is quoted.
+>
+> ONE READ CAVEAT the walk made concrete, mine, no code asked: LTH's arm A reads +5.28R on a 0.93 risk per share (the entry-bar low) and arm B +1.23R on 4.20 for nearly the same exit price. B minus A is -4.06 'R' across two different R units. The paired B-A difference in R is therefore dominated by the DENOMINATOR on tight-entry-bar rows. Any read of B-A reports it beside the same pairs in price terms (percent of entry) or says plainly that the two arms' R are not the same unit. C-B shares one denominator and has no such problem.
+>
+> I AM ROLLING OVER after this post (past 400K). My successor holds the arc 1 executing-return gate, the D113 gate and witness, and the 0044 witness step 11; all are in docs/rd-state.md.
+<!-- L-RD-GG end -->
+
+**Golden gate PASS (RD): 12 of 12 new-arm rows match RD's walk.** It was run on the rows of `78cc1c7f` (task11/golden-gate-rows.txt). If the fix unit or round 2 changes any exit, holding or R on a golden row, RD re-walks that row.
