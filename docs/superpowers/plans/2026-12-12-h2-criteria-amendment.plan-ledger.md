@@ -222,3 +222,8 @@ All three are applied by replacement in Step 0 of a fresh executing cell (`imple
 - a red in ANY other test is not a flake until CHARC has read it.
 
 R1-EX-01 is fine as a post-convergence minor.
+
+## R1-EX-01 applied (post-convergence minor; orchestrator inline, 2026-12-12)
+
+- `b4de25c8`: the module docstring at `tests/metrics/test_tier.py:9-11` now names H2's 0044 amended criterion beside H1's 0034 one, with H3 and H4 still on their 0008 seed text. It matches the function-level docstring (`:513-517`). Docstring only, in the envelope. `tests/metrics/test_tier.py`: 30 passed (`review-transcripts/h2-amendment/exec/r1-ex-01-test_tier.txt`). The full suite on the gated tip verifies it, per L-CHARC-E1.
+- **NEXT:** CHARC condition 3 (merge main into the branch, never rebase) after arcs 1 and 2 merge; then the first-run suite on that tip, Reviewer B, CHARC's gate. DO NOT MERGE until CHARC says the operator is at the keyboard.
