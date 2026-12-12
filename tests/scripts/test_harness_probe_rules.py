@@ -319,3 +319,40 @@ def test_indentless_frontmatter_items_are_not_bullets(tmp_path):
     # The root section has no bullets; the body's one bullet "- one" is 5 chars (the
     # frontmatter items would have added 14 + 12 under the whole-file scan).
     assert _total_row(rows)[1].endswith(": 5 (max 55,000)")
+
+
+# ============================================================================
+# Codex R2 (Reviewer A, round 2).
+#   R2-1 Major: `paths:["x"]` (no space after the colon) is a YAML scalar, not a
+#   paths key, yet read as scoped (false OK).
+#   R2-2 Minor: an unreadable rules file aborted the whole probe.
+# ============================================================================
+
+
+def test_paths_key_needs_a_separator_after_the_colon(tmp_path):
+    _root_with_gotchas(tmp_path, [])
+    _fm(tmp_path, "a.md", 'paths:["scripts/**"]')
+    _fm(tmp_path, "b.md", 'pathsx:\n  - "tests/**"')
+    assert len(_no_paths_rows(tmp_path)) == 2
+    _fm(tmp_path, "a.md", 'paths:\t["scripts/**"]')
+    _fm(tmp_path, "b.md", 'paths: ["tests/**"]')
+    assert _no_paths_rows(tmp_path) == []
+
+
+def test_an_unreadable_rules_file_is_attention_and_the_probe_carries_on(tmp_path, monkeypatch):
+    _root_with_gotchas(tmp_path, ["- a root bullet"])
+    _rule(tmp_path, "a.md", ["- one"])
+    _rule(tmp_path, "b.md", ["- two"])
+    real = Path.read_text
+
+    def flaky(self, *args, **kwargs):
+        if self.name == "a.md":
+            raise PermissionError("denied")
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", flaky)
+    rows = harness_probe._claude_md_checks(tmp_path)
+    assert ("ATTENTION", ".claude/rules/a.md: unreadable (PermissionError)") in rows
+    assert len(_rows_starting(rows, ".claude/rules/b.md")) == 1
+    assert _rows_starting(rows, "CLAUDE.md Gotchas bullets")[0][1].startswith(
+        "CLAUDE.md Gotchas bullets: 2, over 700: 0")

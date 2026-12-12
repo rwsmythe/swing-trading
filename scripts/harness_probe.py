@@ -198,7 +198,17 @@ def _claude_md_checks(root: Path) -> list[tuple[str, str]]:
     # and moving text verbatim must not by itself fire the cap.
     rules = _rules_files(root)
     for path in rules:
-        rtext = path.read_text(encoding="utf-8", errors="replace")
+        try:
+            rtext = path.read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:
+            # Unreadable or gone since the listing: name it and carry on, never
+            # abort the probe (Codex R2-2).
+            rows.append((
+                "ATTENTION",
+                f"{CLAUDE_RULES_DIR}/{_printable_ascii(path.name)}: unreadable "
+                f"({type(exc).__name__})",
+            ))
+            continue
         # Body only: an indentless frontmatter list ("- x" at column 0) is valid
         # YAML and is not a gotcha (Codex R1-3).
         rbullets = [ln for ln in _split_frontmatter(rtext)[1] if ln.startswith("- ")]
@@ -260,9 +270,12 @@ def _has_paths_frontmatter(text: str) -> bool:
     if block is None:
         return False
     for i, ln in enumerate(block):
-        if not ln.startswith("paths:"):
+        rest = ln[len("paths:"):]
+        if not ln.startswith("paths:") or (rest and rest[0] not in " \t"):
+            # Not the paths key: YAML needs whitespace or end of line after the
+            # colon, so `paths:["x"]` is a scalar (Codex R2-1).
             continue
-        inline = _strip_yaml_comment(ln[len("paths:"):])
+        inline = _strip_yaml_comment(rest)
         if inline:
             return inline.replace(" ", "") not in _YAML_EMPTY
         for item in block[i + 1:]:
