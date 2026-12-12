@@ -19,7 +19,11 @@ Do this, in order:
 1. Read docs/orchestrator-context.md end-to-end: the role and operating
    pattern, the governing strategy, the in-flight work, the binding
    conventions, the anti-patterns, and the operating processes (brief
-   drafting, paste-ready prompts, triage of return reports).
+   drafting, dispatch through docs/implementer-dispatch-recipe.md, triage of
+   return reports). Two use-time docs are NOT boot reads; each is read at its
+   trigger line inside that file: docs/review-disciplines.md (before drafting
+   a brief or QA-ing a plan or return) and docs/retention-discipline.md
+   (before a housekeeping commit).
 
 2. If your predecessor left a handoff, read the most recent one:
        (look for docs/orchestrator-handoff-*.md ; read the newest by date)

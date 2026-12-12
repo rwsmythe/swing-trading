@@ -69,3 +69,32 @@ CENSORING_SCENARIOS = (
     "stop_level_adverse",
 )
 HARNESS_VERSION = "0.1.0"
+
+# --- Shadow arms (arc 1; L-RD-R0). ADDED names only; every name above is unchanged (lock 1). ---
+# Arm C (the H2 rule): from the +2R latch, a close below the SMA of this many POST-ENTRY closes
+# exits at the next open (RD 3, 4). 21 = the period stamped on the daily-management row the rule
+# names (trail_MA_period_days_default); pinned against it by test_constants_arms.py.
+H2_TRAIL_MA_PERIOD = 21
+# The +2R latch (RD 2): open_MFE_R_to_date's intraday-high basis, `>= 2.0` as
+# compute_maturity_stage judges it.
+H2_TRAIL_LATCH_R = 2.0
+# Per-arm unpriceable reasons (lock 4, RD 11; CHARC 14: a NEW tuple -- ATTRIBUTED_EXCLUDED_REASONS
+# and the nightly funnel's vocabulary are untouched). degenerate_risk stays in the existing tuple.
+ARM_EXCLUDED_REASONS = ("no_candidate_stop", "candidate_stop_at_or_above_entry")
+# The observe step's terminal chain statuses (swing/pipeline/runner.py _OBS_TERMINAL_STATUSES;
+# pinned by test_constants_arms.py): a chain in one of these the log will NEVER extend.
+LOG_TERMINAL_STATUSES = frozenset({
+    "invalidated", "expired", "triggered_closed_at_target", "triggered_closed_at_stop",
+})
+# Depth = forward bars in the log after entry (declared limitation 3). Disjoint buckets
+# (label, lower inclusive, upper exclusive or None); their lower bounds are the primaries'
+# cumulative minimums: all (>= 0), >= 30, >= 60 (RD 10).
+DEPTH_BUCKETS = (("<30", 0, 30), ("30-59", 30, 60), (">=60", 60, None))
+# Minimum forward sessions per age bracket (the v2.2 gate's inputs; the verdict is the read's).
+AGE_BRACKETS = (0, 10, 20, 30, 40, 50, 60)
+# Normal-approximation 95% interval multiplier (declared limitation 8; deterministic, no RNG).
+CI_Z = 1.96
+# The arms run's own directory prefix (CHARC 13): disjoint from `shadow-expectancy-*`, the glob
+# every nightly-artifact reader uses, so the monitor and the runner's prune never see an arms dir
+# (pinned against the real functions by test_arms_dir_disjoint.py).
+ARMS_DIR_PREFIX = "shadow-arms-"

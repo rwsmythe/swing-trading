@@ -46,3 +46,39 @@ def write_manifest_json(manifest: dict, path: Path) -> None:
     payload.setdefault("l2_lock_preserved", True)
     text = json.dumps(payload, indent=2, sort_keys=True) + "\n"
     Path(path).write_text(_assert_ascii(text), encoding="utf-8")
+
+
+# --- Shadow arms (arc 1; plan section 7). ADDED only: the four nightly writers above are
+# unchanged (lock 1). The arms files reuse _write_csv and _assert_ascii.
+ARMS_RESULTS_HEADER = ("arm",) + RESULTS_HEADER + (
+    "stop", "risk_per_share", "holding_sessions", "forward_sessions", "depth_bucket",
+    "log_state", "mtm_r", "mtm_r_favorable", "closed_only_r", "closed_only_r_favorable",
+    "entry_bar_stop_touched", "stopped_on_entry_bar", "latched_2r_session",
+    "ma_existed_at_latch", "entry_bar_reached_1r", "entry_bar_latched_2r",
+)
+ARMS_PER_SESSION_HEADER = ("arm",) + PER_SESSION_HEADER
+ARMS_PAIRED_HEADER = (
+    "pair", "run_id", "ticker", "hypothesis", "forward_sessions", "depth_bucket", "log_state",
+    "left_terminal", "right_terminal", "left_mtm_r", "right_mtm_r", "diff_mtm_r",
+    "both_closed", "diff_closed_only_r",
+)
+
+
+def write_arms_results_csv(rows, path: Path) -> None:
+    _write_csv(ARMS_RESULTS_HEADER, rows, path)
+
+
+def write_arms_per_session_csv(rows, path: Path) -> None:
+    _write_csv(ARMS_PER_SESSION_HEADER, rows, path)
+
+
+def write_arms_paired_csv(rows, path: Path) -> None:
+    _write_csv(ARMS_PAIRED_HEADER, rows, path)
+
+
+def write_arms_summary_md(lines: list[str], path: Path) -> None:
+    write_summary_md(lines, path)
+
+
+def write_arms_manifest_json(manifest: dict, path: Path) -> None:
+    write_manifest_json(manifest, path)

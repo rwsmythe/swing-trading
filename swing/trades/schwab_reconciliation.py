@@ -696,6 +696,21 @@ def _entry_fill_vwap(fills: list[Any]) -> tuple[float | None, list[int]]:
     return vwap, [int(f.fill_id) for f in entry_fills if f.fill_id is not None]
 
 
+def _fills_trades_agree(vwap: float, entry_price: float) -> bool:
+    """D113 -- THE A-5 agreement test, the one rounding authority.
+
+    True when the entry-fill VWAP and ``trades.entry_price`` agree within the
+    display tolerance, in the Python float domain. The A-5 emitter skips a
+    trade on True; the D113 entry-price sync
+    (``swing/trades/entry_price_sync.py``) refuses "nothing to do" on True and
+    asserts True after its write. ONE function, so the two cannot disagree.
+
+    The operator is ``<=`` on purpose (R1-04): ``abs(nan - x) <= tol`` is
+    False, so a NaN VWAP keeps being EMITTED, exactly as the inline expression
+    this replaced did."""
+    return abs(vwap - float(entry_price)) <= _FILLS_TRADES_DISPLAY_TOLERANCE
+
+
 def _emit_fills_trades_consistency(
     conn: sqlite3.Connection,
     *,
@@ -723,7 +738,7 @@ def _emit_fills_trades_consistency(
         vwap, fill_ids = _entry_fill_vwap(fills)
         if vwap is None:
             continue
-        if abs(vwap - float(entry_price)) <= _FILLS_TRADES_DISPLAY_TOLERANCE:
+        if _fills_trades_agree(vwap, entry_price):
             continue
         _emit(
             conn,

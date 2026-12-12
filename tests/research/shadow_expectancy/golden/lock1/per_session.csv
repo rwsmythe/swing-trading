@@ -1,0 +1,14 @@
+ticker,hypothesis,action,qty,price,price_favorable,session
+GTX,Broad-watch baseline,exit,100.0000,33.3600,33.3600,2026-06-23
+WULF,Broad-watch baseline,exit,100.0000,24.0950,24.0950,2026-06-10
+TNA,Broad-watch baseline,exit,100.0000,67.8700,67.8700,2026-06-17
+UNIT,Broad-watch baseline,exit,100.0000,11.9200,11.9200,2026-06-17
+DINO,Broad-watch baseline,exit,100.0000,72.1850,72.1850,2026-07-06
+TVTX,Broad-watch baseline,partial,50.0000,54.1400,54.1400,2026-06-17
+TVTX,Broad-watch baseline,exit,50.0000,56.1956,56.3400,2026-07-02
+LTH,Broad-watch baseline,partial,50.0000,37.8300,37.8300,2026-06-23
+LTH,Broad-watch baseline,exit,50.0000,42.4600,42.4600,2026-07-24
+TLYS,Broad-watch baseline,exit,100.0000,4.0000,4.0000,2026-09-21
+CXW,Broad-watch baseline,partial,50.0000,33.9200,33.9200,2026-08-11
+CXW,Broad-watch baseline,exit,50.0000,32.6300,32.6300,2026-09-22
+GTLB,Broad-watch baseline,exit,100.0000,49.2900,49.2900,2026-12-11

@@ -350,15 +350,23 @@ def test_apply_tier2_resolution_legacy_default_path_no_overrides_writes_operator
         operator_reason="manual operator resolution",
     )
     # All N+1 correction rows carry the operator shape.
-    rcs = conn.execute(
-        "SELECT applied_by, correction_action FROM reconciliation_corrections "
+    every = conn.execute(
+        "SELECT applied_by, correction_action, affected_table, field_name, "
+        "correction_choice FROM reconciliation_corrections "
         "WHERE discrepancy_id = ? ORDER BY correction_id ASC",
         (seed["discrepancy_id"],),
     ).fetchall()
+    # D113 C-1 (B): splitting this ENTRY fill also writes ONE D113 sync row
+    # (trades / entry_price) beside the split's N+1 FILL rows.
+    rcs = [r[:2] for r in every if r[2] == "fills"]
+    sync = [r for r in every if (r[2], r[3]) == ("trades", "entry_price")]
+    assert len(every) == 4
     assert len(rcs) == 3  # 1 anchor (delete) + 2 inserts
     for applied_by, correction_action in rcs:
         assert applied_by == "operator"
         assert correction_action == "operator_resolved_ambiguity"
+    assert [r[:2] + (r[4],) for r in sync] == [
+        ("operator", "operator_resolved_ambiguity", "sync_entry_price")]
     # Parent discrepancy carries the operator resolved_by.
     drow = conn.execute(
         "SELECT resolved_by, resolution FROM reconciliation_discrepancies "
@@ -389,15 +397,23 @@ def test_apply_tier2_resolution_auto_redirect_triple_writes_hybrid_shape(
         resolved_by_override="auto_tier1_multi_leg",
     )
     # All N+1 correction rows carry the hybrid (auto-applied) shape.
-    rcs = conn.execute(
-        "SELECT applied_by, correction_action FROM reconciliation_corrections "
+    every = conn.execute(
+        "SELECT applied_by, correction_action, affected_table, field_name, "
+        "correction_choice FROM reconciliation_corrections "
         "WHERE discrepancy_id = ? ORDER BY correction_id ASC",
         (seed["discrepancy_id"],),
     ).fetchall()
+    # D113 C-1 (B): splitting this ENTRY fill also writes ONE D113 sync row
+    # (trades / entry_price) beside the split's N+1 FILL rows.
+    rcs = [r[:2] for r in every if r[2] == "fills"]
+    sync = [r for r in every if (r[2], r[3]) == ("trades", "entry_price")]
+    assert len(every) == 4
     assert len(rcs) == 3  # 1 anchor (delete) + 2 inserts
     for applied_by, correction_action in rcs:
         assert applied_by == "auto"
         assert correction_action == "auto_applied"
+    assert [r[:2] + (r[4],) for r in sync] == [
+        ("auto", "auto_applied", None)]
     # Parent discrepancy carries the auto resolved_by.
     drow = conn.execute(
         "SELECT resolved_by, resolution FROM reconciliation_discrepancies "
