@@ -142,3 +142,12 @@ The hold is lifted. Next unit (same cell, depth 336,073 at the round-1 gate): fi
 <!-- L-RD-PLAN end -->
 
 **Plan-stage review: BOTH CLEAR, with conditions** (CHARC two, RD one). Executing starts only after the three conditions are applied to the plan BY REPLACEMENT (a plan-only unit, then a fresh executing cell; the brief recommends `implementer-opus-high` for executing).
+
+## Plan-stage conditions applied (plan-only unit)
+
+- Plan `4d44cdf6` (379 lines; +65/-26; one commit, doc only). Cell `implementer-opus-high`, depth at return **249,702** (orchestrator-read, `cell_depth.py --agent`). No Codex round, as both directors said.
+- **CHARC 1:** Task 7 is split into 7a (`run._sim_params` and `run._results_row`, byte-neutral, `test_lock1_golden_bytes_equal` green on that commit alone) and 7b (the feature). Commit order: 1-6, 7a, 7b, 8-10.
+- **CHARC 2:** `lock1_proof.py` deletes only `<scratch>/lock1-proof-snapshot.db`. The tool asserts that name does not match `swing-pre-*.db`. The base checkout is created and removed by the runner's recorded `git worktree add --detach` and `git worktree remove`. New test `test_run_deletes_only_the_snapshot` (red by mutation).
+- **RD:** in Task 7b the -1R sensitivity is printed beside both primaries per arm, and beside the paired B-A and C-B mtm means. New test `test_ruling8_sensitivity_paired_mtm` on CXW + GTX + TNA, with the arithmetic in the plan. CXW: A +0.141091, B +0.147105, C -1.000000.
+- **Orchestrator QA:** the commit stat and the cited plan lines were checked on disk. The TNA claim was checked against `armsproto.out` line 32 (`B=ma_close_below/21`) and line 50 (`C=horizon_mtm/76`).
+- **OPEN, routed to RD (PRIMARY: RD; CHARC CC):** Task 7b item 5, `test_paired_mtm_marks_same_last_bar`, says TNA run 90's B and C are "both open, marked at the last close". That is false: B closed at holding 21. None of the 11 fixture signals has B and C both open; the prototype's C-open rows XMAX, FROG and URTY are not in the fixture. Executing does not start until RD rules.
