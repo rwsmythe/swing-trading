@@ -178,3 +178,23 @@ All three are applied by replacement in Step 0 of a fresh executing cell (`imple
 - **Pinned bytes:** re-derived independently, 886 B, sha256 `48c9e4b7...d23a2241`. A1, A2 (the stored value as bytes), A6 (the re-CREATE equals 0041's 1213 B) and A7 (every registry trigger is byte-equal at v43 and v44) PASS. The 0044 module: 32 passed.
 - **Full fast suite on the T1 tree:** 16620 passed, 13 skipped, EXIT 0 (15:56). On the T1R tree: the same counts, EXIT 0. **No red outside the file table, so CHARC condition 2 did not fire.**
 - Deviation, inside the envelope: the D29 test reads the never-amended criteria from the seeded DB (mode=ro; 3 asserted) rather than retyping them.
+
+## Executing unit 2 -- T2, T3, T4 DONE; Reviewer A round 1 CONVERGED
+
+- Same cell, depth at the gate **384,698** (orchestrator-read). Commits `8f4e9f25` (T2: H2_COHORT_CLAUSE 262 B, descriptive, no mapping entry; both docstrings by replacement; C1-C5) and `b1b89b6d` (T3: three labels in ASCII, the :64 comment corrected). Each was red first, then green.
+- swing/ paths changed: db.py, 0044, cohort_intent.py and the three granted templates. All in the envelope (checked). **C3 green: the reader and the pinned sentence agree. No STOP fired.**
+- **T4 on `b1b89b6d`:**
+  - Attempt 1 RED: 3 failed in `tests/trades/test_22a2_cohort_readers.py::test_rd_g_t10_2_a_shown_cohort_n_carries_the_marker[admit-...]`, a file OUTSIDE the file table and untouched by this arc. Evidence: `exec/t4_suite_attempt1_red.txt`. The `admit` state ran a git subprocess under a time budget and rendered `unverifiable` while the box was loaded (suites at 28-30 min). Hypothesis: load. NOT confirmed.
+  - The file passed in isolation, 83 with `-n 0`.
+  - Attempt 2, the full suite on the same head: **16625 passed, 13 skipped, EXIT 0** (`exec/t4_suite.txt`, whose first line is the head sha). Checked on disk.
+  - Under CHARC condition 2 this red is NOT a T1 red outside the file table (T1 was green). It goes to CHARC as EVIDENCE, not as a flake.
+
+| Round | Tier / banner | Verdict | Findings | `tokens used` | Cell depth at gate |
+|---|---|---|---|---|---|
+| 1 | strong (`gpt-6.1-sol` / high); `^ERROR` 0; footer 1; exit 0; 990,874 B | `NO_NEW_CRITICAL_MAJOR` (anchored 2; `NEW_` 0). The final message, READ, is complete, lists the files and ranges it read, reports no prohibited reads and no content-filter event, and labels one minor. **CONVERGED.** | R1-EX-01 minor: the module docstring at `tests/metrics/test_tier.py:9-10` is stale at v44. ACCEPTED, HELD, not applied. | 240,809 | 384,698 |
+
+- **NEXT (the successor's):**
+  1. Apply R1-EX-01 as a post-convergence minor (docstring only, in the envelope); the next suite run verifies it.
+  2. CHARC condition 3: bring the branch up to main BY MERGING main into it (never rebase; the ledger cites branch SHAs), run the full suite on that tip, then Reviewer B (its prompt names 0044, 0041, 0034, db.py and cohort_intent.py) and CHARC's gate on the same tip.
+  3. The ready report gives the tip sha, the tree sha and the suite line.
+  4. **DO NOT MERGE until CHARC says the operator is at the keyboard.**
