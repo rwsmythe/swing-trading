@@ -7,9 +7,13 @@ the head side, arm A's rows of an `--arms` run projected onto RESULTS_HEADER aga
 (brief 1.4) and its legs projected onto PER_SESSION_HEADER against `per_session.csv` (R1-4).
 
 Checkouts are the RUNNER's, never the tool's (L-CHARC-PLAN condition 2): both must already exist,
-and the tool never creates, moves or removes either one. The ONLY path it deletes is
-`<scratch>/SNAPSHOT_NAME`, the file it created. It imports nothing from `swing` (a test pins it):
-the snapshot is opened only by the harness's own `io.open_ro`, inside the child runs.
+and the tool never creates, moves or removes either one. It deletes only files it created:
+`<scratch>/SNAPSHOT_NAME` at teardown, and, when the snapshot itself fails, that file and its
+`-journal`/`-wal`/`-shm` sidecars, all four having been proven absent before the run (R2-1).
+Every path argument is resolved against the caller's cwd before any child runs (R2-2), and
+scratch and the checkouts may not overlap in either direction. It imports nothing from `swing`
+(a test pins it): the snapshot is opened only by the harness's own `io.open_ro`, inside the
+child runs.
 
 usage (from the head checkout):
     python -m research.harness.shadow_expectancy.lock1_proof --live-db <db> \\
@@ -290,7 +294,7 @@ def main(argv=None) -> int:
         _say(f"REFUSED: {exc}")
         return 2
     finally:
-        # (6) teardown: the one path this tool deletes is the snapshot it created.
+        # (6) teardown: the snapshot this run created (`snap` is set only once it exists).
         if snap is not None and snap.exists():
             snap.unlink()
             _say(f"deleted snapshot: {snap}")
