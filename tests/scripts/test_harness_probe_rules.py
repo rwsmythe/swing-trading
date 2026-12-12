@@ -438,15 +438,27 @@ def test_a_subdirectory_of_a_repo_is_not_a_work_tree_root(tmp_path):
     assert harness_probe._rules_tracking_checks(root)[0][0] == "INFO"
 
 
-def test_git_unavailable_is_info_and_never_a_crash(tmp_path, monkeypatch):
-    _rule(tmp_path, "a.md", ["- one"])
+def test_git_unavailable_on_a_git_root_is_attention_never_a_crash(tmp_path, monkeypatch):
+    """An unknown is not a pass: on a root that HAS .git, a git that cannot run
+    fires ATTENTION (the counterfactual: without .git the same root is INFO)."""
+    root = _git_root(tmp_path)
+    _rule(root, "a.md", ["- one"])
 
     def no_git(*args, **kwargs):
         raise FileNotFoundError("git")
 
     monkeypatch.setattr(harness_probe.subprocess, "run", no_git)
-    assert harness_probe._rules_tracking_checks(tmp_path) == [(
-        "INFO", ".claude/rules: git tracking not checked (FileNotFoundError)")]
+    assert harness_probe._rules_tracking_checks(root) == [(
+        "ATTENTION", ".claude/rules: git tracking unknown (FileNotFoundError)")]
+
+
+def test_a_failing_git_on_a_git_root_is_attention(tmp_path):
+    root = _git_root(tmp_path)
+    _rule(root, "a.md", ["- one"])
+    _write(root / ".git" / "HEAD", "not a ref\n")  # corrupt the repository
+    rows = harness_probe._rules_tracking_checks(root)
+    assert len(rows) == 1 and rows[0][0] == "ATTENTION", rows
+    assert rows[0][1].startswith(".claude/rules: git tracking unknown (")
 
 
 def test_every_live_rules_file_is_tracked():

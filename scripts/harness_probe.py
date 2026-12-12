@@ -374,31 +374,37 @@ def _rules_tracking_checks(root: Path) -> list[tuple[str, str]]:
     file git does not track exists in ONE checkout only -- every clone and
     worktree silently lacks it. An untracked file -> one ATTENTION row each; all
     tracked -> one OK row. No rules files -> no row. "Tracked" means in git's
-    index (`git ls-files`). The check runs only when root IS the top of a git
-    work tree; otherwise, or when git cannot run, a single INFO row says it was
-    not checked -- never a crash.
+    index (`git ls-files`). A root with no `.git` entry is not a git work-tree
+    root and gets a single INFO row (the question does not apply); on a root
+    that HAS one, any failure to answer it (git missing, a timeout, a non-zero
+    exit, a top level that is not root) is a single ATTENTION row, because an
+    unknown is not a pass -- never a crash.
     """
     rules = _rules_files(root)
     if not rules:
         return []
-    not_checked = f"{CLAUDE_RULES_DIR}: git tracking not checked"
+    if not (root / ".git").exists():
+        return [("INFO", f"{CLAUDE_RULES_DIR}: git tracking not checked "
+                         "(root is not a git work-tree root)")]
+    unknown = f"{CLAUDE_RULES_DIR}: git tracking unknown"
     try:
         top = subprocess.run(
             ["git", "-C", str(root), "rev-parse", "--show-toplevel"],
             capture_output=True, timeout=GIT_TIMEOUT_SECONDS,
         )
         top_dir = top.stdout.decode("utf-8", errors="replace").strip()
-        if top.returncode != 0 or not top_dir or not os.path.samefile(top_dir, root):
-            return [("INFO", f"{not_checked} (root is not a git work-tree root)")]
+        if top.returncode != 0 or not top_dir:
+            return [("ATTENTION", f"{unknown} (git rev-parse exit {top.returncode})")]
+        if not os.path.samefile(top_dir, root):
+            return [("ATTENTION", f"{unknown} (root is not the top of its git work tree)")]
         listed = subprocess.run(
             ["git", "-C", str(root), "ls-files", "-z", "--", CLAUDE_RULES_DIR],
             capture_output=True, timeout=GIT_TIMEOUT_SECONDS,
         )
     except (OSError, subprocess.SubprocessError) as exc:
-        return [("INFO", f"{not_checked} ({type(exc).__name__})")]
+        return [("ATTENTION", f"{unknown} ({type(exc).__name__})")]
     if listed.returncode != 0:
-        return [("ATTENTION", f"{CLAUDE_RULES_DIR}: git ls-files failed "
-                              f"(exit {listed.returncode}) -- tracking unknown")]
+        return [("ATTENTION", f"{unknown} (git ls-files exit {listed.returncode})")]
     tracked = {
         os.path.normcase(p)
         for p in listed.stdout.decode("utf-8", errors="replace").split("\0") if p
