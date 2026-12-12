@@ -5,7 +5,7 @@ paths:
   - "swing/cli.py"
   - "swing/web/routes/schwab.py"
   - "swing/web/view_models/schwab.py"
-  - "swing/web/templates/**"
+  - "swing/web/templates/schwab*"
   - "swing/web/app.py"
   - "swing/trades/**"
   - "swing/journal/**"
