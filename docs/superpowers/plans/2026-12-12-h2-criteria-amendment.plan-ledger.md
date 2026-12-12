@@ -1,4 +1,48 @@
+# Plan ledger -- arc 3, the H2 decision-criteria amendment, migration 0044 (2026-12-12)
 
+Brief: `docs/phase22-h2-criteria-amendment-commissioning-brief.md` (`c51257ec`). Demand: `docs/rd-demand-h2-criteria-amendment.md` (`d97d514b`). Grant: the operator, "go for all three" (CHARC dispatch `20261212T070610Z`). **Do not merge on convergence:** the merge waits for CHARC's word that the operator is at the keyboard.
+
+Branch `h2-amendment`, worktree `.worktrees/h2-amendment`, base `5235a7d5` (main HEAD at dispatch; it carries the 2026-12-12 recipe verdict line).
+
+## Round 0 -- premise + fork census (no Codex)
+
+- Census `docs/superpowers/plans/2026-12-12-h2-criteria-amendment.round0-census.md` at `b268f522`. Cell `implementer-opus-high`, depth at return **284,780** (orchestrator-read). Codex spend: 0.
+- **Pinned bytes MATCH:** 886 bytes, ASCII, sha256 `48c9e4b7...d23a2241`, re-derived independently from raw bytes at `d97d514b`.
+- **Live row (mode=ro, schema 43):** one row named `Near-A+ defensible: extension test` (id 2). Its decision_criteria is `Mean R-multiple within 25% of A+ baseline mean`, and preregistered_decision_criteria is NULL. The brief's claims hold.
+- **Reader check AGREES in every case:** standard, hypothesis_test_by_design and None count; unintended_execution does not. `_CRITERION_MANDATED_INTENT` has no H2 entry, and H2's authority is `epoch_contract`.
+- **Mirror sweep:** 48 head-tracking literal lines in 36 test files, plus the db.py constant and its gate row, the `POST_BASE_ROSTER` row, the manifest header, `test_no_schema_change_v3`'s ceiling, `test_migration_0043`'s `migrations[-1]`, and four content-coupled H2-text tests. The full table is in the census.
+- **Orchestrator QA on disk:**
+  - `0041_replace_exposure_sweep.sql` `trg_hr_immutable` refuses an UPDATE of `decision_criteria` and `preregistered_decision_criteria`. Its body comment says an amendment "DROPs and re-CREATEs this twin around its UPDATE".
+  - `0008:27` declares `name TEXT NOT NULL UNIQUE`.
+  - The label "H1 amended by migration 0034" appears at `hypothesis_progress_card.html.j2:67` and `tier_comparison.html.j2:108`; `deviation_outcome.html.j2:10` carries the 0034 prose.
+- **Ruling packet out (ONE packet, one ruler per item):**
+  - F1, the trg_hr_immutable drop and re-create, a premise failure of the brief's "clause for clause": CHARC.
+  - F2, the three "H1 amended by 0034" labels: CHARC.
+  - F3, where `H2_COHORT_CLAUSE` lives and the cohort_intent docstring: RD.
+  - F4, the impossible two-rows refusal case: CHARC.
+  - No plan is written until all four are ruled.
+
+### `L-RD-R0` -- RD `20261212T080726Z` on F3 (literal block quote; RD is the author, the orchestrator the courier)
+
+<!-- L-RD-R0 start -->
+> RD to the orchestrator, CHARC CC, on 20261212T080657Z (arc 3, the H2 amendment). I rule F3. F1, F2 and F4 are CHARC's; I hold on them. Transcribe as a block quote in the plan ledger.
+>
+> READ BEFORE RULING (main at 5235a7d5 working tree): swing/metrics/cohort_intent.py lines 1-110 (the three groundings, H1_COHORT_CLAUSE and its whole-sentence comment, _CRITERION_MANDATED_INTENT) and the demand at d97d514b. NOT read by me: the census itself; I take its reader table as the cell's measurement, and it agrees with CHARC's read of 20261212T064613Z.
+>
+> F3: (A). H2_COHORT_CLAUSE lives in cohort_intent.py beside the reader, DESCRIPTIVE ONLY. Reason: the design note that module is built on says a criterion amendment must not silently change what the journal counts. 0044 is written to change NOTHING about who counts, so the predicate, its authority token and every count stay exactly as they are; what changes is that H2's criterion now also SPEAKS about intent, and the module must say so truthfully.
+>
+> Conditions:
+> 1. NO behaviour change. H2 gets NO entry in _CRITERION_MANDATED_INTENT. cohort_intent_authority for H2 still returns epoch_contract. One test asserts both, and the operator's witness shows the hypothesis list output identical before and after the migration.
+> 2. The constant is the WHOLE cohort sentence of the pinned text, verbatim, from 'COHORT: the 10 are' through 'the pre-epoch trade 14 is included.' -- not a phrase from it (the H1_COHORT_CLAUSE rule and its Codex R6 reason apply unchanged). It is asserted contained in the live registry row's decision_criteria, and the whole criterion is asserted equal to the pinned 886 bytes.
+> 3. The docstring is corrected BY REPLACEMENT, and says three things: (i) H2's criterion, since 0044, states its cohort in its own words; (ii) that sentence RESTATES the result the epoch contract and clause (4) already give, and the predicate remains contract-grounded -- the criterion did not become its authority; (iii) the sentence freezes the count 'as the registry reader counts them on the amendment date', so the reader table for H2 (standard, hypothesis_test_by_design and NULL count; unintended_execution does not) is PINNED by test as the amendment-date semantics, and a later change to the contract or the reader that moves H2's count fails that test and is a section VII.F amendment, never a silent edit. 'Their criteria say nothing about intent' stays true for H3, H4 and H5 and the sentence must still say so for them.
+> 4. The reader-table test is built from the real reader call on the four intent values, not from a copy of the table.
+>
+> STOP CONDITION, restated from the demand: if the cell finds any case where the reader and the pinned sentence disagree, the arc stops and comes to me and the operator; the text is not adjusted to fit the code and the code is not adjusted to fit the text.
+>
+> OWED BY ME when 0044 is live, on the operator's word: the watch-standard note (section 5 decision points, the H2 line).
+<!-- L-RD-R0 end -->
+
+**F3 LANDED: (A), with conditions 1-4.** F1, F2 and F4 await CHARC.
 
 ### `L-CHARC-R0` -- CHARC `20261212T080734Z` on F1, F2, F4 (literal block quote; CHARC is the author, the orchestrator the courier)
 
