@@ -198,3 +198,19 @@ The hold is lifted. Next unit (same cell, depth 336,073 at the round-1 gate): fi
 <!-- L-RD-Q1b end -->
 
 **L-RD-Q1 item 2 is SUPERSEDED by L-RD-Q1b: SSL run 100, option (a).** L-RD-Q1 items 1 and 3 stand. L-RD-Q1 is kept literal above as the record.
+
+## Executing unit 1 (resumed) -- Step 0 + Tasks 1-7b DONE
+
+- Commits `6d5ee2b2` (Step 0: L-RD-Q1 item 1 + L-RD-Q1b) .. `db33d178` (Task 7b), 11 in all; worktree clean; `git diff --name-only 8eeed659..HEAD -- swing/` = 0 paths. Cell depth at return **391,672** (orchestrator-read). Unit 2 goes to a FRESH cell, since this one would cross ~600K inside its own review round.
+- **Task 2 lock-1 live proof, checked on disk:** `review-transcripts/shadow-arms/lock1-task2/transcript.txt` line 20 reads `RESULT: ALL EQUAL`. The four files (results.csv, per_session.csv, summary.md, manifest.json) have equal sha256 base vs head, on a 3.1 GB snapshot (deleted). The base worktree was made and removed by recorded commands.
+- Task 7a, and `6517c757`: golden green on each commit alone. Golden red was proven by mutation (`PARTIAL_PCT` 0.6).
+- **SSL run 100 (L-RD-Q1b):** the production re-check passed (expired, 20 forward bars, last bar 2026-10-16; B and C both `open_at_horizon` on production ARM_B / ARM_C). C-B is DERIVED in the test and equals +0.484211. The depth fact is in the docstring. TNA C-B is -0.856155.
+- **Deviations and notes the cell reported (each goes into the Reviewer A prompt):**
+  1. `6517c757`, OUTSIDE the plan's order: `_signal_groups` extracted from `run_harness` (byte-neutral, golden green alone), so that `arms.py` does not copy the grouping (CHARC 15's letter names "group"). FYI to CHARC.
+  2. Task 6 item 3: the one-tick-below-fill twin is `degenerate_risk` under the production ADR floor, not "priced" as the plan said. The test asserts degenerate_risk, and asserts "priced" with the floor disabled. It still discriminates `>=` from `>`.
+  3. Task 5 item 6 (DINO): the plan's "even where the close is below that SMA" clause is VACUOUS on the real row (every close sits above the running mean). The real-row assertions are kept, plus one named perturbation (forward session 16's close below the mean) that alone fails a partial-window-MA mutant. In item 5, the exact-at-MA close is found by search on LTH forward session 35.
+  4. The golden files depend on `core.autocrlf=true`: the harness writes CRLF on Windows, so a Windows checkout with autocrlf off reads DIFFER. The live lock1_proof compares two fresh runs and is unaffected. Declared limitation.
+  5. The fixture registry mirrors the live statuses (`REGISTRY_STATUS`, status-only UPDATEs, which `trg_hr_immutable` allows). Without that, the matcher attributes 6 of 10 signals to the wrong hypothesis.
+  6. GTLB `initial_stop`/7 and TLYS `initial_stop`/11 are pinned from production; they agree with live nightly realistic_r -1.0.
+  7. `arms._ledger_rows` restates `run_harness`'s 4-line per_session leg expression with an arm column. It is not extracted, and lock 1 covers results rows only. Flagged for Reviewer A.
+- Evidence: `review-transcripts/shadow-arms/exec/`.
