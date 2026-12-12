@@ -1205,3 +1205,7 @@ The Claude memory system has these durable entries relevant to this project:
 
 If you make a meaningful process discovery worth carrying across sessions, save it as a memory entry AND update this file's "Lessons captured" section.
 
+**[block 18, added by commit B] source: orchestrator-context.md at 602cd45b line 271 (line 167 at 647b3bcb+) -- Cell selection (rubric), superseded. Owner: docs/implementer-dispatch-recipe.md section 2A.**
+
+**Cell selection (rubric):** select by TASK (reasoning-density / scope / leverage / risk), NOT by phase. Floor `sonnet-med`, ceiling `opus-max`; **no `low`/`haiku` implementer cells** (even mechanical implementer work carries the TDD+Codex+return load; this codebase's gotcha density makes a too-weak implementer net-negative — rework > savings; trivial-enough-for-`low` work is done inline, not dispatched). `opus-max` = break-glass irreversible / measurement-chain.
+
