@@ -2,7 +2,7 @@
 
 > **Filename note (2026-05-01):** this file is named `phase3e-todo.md` for historical reasons (it was created at the end of the Phase 3d walkthrough as the Phase 3e backlog). It has since accumulated cross-phase items (Phase 4 / 4.5 / 6-9 + standalone bundles + Tier-3 deferrals + research-branch followups). The filename is preserved to keep ~46 cross-references in shipped briefs valid; the canonical title is "Cross-Phase Operational Backlog." Not a commitment, just a trackable list.
 
-> **Archive companion (2026-05-05):** SHIPPED + closed entries previously inline have moved to `docs/phase3e-todo-archive.md`. Fresh-orchestrator bootstrap reads only this active file; grep the archive on demand for historical context (commit hashes, prior dispatches). Retention discipline + archive-split trigger are documented in `docs/orchestrator-context.md` §"Maintenance: retention discipline."
+> **Archive companion (2026-05-05):** SHIPPED + closed entries previously inline have moved to `docs/phase3e-todo-archive.md`. Fresh-orchestrator bootstrap reads only this active file; grep the archive on demand for historical context (commit hashes, prior dispatches). Retention discipline + archive-split trigger are documented in `docs/retention-discipline.md`.
 
 > **Archive companion (2026-05-18 Phase 12.5 #3 T-3.2 split):** Additional SHIPPED entries dated 2026-05-12 and earlier moved to [`docs/phase3e-todo-archive.md`](docs/phase3e-todo-archive.md) (boundary 2026-05-12 inclusive; SHIPPED-only predicate). 23 sections moved this pass; archive doc gained an "Appended Phase 12.5 #3 archive-split" appendix at its end. Grep both files for full history.
 
