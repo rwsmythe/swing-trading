@@ -35,6 +35,16 @@ turn resends the whole session. Read exactly:
    move on `main`), so never read the recipe from under `.worktrees/`;
 3. the `## Invariants` and `## Gotchas` sections of `CLAUDE.md`, and no other part
    of it. Do not read `docs/orchestrator-context.md`.
+4. the path-scoped rules files. Before editing or reviewing a file, Read the rules
+   file that the `## Gotchas` index in `CLAUDE.md` lists for its tree; a cell does
+   this for every path in its envelope before its first edit. Codex never loads
+   `.claude/rules/` by itself, so this is the only way those gotchas reach you. Your
+   brief lists the ones for your envelope; the full set (the index gives each one's
+   trees) is `.claude/rules/market-data.md`, `.claude/rules/web-htmx.md`,
+   `.claude/rules/sqlite-migrations.md`, `.claude/rules/finviz.md`,
+   `.claude/rules/schwab.md`, `.claude/rules/reconciliation.md`,
+   `.claude/rules/patterns.md`, `.claude/rules/research-parity.md` and
+   `.claude/rules/test-discipline.md`.
 
 Your brief names the documents that bind your package and which of them wins;
 all of them win over your own judgment of what the product should do. **Where

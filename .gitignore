@@ -43,6 +43,11 @@ reference/images/
 !.claude/agents/
 .claude/agents/*
 !.claude/agents/*.md
+# The path-scoped rules files (the boot-weight rider, 2026-12-12) are tracked so every
+# worktree cut from main carries them; same negation shape as agents/ above.
+!.claude/rules/
+.claude/rules/*
+!.claude/rules/*.md
 # The comms unread-hook wiring is tracked (committed so every checkout gets the
 # UserPromptSubmit hook); same negation shape as the agents/ exception above.
 !.claude/settings.json
