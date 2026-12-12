@@ -252,6 +252,69 @@ def test_d_dry_r_the_dry_run_prints_realized_r_and_the_cohort(cli) -> None:
             "entry_intent=hypothesis_test_by_design") in result.output
 
 
+_ZERO_RISK = ("undefined (risk per share is zero: the basis 12.0 equals "
+              "initial_stop 12.0)")
+
+
+@pytest.mark.parametrize(
+    ("typed", "fill_price", "zero_shares", "typed_line", "position_line"),
+    [
+        (13.00, 12.00, False,
+         "realized R (typed basis 13.00): 2.0000",
+         f"realized R (position basis 12.00): {_ZERO_RISK}"),
+        (12.00, 12.305, False,
+         f"realized R (typed basis 12.00): {_ZERO_RISK}",
+         "realized R (position basis 12.305): 8.8361"),
+        (13.00, 12.305, True,
+         "realized R (typed basis 13.00): undefined (initial_shares is 0)",
+         "realized R (position basis 12.305): undefined "
+         "(initial_shares is 0)"),
+    ],
+    ids=["position-basis-zero-risk", "typed-basis-zero-risk",
+         "zero-initial-shares"],
+)
+def test_r1_01_an_undefined_realized_r_prints_with_its_reason(
+    cli, typed: float, fill_price: float, zero_shares: bool,
+    typed_line: str, position_line: str,
+) -> None:
+    """R1-01 (executing round 1): ``_share_weighted_realized_r`` returns
+    ``None`` when the basis equals ``initial_stop`` (zero risk per share) or
+    ``initial_shares`` is 0. On EITHER basis the dry run prints that R as
+    undefined WITH ITS REASON and the preview continues -- never a traceback,
+    never a fabricated number. Pre-fix: ``TypeError`` (``None`` under
+    ``:.4f``), the preview cut off before the cohort, the findings and the
+    apply command."""
+    runner, cfg, db_path = cli
+    conn = _open(db_path)
+    try:
+        trade_id, _ = seed_trade(
+            conn, ticker="ZR", entry_price=typed,
+            fills=[("entry", 15.0, fill_price, "2026-05-19T14:00:00"),
+                   ("exit", 15.0, 15.00, "2026-05-25T14:00:00")],
+            initial_stop=12.00, state="closed", entry_date="2026-05-19",
+            hypothesis_label="H-alpha",
+            entry_intent="hypothesis_test_by_design",
+        )
+        if zero_shares:
+            conn.execute("UPDATE trades SET initial_shares = 0 WHERE id = ?",
+                         (trade_id,))
+            conn.commit()
+        run_recon(conn)
+    finally:
+        conn.close()
+    result = _sync(runner, cfg, trade_id, "--dry-run")
+    assert result.exception is None, repr(result.exception)
+    assert result.exit_code == 0, result.output
+    lines = [line.strip() for line in result.output.splitlines()]
+    assert typed_line in lines, result.output
+    assert position_line in lines, result.output
+    assert ("cohort label: hypothesis_label=H-alpha "
+            "entry_intent=hypothesis_test_by_design") in lines
+    assert any(line.startswith("candidates (newest first):") for line in lines)
+    assert any(line.startswith("apply with: swing journal sync-entry-price")
+               for line in lines), result.output
+
+
 # ---------------------------------------------------------------------------
 # The apply
 # ---------------------------------------------------------------------------

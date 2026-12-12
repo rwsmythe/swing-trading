@@ -3737,6 +3737,15 @@ def _fmt_basis(value: float) -> str:
     return two if float(two) == value else repr(value)
 
 
+def _fmt_realized_r(value: float | None, undefined_reason: str | None) -> str:
+    """A realized R at 4 dp, or -- where the formula returned ``None`` --
+    ``undefined (<reason>)`` (R1-01): never a traceback, never a number the
+    formula did not produce."""
+    if value is None:
+        return f"undefined ({undefined_reason})"
+    return f"{value:.4f}"
+
+
 def _echo_entry_price_sync_view(view, anchor_id: int | None) -> None:
     """The D113 dry run (ASCII only: cp1252 stdout)."""
     from swing.trades.entry import ascii_safe
@@ -3759,9 +3768,11 @@ def _echo_entry_price_sync_view(view, anchor_id: int | None) -> None:
     if view.has_exit_fills:
         old = "typed" if view.prior_sync_head is None else "prior"
         line(f"  realized R ({old} basis {_fmt_basis(view.pre)}): "
-             f"{view.realized_R_old:.4f}")
+             + _fmt_realized_r(view.realized_R_old,
+                               view.realized_R_old_undefined_reason))
         line(f"  realized R (position basis {_fmt_basis(view.stored)}): "
-             f"{view.realized_R_new:.4f}")
+             + _fmt_realized_r(view.realized_R_new,
+                               view.realized_R_new_undefined_reason))
         line(f"  cohort label: hypothesis_label={view.hypothesis_label} "
              f"entry_intent={view.entry_intent}")
     line("  review_log rows that would be superseded: "

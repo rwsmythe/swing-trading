@@ -349,6 +349,47 @@ def test_d_dry_r_view_realized_r_on_both_bases_and_the_cohort_label(
         "H-alpha", "hypothesis_test_by_design")
 
 
+_ZERO_RISK_REASON = ("risk per share is zero: the basis 12.0 equals "
+                     "initial_stop 12.0")
+
+
+@pytest.mark.parametrize(
+    ("typed", "fill_price", "zero_shares", "old", "new"),
+    [
+        (13.00, 12.305, False, (2.0, None), (8.836065573770501, None)),
+        (13.00, 12.00, False, (2.0, None), (None, _ZERO_RISK_REASON)),
+        (12.00, 12.305, False, (None, _ZERO_RISK_REASON),
+         (8.836065573770501, None)),
+        (13.00, 12.305, True, (None, "initial_shares is 0"),
+         (None, "initial_shares is 0")),
+    ],
+    ids=["both-defined", "position-basis-zero-risk", "typed-basis-zero-risk",
+         "zero-initial-shares"],
+)
+def test_r1_01_view_an_undefined_realized_r_carries_its_reason(
+    conn: sqlite3.Connection, typed: float, fill_price: float,
+    zero_shares: bool, old: tuple, new: tuple,
+) -> None:
+    """R1-01 (view half): where ``_share_weighted_realized_r`` returns
+    ``None`` on a basis (zero risk per share, or ``initial_shares`` 0), the
+    view keeps the R ``None`` -- never a fabricated number -- and carries the
+    reason the dry run prints; a defined R carries no reason."""
+    trade_id, _ = seed_trade(
+        conn, ticker="ZR", entry_price=typed,
+        fills=[("entry", 15.0, fill_price, "2026-05-19T14:00:00"),
+               ("exit", 15.0, 15.00, "2026-05-25T14:00:00")],
+        initial_stop=12.00, state="closed", entry_date="2026-05-19",
+    )
+    if zero_shares:
+        conn.execute("UPDATE trades SET initial_shares = 0 WHERE id = ?",
+                     (trade_id,))
+        conn.commit()
+    v = _view(conn, trade_id)
+    assert v.has_exit_fills is True
+    assert (v.realized_R_old, v.realized_R_old_undefined_reason) == old
+    assert (v.realized_R_new, v.realized_R_new_undefined_reason) == new
+
+
 def test_d_rd2_fig_view_trade30_figures(conn: sqlite3.Connection) -> None:
     """D-RD2-FIG (view half): risk/share, +1R and +2R on both bases; RD-2's
     figures 38.20 / 278.90 / 317.10 at 2 dp."""

@@ -146,6 +146,11 @@ class EntryPriceSyncView:
     has_exit_fills: bool
     realized_R_old: float | None  # noqa: N815 -- the R-column spelling
     realized_R_new: float | None  # noqa: N815 -- the R-column spelling
+    # R1-01: why a realized R is undefined on a trade WITH exit fills (the
+    # formula's two ill-defined cases); ``None`` when the R is defined or the
+    # trade has no exit fill. The R itself stays ``None``: never fabricated.
+    realized_R_old_undefined_reason: str | None  # noqa: N815
+    realized_R_new_undefined_reason: str | None  # noqa: N815
     hypothesis_label: str | None
     entry_intent: str | None
     review_log_ids: tuple[int, ...]
@@ -401,6 +406,21 @@ def _gate_refusal(conn: sqlite3.Connection, state: _SyncState,
     return None
 
 
+def _realized_r_undefined_reason(*, basis: float, stop: float,
+                                 initial_shares: int) -> str:
+    """Why ``swing.data.repos.trades._share_weighted_realized_r`` returned
+    ``None`` on ``basis``: its two ill-defined cases (zero risk per share,
+    zero ``initial_shares``), each named. R1-01: the dry run prints this in
+    place of a number -- never a traceback, never a fabricated R."""
+    reasons = []
+    if basis - stop == 0:  # the formula's own test: risk_per_share == 0
+        reasons.append(f"risk per share is zero: the basis {basis!r} equals "
+                       f"initial_stop {stop!r}")
+    if initial_shares == 0:
+        reasons.append("initial_shares is 0")
+    return "; ".join(reasons) or "the share-weighted R formula returned None"
+
+
 def compute_entry_price_sync_view(
     conn: sqlite3.Connection, *, trade_id: int,
 ) -> EntryPriceSyncView:
@@ -426,14 +446,21 @@ def compute_entry_price_sync_view(
     exits = [(float(f.price), float(f.quantity))
              for f in state.fills if f.action != "entry"]
 
-    def realized(basis: float) -> float | None:
+    def realized(basis: float) -> tuple[float | None, str | None]:
+        """(R, why it is undefined): ``(None, None)`` with no exit fill."""
         if not exits:
-            return None
-        return _share_weighted_realized_r(
+            return None, None
+        value = _share_weighted_realized_r(
             entry_price=basis, initial_stop=stop,
             initial_shares=t.initial_shares, fills=exits,
         )
+        if value is not None:
+            return value, None
+        return None, _realized_r_undefined_reason(
+            basis=basis, stop=stop, initial_shares=t.initial_shares)
 
+    r_old, r_old_why = realized(pre)
+    r_new, r_new_why = realized(stored)
     answered, left_open = _classify_answered(
         _divergence_rows(conn, trade_id), fill_ids=state.fill_ids,
         stored=stored,
@@ -464,8 +491,10 @@ def compute_entry_price_sync_view(
         plus2r_old=pre + 2 * (pre - stop),
         plus2r_new=stored + 2 * (stored - stop),
         has_exit_fills=bool(exits),
-        realized_R_old=realized(pre),
-        realized_R_new=realized(stored),
+        realized_R_old=r_old,
+        realized_R_new=r_new,
+        realized_R_old_undefined_reason=r_old_why,
+        realized_R_new_undefined_reason=r_new_why,
         hypothesis_label=t.hypothesis_label,
         entry_intent=t.entry_intent,
         review_log_ids=_review_log_ids_a_sync_supersedes(conn, trade_id),
