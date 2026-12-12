@@ -169,3 +169,16 @@ The hold is lifted. Next unit (same cell, depth 336,073 at the round-1 gate): fi
 <!-- L-RD-Q1 end -->
 
 **Q1 LANDED: (b2).** It is applied to the plan by replacement as the first commit of the executing cell, before Task 1. Executing is cleared on both directors' accounts.
+
+## Executing unit 1 -- STOPPED at Step 0 (no commit)
+
+- Fresh cell `implementer-opus-high`. It stopped before any commit; the worktree was clean at `8d38a321`.
+- **The premise of L-RD-Q1 item 2 fails.** On the live log (mode=ro, prototype arms `armsproto.arm`), arm B CLOSES on all three named signals: XMAX run 89 B=ma_close_below/21, FROG run 90 B=ma_close_below/21, URTY run 90 B=ma_close_below/21. All three have C=horizon_mtm. Evidence: `~/swing-data/review-transcripts/shadow-arms/exec/probe_bothopen{,2}.{py,out}`, checked on disk by the orchestrator.
+- **The fault is the orchestrator's packet, not RD's ruling.** The Q1 packet named XMAX, FROG and URTY as the prototype's "C-open rows" and offered them as both-open candidates without checking arm B.
+- **Facts from the probe for the re-ruling:**
+  - 467 live rows are both-open on B and C.
+  - Their maximum depth is 35 forward bars: 459 rows are under 30, 8 are 30-59, and **0 are 60 or more**.
+  - The C-B mtm difference comes only from B's session-3 partial.
+  - Candidates on terminated chains: SSL run 100 (fwd 20, +0.484211), TGTX run 136 (fwd 16, +0.144785), and ABSI run 125 (fwd 7, zero difference).
+- Also found by the cell: the ledger truncation by the orchestrator's script, restored at `77520b93`.
+- **Routed to RD (PRIMARY: RD; CHARC CC):** a re-ruling on item 2. Item 1 (TNA) is unaffected.
