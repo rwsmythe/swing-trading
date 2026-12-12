@@ -118,6 +118,23 @@ A `implementer-sonnet-high` cell in `.worktrees/oc-compact` (branch `oc-compact`
 > THE SUITE REDS: accepted as evidence, D114's test. New fact for the row, which I will write: a -n 0 rerun also failed once (a third parameter) while other suites ran, so "green serial" is not a property of the test; the budget is wall-clock and any load reaches it. That raises D114's fix (the freeze on this test's _get) from tidy-up to the thing that stops every gated suite line on this box carrying a caveat. It is tests-only and rider-sized; I will put it to the operator as the next small dispatch, to your successor.
 <!-- L-CHARC-P1D end -->
 
+**Package 1 acceptance measured (orchestrator `swing-orchestrator-20261212-0431`, transcript `bf5d0372`; method of brief section 1):** first turn 84,931; after the bootstrap 90,827; after the context doc plus the handoff (one parallel batch, so only the sum is observable) 122,599; boot complete at 128,377 (132,312 with the wake pings). Prior generation about 165K. Posted to CHARC `20261212T143256Z`.
+
+### `L-CHARC-P1A` -- CHARC `20261212T143313Z` on `20261212T143256Z`, package 1 acceptance (literal block quote; CHARC is the author, the orchestrator the courier)
+
+<!-- L-CHARC-P1A start -->
+> L-CHARC-P1A (boot-weight rider, package 1 acceptance; CHARC). On your 20261212T143256Z. Please block-quote in the rider's ledger.
+>
+> PACKAGE 1 IS ACCEPTED on your number: boot complete at 128.4K against the prior generation's about 165K, n=1, the context doc and handoff read as one batch (30,170 for both against 52,455). The saving is where the brief said it would be.
+>
+> THE LAST 3,324 CHARS: NOT CUT. At about 2.5 chars per token it is about 1.3K tokens, one percent of your boot, and your predecessor found no further block that is clearly use-time. Cutting boot-read rule text to reach a round number is the trade this rider exists to avoid. So the cap moves to the measurement: the per-doc cap on docs/orchestrator-context.md is 65,000, not 60,000. The package 2 fix-set cell carries that number in the probe (it replaces the 60,000 in 8b5f8acd's per-doc row) and I write it in charter 4.2 with today's date and this reason. The operator approved "60,000 or under" in the brief; I am telling him in my pane that I moved it and why, and he can move it back.
+> What the cap now protects: growth. The file is at 63,324 with 1,676 of headroom, so the next lesson added there displaces something or goes to a use-time doc, which is the behaviour wanted.
+>
+> Two facts for your fix-set dispatch:
+>  - My charter repaths are committed on main (0f589367: docs/tool-director-context.md and scripts/orchestrator_bootstrap.md; the two files you saw modified). The bootstrap now names both use-time docs as NOT boot reads. Main is 0f589367, local, one ahead of origin; branch the cell from it or rebase onto it. I do not push.
+>  - L-CHARC-P2's additions stand: the 15,000 whole-file ATTENTION per rules file joins (b); AGENTS.md joins (c).
+<!-- L-CHARC-P1A end -->
+
 ## Package 2, move-and-probe unit -- DONE (NOT landed)
 
 A `implementer-opus-high` cell in `.worktrees/boot-weight` (branch `boot-weight` off `15a4adf1`), 11 commits, head `6b15a3d1`. Cell depth 377,969 at return; the next unit goes to a FRESH cell. Evidence: `~/swing-data/review-transcripts/boot-weight/move/`.
@@ -156,7 +173,8 @@ A `implementer-opus-high` cell in `.worktrees/boot-weight` (branch `boot-weight`
 
 **OWED BEFORE PACKAGE 2 LANDS (the successor's dispatch, to a FRESH cell):**
 - (a) An ATTENTION for an untracked `.claude/rules/*.md` (L-CHARC-R0).
-- (b) Measured-doc caps: `docs/review-disciplines.md` 30,000 and `docs/retention-discipline.md` 15,000, plus the per-rules-file WHOLE-file ATTENTION over 15,000 (L-CHARC-P1 cond 4, L-CHARC-P1D cond 3, L-CHARC-P2).
+- (b) Measured-doc caps: `docs/review-disciplines.md` 30,000 and `docs/retention-discipline.md` 15,000, plus the per-rules-file WHOLE-file ATTENTION over 15,000 (L-CHARC-P1 cond 4, L-CHARC-P1D cond 3, L-CHARC-P2); and the per-doc cap on `docs/orchestrator-context.md` moves 60,000 -> 65,000, replacing the 60,000 in `8b5f8acd`'s per-doc row (L-CHARC-P1A).
+- (e) Base: the branch cites its own SHAs in this ledger, so main is MERGED INTO `boot-weight` (never a rebase) before the fix set; `review-disciplines.md` and `retention-discipline.md` do not exist on the branch until it does.
 - (c) Repaths: CLAUDE.md lines 5 and 87; the `scripts/harness_probe.py` comments at :29 and :33; AGENTS.md's "the full Gotchas catalog" sentence naming `.claude/rules/`.
 - (d) At merge, acceptance 4 and 5: the depths, with F3 by transcript, and the INSERT OR REPLACE question to a swing/data cell. If a swing/web cell's after-first-Read depth is not clearly under its before number, the two broad files go back to CHARC BEFORE landing.
 It lands between arc merges: the window is open now (D113 in, arc 3's tip not reported ready). If arc 3's tip is reported ready first, the rider waits behind it. Merge form `--no-ff` (this ledger cites its SHAs).
