@@ -41,7 +41,9 @@ def pytest_collection(session) -> None:
 
 
 def pytest_sessionfinish(session, exitstatus) -> None:
-    """The child's session is over; what follows is interpreter exit."""
+    """The child's ``pytest_sessionfinish`` hook ran. After it: the rest of
+    pytest's shutdown (other sessionfinish hooks, terminal reporting,
+    unconfigure), then interpreter exit."""
     write_stamp("sessionfinish")
 
 

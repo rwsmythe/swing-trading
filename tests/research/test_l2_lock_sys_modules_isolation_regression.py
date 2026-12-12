@@ -184,13 +184,11 @@ def test_research_l2lock_del_does_not_break_web_route_exception_identity(tmp_pat
     )
 
 
-# A child that cannot finish: it prints and flushes a sentinel, THEN writes
-# its interpreter-start stamp, then sleeps. So a written stamp proves the
-# sentinel is in the captured stdout, and ``sessionfinish`` can never be
-# written, however the parent and the child are scheduled.
+# A child that cannot finish: it writes its interpreter-start stamp, then
+# sleeps. ``collection_start`` and ``sessionfinish`` can never be written,
+# however the parent and the child are scheduled.
 _HANGING_BOOT = (
     "import time\n"
-    "print('d87-child-started', flush=True)\n"
     "from tests.research._l2_child_stamps import write_stamp\n"
     "write_stamp('interpreter_start')\n"
     "time.sleep(3600)\n"
@@ -201,8 +199,10 @@ def test_d87_a_timed_out_child_prints_its_stamps_and_stays_red(tmp_path, monkeyp
     """D87: the timeout branch, driven for real on a child that never
     finishes, under a 2.0 s budget. The red stays a red, and its message
     carries the parent's start, every stamp the child wrote, the stamps it
-    never wrote and the child's captured tail. PRE (no stamps): the message
-    held only the two tails."""
+    never wrote and the child's tail sections (their CONTENT is not asserted
+    here: on POSIX a timed-out ``run`` does not drain the pipes; the next
+    test pins the forwarding). PRE (no stamps): the message held only the two
+    tails."""
     monkeypatch.setattr(sys.modules[__name__], "_CHILD_BUDGET_SECONDS", 2.0)
     with pytest.raises(pytest.fail.Exception) as excinfo:
         _run_stamped_child(_HANGING_BOOT, (), tmp_path)
@@ -216,8 +216,32 @@ def test_d87_a_timed_out_child_prints_its_stamps_and_stays_red(tmp_path, monkeyp
     (not_written,) = [line for line in msg.splitlines() if line.startswith("not written: ")]
     assert "collection_start" in not_written and "sessionfinish" in not_written, not_written
     assert "----- child stdout (tail) -----" in msg
-    if read.stamps:
-        assert "d87-child-started" in msg
+    assert "----- child stderr (tail) -----" in msg
+
+
+def test_d87_a_timeout_forwards_the_childs_captured_tails_and_its_stamps(
+    tmp_path, monkeypatch,
+):
+    """The timeout message carries what ``TimeoutExpired`` captured, bytes or
+    text, beside the stamps already on disk. Deterministic: ``subprocess.run``
+    raises a planted ``TimeoutExpired``; no child runs."""
+    (tmp_path / "child-stamps.tsv").write_bytes(
+        b"interpreter_start\t1765555200.25\ncollection_start\t1765555201.5\n")
+
+    def timed_out(argv, **kw):
+        raise subprocess.TimeoutExpired(argv, kw["timeout"], output=b"STDOUT-TAIL 3 passed",
+                                        stderr="STDERR-TAIL")
+
+    monkeypatch.setattr(subprocess, "run", timed_out)
+    with pytest.raises(pytest.fail.Exception) as excinfo:
+        _run_stamped_child(_HANGING_BOOT, (), tmp_path)
+    msg = str(excinfo.value)
+    assert f"timed out after {_CHILD_BUDGET_SECONDS}s" in msg
+    assert "interpreter_start  2025-12-12T16:00:00.250+00:00" in msg
+    assert "collection_start   2025-12-12T16:00:01.500+00:00" in msg
+    assert "not written: sessionfinish" in msg
+    assert "----- child stdout (tail) -----\nSTDOUT-TAIL 3 passed" in msg
+    assert "----- child stderr (tail) -----\nSTDERR-TAIL" in msg
 
 
 def test_d87_a_partial_or_unreadable_stamps_file_is_reported_never_raised(tmp_path):
