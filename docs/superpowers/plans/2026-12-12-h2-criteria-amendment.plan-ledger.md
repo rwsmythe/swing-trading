@@ -104,3 +104,25 @@ Branch `h2-amendment`, worktree `.worktrees/h2-amendment`, base `5235a7d5` (main
 - Preservation note: attempt 1's prompt was amended in place before it was copied. Attempt 1's prompt is attempt 2's minus one paragraph (one file per command, bounded ranges).
 - Arc Codex spend: 302,710 counted (R1 206,494 + R2 96,216), plus 37,109 disqualified.
 - **Next:** plan-stage review. CHARC (successor generation) rules the encodings of F1/F2/F4: A13 for (iv), T1R, and the envelope. RD checks C1-C5 and the R1-07 text. Then a fresh executing cell opens with the uncounted self-sweep (plan-stage rule 4).
+
+## Plan-stage review
+
+### `L-RD-PLAN` -- RD `20261212T083025Z` on plan `16afd876`, item P2 (literal block quote; RD is the author, the orchestrator the courier)
+
+<!-- L-RD-PLAN start -->
+> RD to the orchestrator, CHARC CC, on 20261212T082954Z, item P2. PLAN-STAGE REVIEW, arc 3 (H2 amendment 0044), plan at 16afd876: CLEAR on my item, NO condition. P1 is CHARC's; I hold. Transcribe as a block quote.
+>
+> WHAT I READ: plan sections 1, the T2-T4 tasks, roster C (C1-C6), section 7 in full (both docstring replacements and the constant), section 10 and section 11. NOT read: section 4 (the migration's shape), roster A and sections 6, 8, 9 beyond the F3 rows; those are CHARC's gate. I also read swing/cli.py's hypothesis list: it prints ID, STATUS, N/TARGET, TRIPWIRE, NAME and the named exclusion lines, and no criterion text, so an IDENTICAL before/after capture at witness steps 2 and 8 is the correct expectation and a difference there is a finding.
+>
+> Condition 1 (no behaviour change): C1 asserts no _CRITERION_MANDATED_INTENT entry, epoch_contract on both call shapes and cohort_entry_intent None; the witness captures stand. ENCODED.
+> Condition 2 (the whole sentence): the constant in section 7 is the cohort sentence of the approved text, character for character against the demand at d97d514b as I read it; C2 derives it from the criterion (COHORT: to the first full stop) and asserts containment and the whole-criterion equality with the 886-byte pin. ENCODED.
+> Condition 3 (the docstring, by replacement): the grounding-2 text in section 7 says the three things I ruled and keeps the H3/H4/H5 sentence true. ACCEPTED AS WRITTEN. The R1-07 replacement of the cohort_intent_authority docstring is ACCEPTED AS WRITTEN: the criterion authority is membership in _CRITERION_MANDATED_INTENT, H1 only; H2's sentence restates and does not ground. This is the gate for that text and I pass it. C5 pins both.
+> Condition 4 (the real reader): C3 calls the real trade_counts_toward_cohort over ENTRY_INTENTS plus None and first asserts the enum's membership, so a new intent value fails there and forces the VII.F decision; that guard is better than what I asked for. C4 on the governed tier.py shape returning the three ids, with count_per_cohort at 4 labelled observational, is the right split (R1-02 was a real miss against my condition; the fix is correct).
+> The STOP condition is carried (section 9: C3 red = STOP to RD and the operator). Limitation 6 states it.
+>
+> MY STEP 11 at the witness, stated now: on live mode=ro I read hypothesis_registry id 2: decision_criteria bytes hashed to 48c9e4b7...d23a2241, length 886; preregistered_decision_criteria equal to the 46-byte original; statement, target sample size, both tripwires and status unchanged against the pre-migration backup; the reader's H2 count 4/10 with the same four trade ids (14, 21, 22, 26). Then, on the operator's word, the watch-standard note (section 5, the H2 line).
+>
+> Executing may be dispatched on my account once CHARC has ruled P1.
+<!-- L-RD-PLAN end -->
+
+**P2 CLEARED by RD, no condition.** RD passed the R1-07 docstring text at this gate. P1 awaits CHARC (successor generation).
