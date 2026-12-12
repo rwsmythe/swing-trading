@@ -10,6 +10,8 @@ per-test ``ImportError`` rather than a collection error for the module.
 """
 from __future__ import annotations
 
+import json
+import logging
 import sqlite3
 from pathlib import Path
 
@@ -17,19 +19,28 @@ import pytest
 
 from swing.data.db import ensure_schema
 from tests.trades._d113_fixtures import (
+    AFFECTED_TABLES,
     T30_BROKER,
     T30_QTY,
     a5_rows,
     build_exit_world,
     buy_order,
+    correction_count,
+    dump_tables,
     emit_via_production_emit,
     entry_price_of,
+    insert_daily_snapshot,
+    insert_review_log,
     plant_prefix_fill_price,
+    review_fields,
     run_recon,
+    seed_pten_reviewed,
     seed_trade,
     seed_trade30,
     void_trade,
 )
+
+_SYNC_LOGGER = "swing.trades.entry_price_sync"
 
 
 @pytest.fixture
@@ -402,3 +413,416 @@ def test_d_twin_view_boundary(
             _view(conn, trade_id)
     else:
         assert _view(conn, trade_id).stored == stored
+
+
+# ---------------------------------------------------------------------------
+# T3 -- the one entry_price writer (caller-tx inner) and its chain
+# ---------------------------------------------------------------------------
+
+
+def _run_of(conn: sqlite3.Connection, discrepancy_id: int) -> int:
+    """The discrepancy's run (0 for a placeholder id a refusal never uses)."""
+    row = conn.execute(
+        "SELECT run_id FROM reconciliation_discrepancies "
+        "WHERE discrepancy_id = ?", (discrepancy_id,),
+    ).fetchone()
+    return int(row[0]) if row else 0
+
+
+def _exit(conn: sqlite3.Connection, trade_id: int, discrepancy_id: int,
+          reason: str = "operator reason"):
+    """The exit's write, in its own transaction (the inner in exit mode)."""
+    from swing.trades.entry_price_sync import _sync_entry_price_inner
+
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        result = _sync_entry_price_inner(
+            conn, trade_id=trade_id, discrepancy_id=discrepancy_id,
+            run_id=_run_of(conn, discrepancy_id), applied_by="operator",
+            act_correction_id=None, correction_reason=reason, mode="exit",
+        )
+        conn.commit()
+    except BaseException:
+        conn.rollback()
+        raise
+    return result
+
+
+def _root(conn: sqlite3.Connection, trade_id: int, *, discrepancy_id: int = 0,
+          run_id: int = 0):
+    """A root-mode call in its own transaction (what a corrector path does
+    inside its savepoint)."""
+    from swing.trades.entry_price_sync import _sync_entry_price_inner
+
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        result = _sync_entry_price_inner(
+            conn, trade_id=trade_id, discrepancy_id=discrepancy_id,
+            run_id=run_id, applied_by="auto", act_correction_id=None,
+            correction_reason="root", mode="root",
+        )
+        conn.commit()
+    except BaseException:
+        conn.rollback()
+        raise
+    return result
+
+
+def _sync_rows(conn: sqlite3.Connection, trade_id: int) -> list[tuple]:
+    return conn.execute(
+        "SELECT correction_id, discrepancy_id, superseded_by_correction_id "
+        "FROM reconciliation_corrections WHERE affected_table = 'trades' "
+        "AND field_name = 'entry_price' AND affected_row_id = ? "
+        "ORDER BY correction_id", (trade_id,),
+    ).fetchall()
+
+
+def test_d_pre_the_typed_price_reads_back_from_the_correction_row_alone(
+    conn: sqlite3.Connection,
+) -> None:
+    """D-PRE (CHARC's added condition; RD-2): the typed price is read back
+    from the correction row ALONE -- no trade_events, no module constant."""
+    w = build_exit_world(conn)
+    _exit(conn, w.trade_id, max(w.current_ids))
+    (pre_json,) = conn.execute(
+        "SELECT pre_correction_value_json FROM reconciliation_corrections "
+        "WHERE affected_table = 'trades' AND field_name = 'entry_price' "
+        "AND affected_row_id = ? ORDER BY correction_id LIMIT 1",
+        (w.trade_id,),
+    ).fetchone()
+    assert json.loads(pre_json)["entry_price"] == 240.47
+
+
+def test_d_exit_writes_one_row_and_resolves_exactly_the_answered_rows(
+    conn: sqlite3.Connection,
+) -> None:
+    """D-EXIT (brief section 4 bullet 2; C-3 (B)): the column moves; ONE
+    correction row; the three current rows resolved; the stale row left open
+    and named with its reason and command; the unrelated open stop_mismatch
+    on the same trade untouched."""
+    w = build_exit_world(conn)
+    anchor = max(w.current_ids)
+    stop_before = conn.execute(
+        "SELECT * FROM reconciliation_discrepancies WHERE discrepancy_id = ?",
+        (w.stop_id,),
+    ).fetchone()
+    assert correction_count(conn) == 0
+    result = _exit(conn, w.trade_id, anchor)
+    assert entry_price_of(conn, w.trade_id) == 240.7
+    rows = conn.execute(
+        "SELECT correction_id, discrepancy_id, correction_action, "
+        "correction_choice, affected_table, affected_row_id, field_name, "
+        "pre_correction_value_json, applied_value_json, "
+        "operator_truth_value_json, applied_by, reconciliation_run_id, "
+        "source_canonical_value_json, superseded_by_correction_id "
+        "FROM reconciliation_corrections",
+    ).fetchall()
+    assert len(rows) == 1
+    (cid, did, action, choice, table, row_id, field, pre, applied, truth,
+     by, run_id, src, sup) = rows[0]
+    assert cid == result.correction_id
+    assert did == anchor
+    assert (action, choice, table, row_id, field) == (
+        "operator_resolved_ambiguity", "sync_entry_price", "trades",
+        w.trade_id, "entry_price")
+    assert json.loads(pre) == {"entry_price": 240.47}
+    assert json.loads(applied) == {"entry_price": 240.7}
+    assert truth is None
+    assert by == "operator"
+    assert run_id == _run_of(conn, anchor)
+    assert sup is None
+    source = json.loads(src)
+    assert source == {"act_correction_id": None, "entry_fill_ids": [w.fill_id],
+                      "entry_fill_vwap": 240.7,
+                      "stored_rule": "single_entry_fill_price"}
+    for current in w.current_ids:
+        res, reason, resolved_by = conn.execute(
+            "SELECT resolution, resolution_reason, resolved_by FROM "
+            "reconciliation_discrepancies WHERE discrepancy_id = ?",
+            (current,),
+        ).fetchone()
+        assert res == "journal_corrected"
+        assert resolved_by == "operator"
+        assert str(cid) in reason
+    assert result.answered_ids == tuple(sorted(w.current_ids))
+    assert conn.execute(
+        "SELECT resolution FROM reconciliation_discrepancies "
+        "WHERE discrepancy_id = ?", (w.stale_id,),
+    ).fetchone()[0] == "unresolved"
+    assert [r.discrepancy_id for r in result.left_open] == [w.stale_id]
+    assert result.left_open[0].reason == "recorded VWAP 240.6 != written 240.7"
+    assert result.left_open[0].resolve_command.startswith(
+        f"swing journal discrepancy resolve {w.stale_id} "
+        "--resolution journal_corrected --reason ")
+    assert conn.execute(
+        "SELECT * FROM reconciliation_discrepancies WHERE discrepancy_id = ?",
+        (w.stop_id,),
+    ).fetchone() == stop_before
+
+
+def test_d_c2_single_write_keeps_the_breakeven_comparison_exact(
+    conn: sqlite3.Connection,
+) -> None:
+    """D-C2-SINGLE (write half): stored 44.2, so a stop set at 44.2 satisfies
+    ``suggest_breakeven``'s ``current_stop >= entry_price``; under C-2 (A) the
+    stored 44.20000000000001 would fail it. The real emitter is quiet after."""
+    from swing.data.repos.trades import get_trade
+
+    trade_id, _ = seed_trade(
+        conn, ticker="C2S", entry_price=44.0,
+        fills=[("entry", 3.0, 44.2, _DT)], initial_stop=40.0,
+    )
+    order = buy_order("C2S", price=44.2, quantity=3.0)
+    run = run_recon(conn, orders=[order])
+    anchor = a5_rows(conn, trade_id=trade_id, run_id=run.run_id)[0][0]
+    _exit(conn, trade_id, anchor)
+    assert entry_price_of(conn, trade_id) == 44.2
+    conn.execute("UPDATE trades SET current_stop = 44.2 WHERE id = ?",
+                 (trade_id,))
+    conn.commit()
+    trade = get_trade(conn, trade_id)
+    assert trade.current_stop >= trade.entry_price
+    after = run_recon(conn, orders=[order])
+    assert a5_rows(conn, trade_id=trade_id, run_id=after.run_id) == []
+
+
+def test_d_c2_multi_write_stores_the_vwap_and_avg_cost_disagrees(
+    conn: sqlite3.Connection,
+) -> None:
+    """D-C2-MULTI (write half; C-8 / L1 / L2 pin): entry_price 10.1 (the raw
+    VWAP) while current_avg_cost stays 10.0 (the FIRST fill, fills.py) -- the
+    declared disagreement, pinned so a later change reds and the declaration
+    is revisited. The real emitter is quiet after."""
+    trade_id, _ = seed_trade(
+        conn, ticker="C2M", entry_price=10.0,
+        fills=[("entry", 100.0, 10.0, _DT),
+               ("entry", 50.0, 10.30, "2026-12-02T15:00:00")],
+        initial_stop=9.0,
+    )
+    run = run_recon(conn)
+    anchor = a5_rows(conn, trade_id=trade_id, run_id=run.run_id)[0][0]
+    _exit(conn, trade_id, anchor)
+    entry_price, avg_cost = conn.execute(
+        "SELECT entry_price, current_avg_cost FROM trades WHERE id = ?",
+        (trade_id,),
+    ).fetchone()
+    assert entry_price == 10.1
+    assert avg_cost == 10.0
+    after = run_recon(conn)
+    assert a5_rows(conn, trade_id=trade_id, run_id=after.run_id) == []
+
+
+def test_d_rd3_reviewed_trade_syncs_and_the_review_fields_stay(
+    conn: sqlite3.Connection,
+) -> None:
+    """D-RD3-REVIEWED (RD-3 (a), (ii)): a REVIEWED trade syncs; every
+    operator-entered review field is byte-equal before and after."""
+    trade_id, _ = seed_pten_reviewed(conn)
+    before = review_fields(conn, trade_id)
+    run = run_recon(conn)
+    anchor = a5_rows(conn, trade_id=trade_id, run_id=run.run_id)[0][0]
+    _exit(conn, trade_id, anchor)
+    assert entry_price_of(conn, trade_id) == 12.305
+    assert review_fields(conn, trade_id) == before
+
+
+def test_d_rd3_supersede_points_the_covering_review_at_the_sync_row(
+    conn: sqlite3.Connection,
+) -> None:
+    """D-RD3-SUPERSEDE (RD-3 (a)): on a trade with exit fills the completed
+    review covering its close date points at the sync row; a review that does
+    not cover it is untouched; the dry run named exactly the rows the write
+    superseded (the comparator over the view's mirror of the writer's
+    predicate). An OPEN trade touches no review_log row."""
+    trade_id, _ = seed_pten_reviewed(conn)
+    covering = insert_review_log(conn, period_start="2026-05-25",
+                                 period_end="2026-05-31")
+    other = insert_review_log(conn, period_start="2026-06-01",
+                              period_end="2026-06-07")
+    run = run_recon(conn)
+    anchor = a5_rows(conn, trade_id=trade_id, run_id=run.run_id)[0][0]
+    named = _view(conn, trade_id).review_log_ids
+    result = _exit(conn, trade_id, anchor)
+    pointers = dict(conn.execute(
+        "SELECT review_id, superseded_by_correction_id FROM review_log",
+    ).fetchall())
+    assert pointers[covering] == result.correction_id
+    assert pointers[other] is None
+    assert named == (covering,)
+    assert result.review_log_ids == named
+
+    open_world = build_exit_world(conn, ticker="OPN")
+    snapshot = dump_tables(conn, ("review_log",))
+    _exit(conn, open_world.trade_id, max(open_world.current_ids))
+    assert dump_tables(conn, ("review_log",)) == snapshot
+
+
+def test_d_rd4_history_rows_stay_and_the_reason_names_the_seam(
+    conn: sqlite3.Connection,
+) -> None:
+    """D-RD4 (RD-4 (a)): the persisted daily_management_records are history
+    (byte-equal); the correction reason names the seam date, the count and
+    the session span on the typed basis."""
+    w = build_exit_world(conn)
+    for session in ("2026-12-09", "2026-12-10", "2026-12-11"):
+        insert_daily_snapshot(conn, trade_id=w.trade_id, session=session,
+                              current_avg_cost=240.7)
+    before = dump_tables(conn, ("daily_management_records",))
+    result = _exit(conn, w.trade_id, max(w.current_ids))
+    assert dump_tables(conn, ("daily_management_records",)) == before
+    reason, applied_at = conn.execute(
+        "SELECT correction_reason, applied_at FROM reconciliation_corrections "
+        "WHERE correction_id = ?", (result.correction_id,),
+    ).fetchone()
+    assert f"seam {applied_at[:10]}:" in reason
+    assert "3 persisted daily_management_records" in reason
+    assert "2026-12-09..2026-12-11" in reason
+    assert "typed entry_price basis 240.47" in reason
+    assert reason.startswith("operator reason")
+
+
+def test_d_root_noop_gates_write_nothing_and_log_only_the_abnormal(
+    conn: sqlite3.Connection, caplog: pytest.LogCaptureFixture,
+) -> None:
+    """D-ROOT-NOOP (L8, CONDITION 2): in root mode every gate returns None
+    and writes nothing; voided, no-entry-fill and non-finite each log ONE
+    WARNING naming the gate; not-diverging (no open divergence row) is the
+    ordinary outcome of a quantity- or fee-only write and logs DEBUG only."""
+    voided, vfill = seed_trade30(conn, ticker="VOID")
+    plant_prefix_fill_price(conn, vfill, T30_BROKER)
+    void_trade(conn, voided)
+    nofill, _ = seed_trade(conn, ticker="NOF", entry_price=20.0, fills=[],
+                           initial_stop=18.0)
+    nonfinite, _ = seed_trade(
+        conn, ticker="INF", entry_price=30.0,
+        fills=[("entry", 2.0, float("inf"), _DT)], initial_stop=28.0,
+    )
+    agree, _ = seed_trade30(conn, ticker="AGR")
+    caplog.set_level(logging.DEBUG, logger=_SYNC_LOGGER)
+    for trade_id, gate, level in (
+        (voided, "voided", logging.WARNING),
+        (nofill, "no_entry_fill", logging.WARNING),
+        (nonfinite, "vwap_not_finite", logging.WARNING),
+        (agree, "not_diverging", logging.DEBUG),
+    ):
+        before = dump_tables(conn, AFFECTED_TABLES)
+        caplog.clear()
+        assert _root(conn, trade_id) is None
+        assert dump_tables(conn, AFFECTED_TABLES) == before
+        mine = [r for r in caplog.records if r.name == _SYNC_LOGGER]
+        warnings = [r for r in mine if r.levelno >= logging.WARNING]
+        if level == logging.WARNING:
+            assert len(warnings) == 1, gate
+            assert gate in warnings[0].getMessage()
+            assert f"trade {trade_id}" in warnings[0].getMessage()
+        else:
+            assert warnings == [], gate
+            debugs = [r for r in mine if r.levelno == logging.DEBUG]
+            assert len(debugs) == 1
+            assert gate in debugs[0].getMessage()
+
+
+def test_d_chain_two_syncs_from_two_discrepancies_leave_one_head(
+    conn: sqlite3.Connection,
+) -> None:
+    """D-CHAIN-TWO (SF-2 (b), (iv)): a second sync on the same trade, citing
+    a DIFFERENT discrepancy, supersedes the first; one head remains."""
+    w = build_exit_world(conn)
+    first = _exit(conn, w.trade_id, max(w.current_ids))
+    plant_prefix_fill_price(conn, w.fill_id, 240.90)
+    run = run_recon(conn, orders=[
+        buy_order("SN", price=240.90, quantity=T30_QTY)])
+    b = a5_rows(conn, trade_id=w.trade_id, run_id=run.run_id)[0][0]
+    second = _exit(conn, w.trade_id, b)
+    rows = _sync_rows(conn, w.trade_id)
+    assert [r[0] for r in rows if r[2] is None] == [second.correction_id]
+    by_id = {r[0]: r for r in rows}
+    assert by_id[first.correction_id][2] == second.correction_id
+    assert by_id[first.correction_id][1] != by_id[second.correction_id][1]
+    assert second.prior_sync_head == first.correction_id
+    assert first.prior_sync_head is None
+    assert entry_price_of(conn, w.trade_id) == 240.9
+
+
+def test_d_chain_xtrade_a_sync_on_x_never_touches_y(
+    conn: sqlite3.Connection,
+) -> None:
+    """D-CHAIN-XTRADE (SF-2 (iv)): the chain key includes the trade."""
+    x = build_exit_world(conn, ticker="XXX")
+    x1 = _exit(conn, x.trade_id, max(x.current_ids))
+    y = build_exit_world(conn, ticker="YYY")
+    y1 = _exit(conn, y.trade_id, max(y.current_ids))
+    y_head = conn.execute(
+        "SELECT * FROM reconciliation_corrections WHERE correction_id = ?",
+        (y1.correction_id,),
+    ).fetchone()
+    plant_prefix_fill_price(conn, x.fill_id, 240.90)
+    run = run_recon(conn, orders=[
+        buy_order("XXX", price=240.90, quantity=T30_QTY),
+        buy_order("YYY", price=T30_BROKER, quantity=T30_QTY,
+                  order_id="ORD-y")])
+    b = a5_rows(conn, trade_id=x.trade_id, run_id=run.run_id)[0][0]
+    x2 = _exit(conn, x.trade_id, b)
+    assert conn.execute(
+        "SELECT * FROM reconciliation_corrections WHERE correction_id = ?",
+        (y1.correction_id,),
+    ).fetchone() == y_head
+    assert dict((r[0], r[2]) for r in _sync_rows(conn, x.trade_id)) == {
+        x1.correction_id: x2.correction_id, x2.correction_id: None}
+
+
+@pytest.mark.parametrize(
+    ("typed", "fill"),
+    [(240.47, 240.476), (10.0, 10.005)],
+    ids=["one-tick-over", "float-over-at-print"],
+)
+def test_d_twin_write_half(conn: sqlite3.Connection, typed: float,
+                           fill: float) -> None:
+    """D-TWIN-OVER / D-TWIN-SRC (write half): the emitter flags the pair, the
+    sync writes the fill's price, and the emitter is quiet after -- the one
+    rounding authority closes what it flags."""
+    trade_id, _ = seed_trade(
+        conn, ticker="TWW", entry_price=typed,
+        fills=[("entry", 2.0, fill, _DT)], initial_stop=typed - 5.0,
+    )
+    run = run_recon(conn)
+    rows = a5_rows(conn, trade_id=trade_id, run_id=run.run_id)
+    assert len(rows) == 1
+    _exit(conn, trade_id, rows[0][0])
+    assert entry_price_of(conn, trade_id) == fill
+    after = run_recon(conn)
+    assert a5_rows(conn, trade_id=trade_id, run_id=after.run_id) == []
+
+
+def test_d_twin_at_tolerance_exit_refuses_nothing_to_do(
+    conn: sqlite3.Connection,
+) -> None:
+    """D-TWIN-AT (write half): at the tolerance the exit refuses and writes
+    nothing."""
+    from swing.trades.entry_price_sync import NothingToDo
+
+    trade_id, _ = seed_trade(
+        conn, ticker="TWA", entry_price=240.47,
+        fills=[("entry", 2.0, 240.475, _DT)], initial_stop=200.0,
+    )
+    before = dump_tables(conn, AFFECTED_TABLES)
+    with pytest.raises(NothingToDo):
+        _exit(conn, trade_id, 0)
+    assert dump_tables(conn, AFFECTED_TABLES) == before
+
+
+def test_d_postcond_the_write_is_checked_through_the_shared_predicate(
+    conn: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The in-code postcondition (plan section 1 step 4) consults the SHARED
+    A-5 predicate on what was stored: with the predicate forced to "never
+    agree" the gate passes, the write happens, and the postcondition raises
+    ``RuntimeError`` -- so the caller's rollback leaves nothing written."""
+    import swing.trades.schwab_reconciliation as srx
+
+    w = build_exit_world(conn)
+    before = dump_tables(conn, AFFECTED_TABLES)
+    monkeypatch.setattr(srx, "_fills_trades_agree", lambda v, e: False)
+    with pytest.raises(RuntimeError, match="postcondition"):
+        _exit(conn, w.trade_id, max(w.current_ids))
+    assert dump_tables(conn, AFFECTED_TABLES) == before

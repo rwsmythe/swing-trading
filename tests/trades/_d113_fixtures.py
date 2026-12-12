@@ -291,3 +291,79 @@ def build_exit_world(conn: sqlite3.Connection, *, ticker: str = "SN",
     return ExitWorld(trade_id=trade_id, fill_id=fill_id,
                      stale_id=int(stale[0][0]), current_ids=current_ids,
                      stop_id=stop_id, run_ids=run_ids)
+
+
+def insert_review_log(conn: sqlite3.Connection, *, period_start: str,
+                      period_end: str, completed: bool = True,
+                      review_type: str = "weekly") -> int:
+    """A ``review_log`` row in the raw INSERT shape of
+    ``tests/data/test_review_log_superseded_by_correction_id_roundtrip.py``
+    (the completion writer takes no supersede pointer)."""
+    cur = conn.execute(
+        "INSERT INTO review_log (review_type, period_start, period_end, "
+        "scheduled_date, completed_date, skipped, duration_minutes, "
+        "n_trades_reviewed, total_mistake_cost_R, total_lucky_violation_R, "
+        "primary_lesson, next_period_focus, created_at, "
+        "superseded_by_correction_id) "
+        "VALUES (?, ?, ?, ?, ?, 0, NULL, 0, 0.0, 0.0, NULL, NULL, ?, NULL)",
+        (review_type, period_start, period_end, period_end,
+         period_end if completed else None, "2026-06-01T00:00:00.000"),
+    )
+    conn.commit()
+    return int(cur.lastrowid)
+
+
+def insert_daily_snapshot(conn: sqlite3.Connection, *, trade_id: int,
+                          session: str, current_avg_cost: float) -> int:
+    """A persisted ``daily_snapshot`` row (the migration-0041 test shape plus
+    the snapshot fields the open-R writer fills)."""
+    cur = conn.execute(
+        "INSERT INTO daily_management_records (trade_id, record_type, "
+        "review_date, data_asof_session, created_at, "
+        "mfe_mae_precision_level, is_superseded, current_price, "
+        "current_stop, current_size, current_avg_cost, open_R_effective) "
+        "VALUES (?, 'daily_snapshot', ?, ?, ?, 'daily_approximate', 0, "
+        "?, ?, ?, ?, ?)",
+        (trade_id, session, session, f"{session}T21:00:00.000",
+         250.0, T30_STOP, T30_QTY, current_avg_cost, 0.25),
+    )
+    conn.commit()
+    return int(cur.lastrowid)
+
+
+REVIEW_FIELDS = (
+    "reviewed_at", "entry_grade", "management_grade", "exit_grade",
+    "process_grade", "realized_R_if_plan_followed",
+    "mistake_cost_confidence", "lesson_learned", "mistake_tags",
+    "failure_mode",
+)
+
+
+def seed_pten_reviewed(conn: sqlite3.Connection) -> tuple[int, int]:
+    """The PTEN geometry (round-0 census; RD-3 (i)): typed 13.00, entry fill
+    15 @ 12.305, stop 12.00, exit 15 @ 15.00, REVIEWED with every operator
+    review field set. Returns ``(trade_id, entry_fill_id)``."""
+    trade_id, fill_ids = seed_trade(
+        conn, ticker="PTEN", entry_price=13.00,
+        fills=[("entry", 15.0, 12.305, "2026-05-19T14:00:00"),
+               ("exit", 15.0, 15.00, "2026-05-25T14:00:00")],
+        initial_stop=12.00, state="reviewed", entry_date="2026-05-19",
+        hypothesis_label="H-alpha", entry_intent="hypothesis_test_by_design",
+    )
+    conn.execute(
+        "UPDATE trades SET reviewed_at = ?, entry_grade = 'B', "
+        "management_grade = 'A', exit_grade = 'A', process_grade = 'B', "
+        "realized_R_if_plan_followed = 1.5, mistake_cost_confidence = "
+        "'medium', lesson_learned = 'fixture lesson', mistake_tags = "
+        "'[\"late_entry\"]', failure_mode = 'other' WHERE id = ?",
+        ("2026-05-26T10:00:00", trade_id),
+    )
+    conn.commit()
+    return trade_id, fill_ids[0]
+
+
+def review_fields(conn: sqlite3.Connection, trade_id: int) -> tuple:
+    return conn.execute(
+        f"SELECT {', '.join(REVIEW_FIELDS)} FROM trades WHERE id = ?",  # noqa: S608
+        (trade_id,),
+    ).fetchone()

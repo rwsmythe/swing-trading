@@ -7,8 +7,20 @@ the column. RD's precondition: the operation writes only where a FINITE
 entry-fill VWAP exists; a trade with no entry fill keeps its typed price and
 is refused with a COUNT, never skipped silently.
 
-This module holds the read-only view of that operation and its typed
-refusals.
+This module holds the read-only view of that operation, its typed refusals,
+and ``_sync_entry_price_inner`` -- the ONE statement in ``swing/`` that
+writes ``trades.entry_price`` after the entry INSERT (C-6 (A)). The inner
+never owns a transaction: the caller holds one (or a savepoint) and owns the
+rollback. In ``mode="exit"`` every gate is a typed refusal; in
+``mode="root"`` a gate is a no-op (a refusal would roll back the caller's
+own fill correction) and root-mode logging names what is abnormal and
+nothing else (L-CHARC-PLAN condition 2). A RAISE from the inner in either
+mode fails the caller's whole act (condition 1).
+
+THE IDENTITY MARK of every sync row is ``affected_table = 'trades' AND
+field_name = 'entry_price'``; sync rows chain per trade (SF-2 (b)): each new
+sync row supersedes the trade's prior sync head, whatever discrepancy either
+cites.
 
 ONE ROUNDING AUTHORITY. "Diverges" is decided by the A-5 emitter's own
 helpers -- ``schwab_reconciliation._entry_fill_vwap`` and
@@ -26,12 +38,15 @@ the exact command that closes it.
 from __future__ import annotations
 
 import json
+import logging
 import math
 import sqlite3
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, NamedTuple
+
+logger = logging.getLogger(__name__)
 
 SYNC_CORRECTION_CHOICE = "sync_entry_price"
 """The controlled ``correction_choice`` code of an operator-caused sync row.
@@ -454,4 +469,279 @@ def compute_entry_price_sync_view(
         candidate_anchor_ids=candidates,
         apply_command=(_apply_command(trade_id, candidates[0])
                        if candidates else None),
+    )
+
+
+# ---------------------------------------------------------------------------
+# The writer (caller-tx inner): the ONE operation both callers run.
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class EntryPriceSyncResult:
+    """What one sync wrote."""
+
+    correction_id: int
+    trade_id: int
+    prior_sync_head: int | None
+    pre: float
+    stored: float
+    vwap: float
+    fill_ids: tuple[int, ...]
+    stored_rule: str
+    answered_ids: tuple[int, ...]
+    left_open: tuple[LeftOpenRow, ...]
+    review_log_ids: tuple[int, ...]
+    seam_text: str
+
+
+_GATE_NAMES: dict[type, str] = {
+    VoidedTrade: "voided",
+    NoEntryFill: "no_entry_fill",
+    VwapNotFinite: "vwap_not_finite",
+    NothingToDo: "not_diverging",
+}
+
+_MODES = ("exit", "root")
+_APPLIED_BY = ("auto", "operator")
+
+
+def _warn_left_open(trade_id: int, caller: str,
+                    rows: Sequence[LeftOpenRow]) -> None:
+    """Condition 2: in root mode nobody reads ``left_open``, so the rows a
+    root call leaves open are named in ONE WARNING -- each id, its reason and
+    the command that closes it."""
+    logger.warning(
+        "D113 root sync after %s: trade %d leaves %d fills-vs-trades "
+        "divergence row(s) open; close each: %s",
+        caller, trade_id, len(rows),
+        "; ".join(f"{r.discrepancy_id} ({r.reason}): {r.resolve_command}"
+                  for r in rows),
+    )
+
+
+def _log_root_gate(conn: sqlite3.Connection, state: _SyncState,
+                   refusal: EntryPriceSyncRefused, caller: str) -> None:
+    """Condition 2: voided / no entry fill / non-finite are ABNORMAL after an
+    entry-fill write and log one WARNING each; not-diverging is the ORDINARY
+    outcome of a quantity- or fee-only write and logs DEBUG -- unless the
+    trade carries open divergence rows, which this call leaves open."""
+    gate = _GATE_NAMES[type(refusal)]
+    trade_id = int(state.trade.id)
+    if not isinstance(refusal, NothingToDo):
+        logger.warning(
+            "D113 root sync after %s: trade %d gate %s, so entry_price is "
+            "left as it is and no sync row is written: %s",
+            caller, trade_id, gate, refusal,
+        )
+        return
+    open_rows = _divergence_rows(conn, trade_id)
+    if not open_rows:
+        logger.debug(
+            "D113 root sync after %s: trade %d gate %s (entry_price %r "
+            "agrees with the entry-fill VWAP %r); nothing to write",
+            caller, trade_id, gate, float(state.trade.entry_price),
+            state.vwap,
+        )
+        return
+    reason = (f"no divergence remains: entry_price "
+              f"{float(state.trade.entry_price)!r} agrees with the entry-fill "
+              f"VWAP {state.vwap!r}")
+    _warn_left_open(trade_id, caller, [
+        LeftOpenRow(int(r.discrepancy_id), reason,
+                    _resolve_command(int(r.discrepancy_id)))
+        for r in open_rows
+    ])
+
+
+def _sync_entry_price_inner(
+    conn: sqlite3.Connection,
+    *,
+    trade_id: int,
+    discrepancy_id: int,
+    run_id: int,
+    applied_by: str,
+    act_correction_id: int | None,
+    correction_reason: str,
+    mode: str,
+) -> EntryPriceSyncResult | None:
+    """Set ``trades.entry_price`` to the entry-fill VWAP (C-2 (B) value) and
+    record it. CALLER OWNS THE TRANSACTION: never commits, never rolls back,
+    no ``with conn:``.
+
+    ``discrepancy_id`` / ``run_id`` are what the correction row cites: the
+    exit's validated anchor, or the act's own discrepancy and run (root).
+    ``act_correction_id`` is the act's correction row (root) or ``None``
+    (exit). Returns ``None`` only in root mode, at a gate, having written
+    nothing. Steps (plan section 1): read -> gates -> the literal UPDATE ->
+    the postcondition through the shared predicate -> the correction row ->
+    the chain (SF-2 (b)) -> resolve the ANSWERED divergence rows (C-3 (B)) ->
+    the review_log supersede (RD-3 (a)) -> the trade_events row."""
+    from swing.data.models import ReconciliationCorrection
+    from swing.data.repos.fills import list_fills_for_trade
+    from swing.data.repos.reconciliation_corrections import (
+        insert_correction,
+        update_superseded_by,
+    )
+    from swing.trades.reconciliation_auto_correct import (
+        _emit_trade_events_correction,
+        _maybe_get_active_risk_policy_id,
+        _supersede_review_log_for_trade_close,
+        _utc_now_iso_ms,
+    )
+    from swing.trades.schwab_reconciliation import (
+        _entry_fill_vwap,
+        _fills_trades_agree,
+    )
+
+    # A root RAISE must never be a ValueError: the pivot's auto-redirect
+    # branch reads ValueError as "redirect declined" (L-CHARC-PLAN cond. 1).
+    if mode not in _MODES or applied_by not in _APPLIED_BY:
+        raise RuntimeError(
+            f"D113 sync: mode {mode!r} / applied_by {applied_by!r} is not one "
+            f"of {_MODES} / {_APPLIED_BY}")
+    caller = (("the exit" if act_correction_id is None
+               else f"correction {act_correction_id}")
+              + f" on discrepancy {discrepancy_id}")
+
+    # 1. Read.
+    try:
+        state = _read_state(conn, trade_id)
+    except TradeNotFound as exc:
+        if mode == "exit":
+            raise
+        raise RuntimeError(f"D113 root sync after {caller}: {exc}") from exc
+
+    # 2. Gates, in the ruled order.
+    refusal = _gate_refusal(conn, state)
+    if refusal is not None:
+        if mode == "exit":
+            raise refusal
+        _log_root_gate(conn, state, refusal, caller)
+        return None
+    assert state.vwap is not None
+    pre = float(state.trade.entry_price)
+    stored, rule = _stored_value(state)
+
+    # 3. THE write: a literal statement, the only one in swing/ that sets
+    # trades.entry_price after the entry INSERT (C-6 (A)). It does NOT pass
+    # through the generic corrector's reserved-field check (C-5 (iv)).
+    cur = conn.execute(
+        "UPDATE trades SET entry_price = ? WHERE id = ?", (stored, trade_id))
+    if cur.rowcount != 1:
+        raise RuntimeError(
+            f"D113 sync: UPDATE trades touched {cur.rowcount} rows for trade "
+            f"{trade_id}")
+
+    # 4. Postcondition on what was STORED, through the shared A-5 predicate.
+    written = conn.execute(
+        "SELECT entry_price FROM trades WHERE id = ?", (trade_id,),
+    ).fetchone()[0]
+    vwap_now, _ids = _entry_fill_vwap(list_fills_for_trade(conn, trade_id))
+    if vwap_now is None or not _fills_trades_agree(vwap_now, written):
+        raise RuntimeError(
+            f"D113 sync postcondition failed for trade {trade_id}: stored "
+            f"entry_price {written!r} does not agree with the entry-fill VWAP "
+            f"{vwap_now!r} under the A-5 predicate")
+
+    # 5. The correction row (shapes: plan section 1).
+    heads_before = _sync_heads(conn, trade_id)
+    applied_at = _utc_now_iso_ms()
+    seam = _seam_text(conn, trade_id, seam_date=applied_at[:10], pre=pre,
+                      stored=stored, first_sync=not heads_before)
+    if applied_by == "auto":
+        action, choice = "auto_applied", None
+    else:
+        action, choice = "operator_resolved_ambiguity", SYNC_CORRECTION_CHOICE
+    correction_id = insert_correction(conn, ReconciliationCorrection(
+        correction_id=0,  # assigned by the INSERT
+        discrepancy_id=discrepancy_id,
+        correction_action=action,
+        correction_choice=choice,
+        affected_table="trades",
+        affected_row_id=trade_id,
+        field_name="entry_price",
+        pre_correction_value_json=json.dumps({"entry_price": pre},
+                                             sort_keys=True),
+        source_canonical_value_json=json.dumps({
+            "act_correction_id": act_correction_id,
+            "entry_fill_ids": list(state.fill_ids),
+            "entry_fill_vwap": state.vwap,
+            "stored_rule": rule,
+        }, sort_keys=True),
+        applied_value_json=json.dumps({"entry_price": stored},
+                                      sort_keys=True),
+        operator_truth_value_json=None,
+        applied_at=applied_at,
+        applied_by=applied_by,
+        correction_set_id=None,
+        superseded_by_correction_id=None,
+        risk_policy_id_at_correction=_maybe_get_active_risk_policy_id(conn),
+        schwab_api_call_id=None,
+        reconciliation_run_id=run_id,
+        correction_reason=f"{correction_reason} -- {seam}",
+        notes=None,
+    ))
+
+    # 5a. The sync chain (SF-2 (b)): key (trades, trade_id, entry_price).
+    prior = _sync_heads(conn, trade_id, exclude=correction_id)
+    if len(prior) > 1:
+        raise RuntimeError(
+            f"D113 sync: trade {trade_id} carries more than one unsuperseded "
+            f"entry_price sync row {prior}; every sync supersedes its "
+            "predecessor, so this is a corrupted chain")
+    prior_head = prior[0] if prior else None
+    if prior_head is not None:
+        update_superseded_by(conn, correction_id=prior_head,
+                             superseded_by_correction_id=correction_id)
+
+    # 6. Resolve the ANSWERED divergence rows (C-3 (B)), and only those.
+    answered, left_open = _classify_answered(
+        _divergence_rows(conn, trade_id), fill_ids=state.fill_ids,
+        stored=stored)
+    resolved_at = _utc_now_iso_ms()
+    for did in answered:
+        cur = conn.execute(
+            "UPDATE reconciliation_discrepancies SET "
+            "resolution = 'journal_corrected', resolution_reason = ?, "
+            "resolved_at = ?, resolved_by = ? "
+            "WHERE discrepancy_id = ? AND resolution = 'unresolved'",
+            (f"D113: correction {correction_id} set trades.entry_price to "
+             f"{stored!r}, the entry-fill VWAP over fills "
+             f"{list(state.fill_ids)}; this finding is answered",
+             resolved_at, applied_by, did),
+        )
+        if cur.rowcount != 1:
+            raise RuntimeError(
+                f"D113 sync: resolving divergence row {did} touched "
+                f"{cur.rowcount} rows")
+
+    # 7. RD-3 (a): a completed review covering the close date points at the
+    # row that moved the R basis (a no-op on a trade with no exit fill).
+    review_ids = _review_log_ids_a_sync_supersedes(conn, trade_id)
+    _supersede_review_log_for_trade_close(
+        conn, trade_id=trade_id, new_correction_id=correction_id)
+
+    # 8. The trade_events row (the existing correction payload shape).
+    _emit_trade_events_correction(
+        conn, trade_id=trade_id, correction_id=correction_id,
+        affected_table="trades", affected_row_id=trade_id,
+        field_name="entry_price", pre_value=pre, applied_value=stored)
+
+    if mode == "root" and left_open:
+        _warn_left_open(trade_id, caller, left_open)
+
+    return EntryPriceSyncResult(
+        correction_id=correction_id,
+        trade_id=trade_id,
+        prior_sync_head=prior_head,
+        pre=pre,
+        stored=stored,
+        vwap=state.vwap,
+        fill_ids=state.fill_ids,
+        stored_rule=rule,
+        answered_ids=tuple(answered),
+        left_open=tuple(left_open),
+        review_log_ids=review_ids,
+        seam_text=seam,
     )
