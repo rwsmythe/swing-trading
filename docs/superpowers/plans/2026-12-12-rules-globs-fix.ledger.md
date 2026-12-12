@@ -120,3 +120,16 @@ Cell `implementer-sonnet-high` (`e5d207a306e2af93`), depth 149,724 at return (`c
 | evidence | `docs/superpowers/plans/2026-12-12-boot-weight-rider.ledger.md:15`; `~/swing-data/review-transcripts/boot-weight/round0/` | `~/.claude/projects/C--Users-rwsmy-swing-trading/d0d80c23-d40a-43e5-af6d-ee478fae90f9.jsonl` |
 
 The two differ in two variables at once: pipe against no pipe, and a cell against a top-level session. The commissioning brief's own premise (`docs/phase22-rider-boot-weight-commissioning-brief.md:44`) predicts B for a subdirectory `CLAUDE.md`: a Bash `cat` on one file with no pipe counts as a read. Which variable decides is CHARC's question from here.
+
+## Unit 1 -- the fix, DONE on the branch (before Reviewer A)
+
+Same cell (`e5d207a306e2af93`), depth 202,770 at return (`cell_depth.py --agent`, orchestrator-read), build 2.1.346. Branch `rules-globs` head `4a1ccf33`, worktree clean. Evidence: `~/swing-data/review-transcripts/rules-globs/unit1/` (`red.txt`, `green.txt`, `suite-pre-review.txt`, `suite-exit.txt`).
+
+- `7a4c6bc7` test(rules): the new `tests/scripts/test_claude_rules_globs.py` (230 lines). RED on the broad globs: `2 failed, 9 passed in 3.47s`. The two reds are the F3 property (exactly the three bootstraps, nothing under docs/) and the class (138 non-.py files = 8 scripts + 130 research, matching the round-0 census). The positive controls, the translator tests, the non-vacuity test and the guarded `full_match` cross-check are green on the old tree.
+- `4a1ccf33` fix(rules): frontmatter only, 7 files, +8/-8. Orchestrator QA re-read the diff: every changed line is a broad glob replaced in place by its `/*.py` form, exactly the F1-A manifest. No swing/ path, no CLAUDE.md change.
+- Pin-grep before the edit: nothing asserts the live globs. `test_harness_probe_rules.py` uses `"scripts/**"` only as synthetic fixture strings.
+- Enumeration: `git ls-files -z`, the tracked set. Reason: a walk sees per-box churn (comms/, exports/, nested .worktrees/).
+- Pre-review full fast suite on the branch head: `16942 passed, 13 skipped, 2215 warnings, 26 subtests passed in 826.37s`, exit 0, 0 anchored FAILED/ERROR lines (orchestrator-read). Ruff clean on the new file.
+- STOP condition not hit.
+
+**PAUSED on the operator's word (2026-12-12, in the orchestrator's pane: "pause when you get to a good stopping point and wait for my word to resume").** Next unit, NOT opened: Reviewer A (`strong`), then the out-of-repo `claude -p` acceptance with CHARC's two F4 additions, then merge and the merged-head suite.
