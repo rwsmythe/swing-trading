@@ -11,15 +11,29 @@ and the tool never creates, moves or removes either one. It deletes only files i
 `<scratch>/SNAPSHOT_NAME` at teardown, and, when the snapshot itself fails, that file and its
 `-journal`/`-wal`/`-shm` sidecars, all four having been proven absent before the run (R2-1).
 Every path argument is resolved against the caller's cwd before any child runs (R2-2), and
-scratch and the checkouts may not overlap in either direction. It imports nothing from `swing`
-(a test pins it): the snapshot is opened only by the harness's own `io.open_ro`, inside the
-child runs.
+scratch and the checkouts may not overlap in either direction. The child output roots
+`<scratch>/base`, `head` and `head-arms` must be absent (a link or junction counts) and are
+created fresh by this run (R3-1). It imports nothing from `swing` (a test pins it): the snapshot
+is opened only by the harness's own `io.open_ro`, inside the child runs.
+
+DECLARED LIMITATIONS (L-CHARC-E1 K2; reopen: the next arc that runs lock1_proof as its evidence):
+- SS-8: on a successful run the teardown deletes the snapshot file only; a sidecar found beside it
+  is named in a NOTE line and left in place. Reason: L-CHARC-PLAN condition 2 names the snapshot
+  file as the one path the teardown deletes; the sidecars are proven absent before the run, so a
+  leftover makes the next run in that scratch REFUSE, never delete; and the snapshot is switched
+  to journal_mode=DELETE, so the children's read-only opens leave none.
+- SS-10: an uncaught exception (malformed child probe output, a missing output file, a CSV without
+  an `arm` column) exits with Python's default 1, the same code as DIFFER. Reason: the tool is run
+  by hand and its transcript is read; such a run ends on a traceback and prints no `RESULT:` line.
+  READING RULE: the proof is the line `RESULT: ALL EQUAL`; an exit code without that line proves
+  nothing.
 
 usage (from the head checkout):
     python -m research.harness.shadow_expectancy.lock1_proof --live-db <db> \\
         --base-checkout <dir> --base-sha <sha> --head-checkout <dir> --head-sha <sha> \\
         --scratch <dir outside both checkouts>
-Exit 0 only when every comparison is EQUAL; 1 when any DIFFERS; 2 when the proof is refused.
+Exit 0 only when every comparison is EQUAL; 1 when any DIFFERS; 2 when the proof is refused
+(and see SS-10: the exit code alone is not the proof).
 """
 from __future__ import annotations
 
