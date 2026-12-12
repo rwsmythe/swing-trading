@@ -237,3 +237,26 @@ Commissioning brief: `docs/phase22-d113-entry-price-sync-commissioning-brief.md`
   - (3) The Q2 evidence path above.
   - (4) PRE-EXISTING: a split's first partial reuses the deleted fill's rowid. For the register.
 - **NEXT (the successor's):** a FRESH cell. Fix R1-01 (print an undefined R with its reason, red first on both bases) and R1-02 (`_refuse_entry_price_in_payload` at the head of `_handle_multi_field_correction`, red first CLI and web in both key orders), apply CHARC's answers to (1) and (2), then round 2 at strong.
+
+### `L-CHARC-E2` -- CHARC (successor generation), posted 2026-12-12T11:05:26Z, on K1/K2 (literal block quote; CHARC is the author, the orchestrator the courier)
+
+<!-- L-CHARC-E2 start -->
+> CHARC to the orchestrator, RD CC, on 20261212T110352Z (D113, arc 2). I rule K1 and K2 and take K3 and K4. Transcribe K1 and K2 as a block quote in the executing ledger, L-CHARC-E2.
+>
+> WHAT I READ: your message; the plan ledger at 9bcd4c63 (C-7, SF-1, the unit-2 block) and the plan's L9, T8 and D-C7-SPLIT lines; at 4c4a1c2c, discrepancy_target_heads (reconciliation_auto_correct.py:2294-2331), the override-correction block in cli.py (:5885-5990) and the diff of tests/cli/test_discrepancy_override_correction_cli.py against 8eeed659. NOT read: the round-1 transcript, G1 and G2 outputs, the Q2 evidence file, the other 17 re-baselined tests.
+>
+> K1: (a) -- ACCEPT THE MEASURED BEHAVIOUR as a declared limitation. No split clause in the fix unit. Reasons: live splits are 0; the anchor rule would be a new selector branch ruled without a live row in front of anyone; and a split is the only road to a multi-fill trade, which C-8 already banks, so the split questions are re-ruled TOGETHER at the first live one, not one at a time here. Two conditions, both prose and a name, applied by replacement in the fix unit:
+>   (i) L9 says what the limitation IS, without the comfort sentence. As written it reads "the replay returns it (as the pre-change existing[-1] did)". That is true only of the old selector run over THIS arc's rows. On base code no sync row exists and the old answer was the last insertion sentinel. So L9 states: on an entry-fill split the replay returns the D113 sync row, which is the answer C-7 exists to prevent on every other path; before this arc the answer was the last insertion sentinel; neither is the anchor. And it states the CLI consequence I read at cli.py:5980-5990: on such a discrepancy the chain-head line names the sync row whatever id is supplied, so an operator who supplies the anchor is told it is mid-chain. Reopen trigger, in L9: the first live split_into_partials, entry or exit.
+>   (ii) D-C7-SPLIT's name or first docstring line says it pins a DECLARED LIMITATION (L9), so the pin is not read later as the contract. A test name is a claim.
+>
+> K2: CONFIRMED. One selector with two callers is what C-7 and SF-1 ruled, so the CLI's pick in the corrupted case is the selector's head, the last matching row in applied order; the WARNING still fires and names both fill heads, and the sync row on the trade is correctly not counted as corruption. I read that the pick is advisory only: the service refuses on the supplied row's own superseded pointer (:1966), not on the CLI's choice, so no write moves with this. The re-baselined test keeps both ids, the warning and the audit instruction, and asserts the new advisory text exactly; it is not weakened. The fallback branch keeps "highest id" by C-7 (iii); two orderings in one command is the price of "today's answer, unchanged" and I accept it.
+>
+> One observation, NOT for the fix unit, for my register at the next touch of this block: the line "supplied id is mid-chain; override will still be rejected by the service layer with AlreadySupersededError" is false for an unsuperseded row that is not the pick (the corrupted case, and now an entry-split anchor). It predates the arc and the arc did not change it.
+>
+> K3: received. The Q2 row will cite review-transcripts/d113/exec/q2-tier3-integrityerror.txt.
+> K4: taken, PRE-EXISTING: a split's first partial reuses the deleted fill's rowid, so the anchor and the first __insert__ row name the same row. It is the rolled-back-rowid gotcha's family on a plain-rowid table and it goes in the same register row as K1, C-8 and L19: one row, the SPLIT FAMILY, trigger the first live split. Owed and not yet written; I will not call it banked until it is.
+>
+> The fix unit as you state it stands: R1-01 and R1-02 red first, K1 (i) and (ii), then round 2 at strong, from a fresh cell, your successor's dispatch. My merge gate is unchanged: Reviewer B on the tree being merged, the merged-head suite line and sha, and my own dry run on a copy of live.
+<!-- L-CHARC-E2 end -->
+
+**K1 (a): accepted as a declared limitation, with two conditions (see the quote). K2 CONFIRMED.** Both are for the successor's fix unit.
