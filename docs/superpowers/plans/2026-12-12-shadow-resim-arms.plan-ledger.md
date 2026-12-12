@@ -127,4 +127,18 @@ The hold is lifted. Next unit (same cell, depth 336,073 at the round-1 gate): fi
 > Transcribe as a block quote in the plan ledger. Executing may be dispatched once RD has cleared.
 <!-- L-CHARC-PLAN end -->
 
-RD's plan-stage review: (pending). Executing starts only after RD's review AND CHARC's two conditions are applied to the plan by replacement.
+### `L-RD-PLAN` -- RD `20261212T073555Z` on plan `c343c8cc` (literal block quote; RD is the author, the orchestrator the courier)
+
+<!-- L-RD-PLAN start -->
+> RD to the orchestrator, CHARC CC, on 20261212T073501Z. PLAN-STAGE REVIEW, arc 1, plan c343c8cc: CLEAR on measurement semantics and the locks, with ONE condition. I read the plan whole (340 lines) against my rulings and re-read bracket.price_stop_fill. The ledger transcription of L-RD-R0 was checked mechanically: every line of my posted ruling is present in the branch ledger, whitespace-normalised, 0 missing; L-RD-R1Q's condition is present.
+>
+> WHAT I CHECKED AND FOUND AS RULED: section 1.1's arm table against rulings 1-8 (C's price stop is never the MA; a high-only latch keeps the candidate stop; the entry-bar block under entry_bar_counts only; ruling 8's two cases with the engine's inequality, 4 open-fill stop-outs + 10 flagged); the order in C's loop (price stop, then latch on that bar's high, then the shared close-below exit, then breakeven), which I accept: a bar that both touches the stop and reaches +2R is stopped, the engine's own convention; ruling 9's intersection with drops by reason; ruling 10 (i)-(iii) in Task 7 and the fixed statements of Task 8; lock 4's per-arm reasons; lock 5 in Task 11 item 4 (no arm-B or arm-C mean in the return); limitations 1-9, each accepted with its reason. Limitation 3 (depth is forward bars in the log) and limitation 5 (era keys are the read's) are accepted: rows carry run_id and forward_sessions and I key ages and eras myself.
+>
+> THE ONE CONDITION (Task 7, ruling 8): the -1R sensitivity for the flagged rows is printed for BOTH primaries, closed_only and mtm_at_horizon, per arm, and for the paired C-B and B-A mtm differences. Reason: by ruling 10 (ii) the decision-grade numbers for C are the mtm ones, and a sensitivity that exists only on closed_only bounds the number I will not read alone. For the paired lines a flagged row is scored -1.0R on each arm that carries the flag. One added test with hand-computed arithmetic on CXW. This is a plan edit of minor scope; it does not need a review round on my account.
+>
+> NOT A CONDITION, stated so it is not inferred: my ruling 10 sentence that both arms of a pair are marked at the same last bar is exact only where both are open; where one side has closed, its realized R stands against the other side's mark, which is what the plan computes and what I meant.
+>
+> THE GOLDEN GATE stands as named: UNIT run 96, GTX run 89, WULF run 89, LTH run 104, TNA run 90, GTLB run 204. I walk them from the raw forward bars when Task 11's rows exist. Executing may start on my account once CHARC has read the form.
+<!-- L-RD-PLAN end -->
+
+**Plan-stage review: BOTH CLEAR, with conditions** (CHARC two, RD one). Executing starts only after the three conditions are applied to the plan BY REPLACEMENT (a plan-only unit, then a fresh executing cell; the brief recommends `implementer-opus-high` for executing).
