@@ -66,3 +66,49 @@ def test_d_res_web_payload_is_a_400_form_band(
     assert resp.status_code == 400, (resp.status_code, resp.text[:600])
     assert "swing journal sync-entry-price" in resp.text
     assert _state(cfg.paths.db_path, trade_id) == before
+
+
+@pytest.mark.parametrize(
+    ("kind", "choice", "payload"),
+    [
+        ("unknown_schwab_subtype", "operator_truth",
+         {"entry_intent": "standard", "entry_price": 1.0}),
+        ("unknown_schwab_subtype", "operator_truth",
+         {"entry_price": 1.0, "entry_intent": "standard"}),
+        ("validator_rejected", "operator_alternative",
+         {"entry_intent": "standard", "entry_price": 1.0}),
+        ("validator_rejected", "operator_alternative",
+         {"entry_price": 1.0, "entry_intent": "standard"}),
+    ],
+    ids=["multi-sibling-first", "multi-entry-price-first",
+         "single-sibling-first", "single-entry-price-first"],
+)
+def test_r1_02_web_a_reserved_sibling_never_shadows_the_refusal(
+    seeded_db: tuple[Config, Path], kind: str, choice: str, payload: dict,
+) -> None:
+    """R1-02 (executing round 1) at the web, both key orders: beside another
+    reserved member the payload still reaches the 400 form band naming
+    ``sync-entry-price``. Pre-fix, multi-field with the sibling first: HTTP
+    500 -- entry_intent's bare ``ReservedJournalFieldError`` is no
+    ``ValueError``, so only the route's generic ``except Exception`` caught
+    it (``reconcile.py``)."""
+    from swing.data.db import connect
+
+    cfg, cfg_path = seeded_db
+    conn = connect(cfg.paths.db_path)
+    try:
+        trade_id, did = trade_scoped_pending(conn, kind=kind)
+    finally:
+        conn.close()
+    before = _state(cfg.paths.db_path, trade_id)
+    with TestClient(create_app(cfg, cfg_path),
+                    raise_server_exceptions=False) as tc:
+        resp = tc.post(
+            f"/reconcile/discrepancy/{did}/resolve", headers=_HX,
+            data={"choice_code": choice, "resolution_reason": "r",
+                  "ambiguity_kind_at_render": kind,
+                  "custom_value": json.dumps(payload)},
+        )
+    assert resp.status_code == 400, (resp.status_code, resp.text[:600])
+    assert "swing journal sync-entry-price" in resp.text
+    assert _state(cfg.paths.db_path, trade_id) == before

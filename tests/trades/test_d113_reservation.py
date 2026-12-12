@@ -89,6 +89,50 @@ def test_d_res_order_every_key_is_evaluated_tier2(
     assert dump_tables(conn, AFFECTED_TABLES) == before
 
 
+# R1-02 (executing round 1): ANOTHER reserved member beside entry_price. The
+# multi-field preflight's per-field walk raises for the FIRST reserved key, so
+# pre-fix `{entry_intent, entry_price}` raised entry_intent's bare
+# `ReservedJournalFieldError` (CLI: its routing text at exit 1; web: a 500)
+# while the reversed order raised the typed entry_price refusal. The single-
+# field and tier-3 heads already refused entry_price over the whole payload
+# first; they are pinned here beside the multi path, both orders each.
+_WITH_RESERVED_SIBLING = (
+    {"entry_intent": "standard", "entry_price": 1.0},
+    {"entry_price": 1.0, "entry_intent": "standard"},
+)
+
+
+@pytest.mark.parametrize(
+    ("kind", "choice", "payload"),
+    [
+        ("unknown_schwab_subtype", "operator_truth", _WITH_RESERVED_SIBLING[0]),
+        ("unknown_schwab_subtype", "operator_truth", _WITH_RESERVED_SIBLING[1]),
+        ("validator_rejected", "operator_alternative",
+         _WITH_RESERVED_SIBLING[0]),
+        ("validator_rejected", "operator_alternative",
+         _WITH_RESERVED_SIBLING[1]),
+    ],
+    ids=["multi-sibling-first", "multi-entry-price-first",
+         "single-sibling-first", "single-entry-price-first"],
+)
+def test_r1_02_a_reserved_sibling_never_shadows_the_refusal_tier2(
+    conn: sqlite3.Connection, kind: str, choice: str, payload: dict,
+) -> None:
+    """R1-02 / C-5 (ii)-(iii): a payload carrying ``entry_price`` gets the
+    typed entry_price refusal in EITHER key order, even beside another
+    reserved member; nothing written."""
+    from swing.trades.reconciliation_auto_correct import (
+        EntryPriceDerivedFieldError,
+    )
+
+    _trade_id, did = trade_scoped_pending(conn, kind=kind)
+    before = dump_tables(conn, AFFECTED_TABLES)
+    with pytest.raises(EntryPriceDerivedFieldError,
+                       match="swing journal sync-entry-price"):
+        _tier2(conn, did, choice, payload)
+    assert dump_tables(conn, AFFECTED_TABLES) == before
+
+
 def _head_on(conn, did) -> int:
     from swing.trades.reconciliation_auto_correct import apply_tier2_resolution
     return apply_tier2_resolution(
@@ -117,6 +161,30 @@ def test_d_res_order_every_key_is_evaluated_tier3(
     head = _head_on(conn, did)
     before = dump_tables(conn, AFFECTED_TABLES)
     with pytest.raises(EntryPriceDerivedFieldError):
+        apply_tier3_override(conn, correction_id=head,
+                             operator_truth_value=payload,
+                             operator_reason="r")
+    assert dump_tables(conn, AFFECTED_TABLES) == before
+
+
+@pytest.mark.parametrize("payload", list(_WITH_RESERVED_SIBLING),
+                         ids=["sibling-first", "entry-price-first"])
+def test_r1_02_a_reserved_sibling_never_shadows_the_refusal_tier3(
+    conn: sqlite3.Connection, payload: dict,
+) -> None:
+    """R1-02 on the tier-3 head (both orders): the entry_price refusal runs
+    over the whole payload before any per-field step, so the reserved
+    sibling never answers first; the head stays the head."""
+    from swing.trades.reconciliation_auto_correct import (
+        EntryPriceDerivedFieldError,
+        apply_tier3_override,
+    )
+
+    _trade_id, did = trade_scoped_pending(conn, kind="unknown_schwab_subtype")
+    head = _head_on(conn, did)
+    before = dump_tables(conn, AFFECTED_TABLES)
+    with pytest.raises(EntryPriceDerivedFieldError,
+                       match="swing journal sync-entry-price"):
         apply_tier3_override(conn, correction_id=head,
                              operator_truth_value=payload,
                              operator_reason="r")

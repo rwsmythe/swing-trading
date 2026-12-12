@@ -88,6 +88,44 @@ def test_d_res_cli_tier2_payload_is_refused_typed(cli, kind, choice) -> None:
     assert _state(db_path, trade_id) == before
 
 
+@pytest.mark.parametrize(
+    ("kind", "choice", "payload"),
+    [
+        ("unknown_schwab_subtype", "operator_truth",
+         {"entry_intent": "standard", "entry_price": 1.0}),
+        ("unknown_schwab_subtype", "operator_truth",
+         {"entry_price": 1.0, "entry_intent": "standard"}),
+        ("validator_rejected", "operator_alternative",
+         {"entry_intent": "standard", "entry_price": 1.0}),
+        ("validator_rejected", "operator_alternative",
+         {"entry_price": 1.0, "entry_intent": "standard"}),
+    ],
+    ids=["multi-sibling-first", "multi-entry-price-first",
+         "single-sibling-first", "single-entry-price-first"],
+)
+def test_r1_02_cli_a_reserved_sibling_never_shadows_the_refusal(
+    cli, kind: str, choice: str, payload: dict,
+) -> None:
+    """R1-02 (executing round 1) at the CLI, both key orders: beside another
+    reserved member (``entry_intent``) the payload still gets the TYPED
+    entry_price refusal (exit 2, ``sync-entry-price``). Pre-fix, multi-field
+    with the sibling first: exit 1 and entry_intent's routing message, the
+    entry_price refusal never reached."""
+    runner, cfg, db_path = cli
+    conn = _open(db_path)
+    try:
+        trade_id, did = trade_scoped_pending(conn, kind=kind)
+    finally:
+        conn.close()
+    before = _state(db_path, trade_id)
+    result = _invoke(runner, cfg, "journal", "discrepancy",
+                     "resolve-ambiguity", str(did), "--choice", choice,
+                     "--custom-value", json.dumps(payload), "--reason", "r")
+    _assert_typed_refusal(result)
+    assert "assign-intent" not in result.output
+    assert _state(db_path, trade_id) == before
+
+
 def test_d_res_cli_t3_payload_carrying_entry_price_is_refused(cli) -> None:
     """D-RES-CLI-T3: a tier-2 ``current_stop`` head, then an override whose
     payload adds ``entry_price`` -> typed refusal; the head stays the head

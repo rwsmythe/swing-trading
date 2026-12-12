@@ -298,8 +298,11 @@ def _refuse_entry_price_in_payload(
 ) -> None:
     """C-5 (iii): refuse a payload that carries ``trades.entry_price`` ANYWHERE
     in it, before any field is selected or written -- on the single-field
-    path (which otherwise picks the FIRST key and silently drops the rest)
-    and at the tier-3 head. Scoped to this member only (L14): the seven
+    path (which otherwise picks the FIRST key and silently drops the rest),
+    at the tier-3 head, and in the multi-field preflight before its per-field
+    reserved walk (which otherwise answers with the FIRST reserved key it
+    meets, Codex executing R1-02). Each site calls it after the byte-exact and
+    immutable whole-payload gates. Scoped to this member only (L14): the seven
     pre-existing reserved members keep their current position."""
     if affected_table == "trades" and "entry_price" in set(field_names):
         raise _reserved_field_refusal("trades", "entry_price")
@@ -599,6 +602,13 @@ def _preflight_reserved_transitions(
     # field's UPDATE execute before `attempt_id` was discovered second -- the
     # JSON-key-order dependence this preflight exists to eliminate.
     _refuse_immutable_journal_fields(affected_table, proposed.keys())
+    # D113 C-5 (ii)-(iii), Codex executing R1-02: trades.entry_price over the
+    # WHOLE payload, BEFORE the per-field walk below. The walk raises for the
+    # FIRST reserved key it meets, so `{entry_intent, entry_price}` answered
+    # with entry_intent's bare `ReservedJournalFieldError` (a web 500) while
+    # the reversed order got the typed refusal. Same position as the single-
+    # field and tier-3 heads: after the byte-exact and immutable gates.
+    _refuse_entry_price_in_payload(affected_table, proposed.keys())
     for field_name, new_value in proposed.items():
         if _reservation_applies(
             conn, affected_table, affected_row_id, field_name, new_value,
