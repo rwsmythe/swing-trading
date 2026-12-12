@@ -364,3 +364,105 @@ def test_an_unreadable_rules_file_is_attention_and_the_probe_carries_on(tmp_path
     assert len(_rows_starting(rows, ".claude/rules/b.md")) == 1
     assert _rows_starting(rows, "CLAUDE.md Gotchas bullets")[0][1].startswith(
         "CLAUDE.md Gotchas bullets: 2, over 700: 0")
+
+
+# ============================================================================
+# Fix set (a), L-CHARC-R0 F1: a .claude/rules/*.md file on disk that git does not
+# track fires ATTENTION. .claude/rules was gitignored once; an untracked rules file
+# exists in ONE checkout only and silently vanishes from every clone and worktree.
+# ============================================================================
+
+
+def _git(root: Path, *args: str) -> None:
+    import subprocess
+    subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True)
+
+
+def _git_root(root: Path) -> Path:
+    _git(root, "init", "-q")
+    return root
+
+
+def test_an_untracked_rules_file_fires_attention(tmp_path):
+    root = _git_root(tmp_path)
+    _rule(root, "a.md", ["- one"])
+    _rule(root, "b.md", ["- two"])
+    _git(root, "add", "-f", ".claude/rules/a.md")
+    rows = harness_probe._rules_tracking_checks(root)
+    assert rows == [(
+        "ATTENTION",
+        ".claude/rules/b.md: not tracked by git -- every other clone and worktree lacks it",
+    )]
+
+
+def test_all_rules_files_tracked_is_one_ok_row(tmp_path):
+    root = _git_root(tmp_path)
+    _rule(root, "a.md", ["- one"])
+    _rule(root, "b.md", ["- two"])
+    _git(root, "add", "-f", ".claude/rules/a.md", ".claude/rules/b.md")
+    assert harness_probe._rules_tracking_checks(root) == [
+        ("OK", ".claude/rules: 2 of 2 rules files tracked by git")]
+
+
+def test_no_rules_files_no_tracking_row(tmp_path):
+    root = _git_root(tmp_path)
+    assert harness_probe._rules_tracking_checks(root) == []
+
+
+def test_a_root_that_is_not_a_git_work_tree_root_is_info(tmp_path):
+    # Nested one level down so the root is never a work-tree top, whether or not
+    # tmp_path itself happens to sit inside some repository.
+    root = tmp_path / "not-a-repo"
+    _rule(root, "a.md", ["- one"])
+    assert harness_probe._rules_tracking_checks(root) == [(
+        "INFO",
+        ".claude/rules: git tracking not checked (root is not a git work-tree root)",
+    )]
+
+
+def test_a_subdirectory_of_a_repo_is_not_a_work_tree_root(tmp_path):
+    _git_root(tmp_path)
+    root = tmp_path / "sub"
+    _rule(root, "a.md", ["- one"])
+    _git(tmp_path, "add", "-f", "sub/.claude/rules/a.md")
+    assert harness_probe._rules_tracking_checks(root)[0][0] == "INFO"
+
+
+def test_git_unavailable_is_info_and_never_a_crash(tmp_path, monkeypatch):
+    _rule(tmp_path, "a.md", ["- one"])
+
+    def no_git(*args, **kwargs):
+        raise FileNotFoundError("git")
+
+    monkeypatch.setattr(harness_probe.subprocess, "run", no_git)
+    assert harness_probe._rules_tracking_checks(tmp_path) == [(
+        "INFO", ".claude/rules: git tracking not checked (FileNotFoundError)")]
+
+
+def test_every_live_rules_file_is_tracked():
+    """The live tree: every rules file on disk is in git's index."""
+    repo = Path(__file__).resolve().parents[2]
+    rows = harness_probe._rules_tracking_checks(repo)
+    n = len(harness_probe._rules_files(repo))
+    assert rows == [("OK", f".claude/rules: {n} of {n} rules files tracked by git")]
+
+
+def test_main_reports_an_untracked_rules_file(tmp_path, monkeypatch, capsys):
+    import sys
+    root = _git_root(tmp_path)
+    _write(root / "CLAUDE.md", "# t\n\nline2\nline3\n")
+    _rule(root, "a.md", ["- one"])
+    monkeypatch.setattr(sys, "argv", [
+        "harness_probe.py", "--root", str(root),
+        "--memory-dir", str(root / "no-such-memory-dir"),
+    ])
+    code = harness_probe.main()
+    out = capsys.readouterr().out
+    assert code == 1, out
+    assert ("[ATTENTION] .claude/rules/a.md: not tracked by git -- every other clone "
+            "and worktree lacks it") in out
+    _git(root, "add", "-f", ".claude/rules/a.md")
+    code = harness_probe.main()
+    out = capsys.readouterr().out
+    assert code == 0, out
+    assert "[OK] .claude/rules: 1 of 1 rules files tracked by git" in out

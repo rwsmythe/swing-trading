@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import math
 import os
+import subprocess
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -42,6 +43,8 @@ CONTEXT_DOC_CHARS_MAX = 120_000
 CONTEXT_DOC_CHARS_MAX_BY_DOC = {"docs/orchestrator-context.md": 60_000}
 # The path-scoped rules files (the boot-weight rider, 2026-12-12), relative to root.
 CLAUDE_RULES_DIR = ".claude/rules"
+# Seconds allowed for each git call of the rules-tracking check (L-CHARC-R0).
+GIT_TIMEOUT_SECONDS = 30
 # The state pointer cap (docs/harness-architecture.md section 6, operator-directed
 # 2026-12-11): every docs/*-state.md, measured in CHARACTERS, ATTENTION over it.
 STATE_POINTER_CHARS_MAX = 20_000
@@ -343,6 +346,56 @@ def _context_doc_checks(root: Path) -> list[tuple[str, str]]:
     return rows
 
 
+def _rules_tracking_checks(root: Path) -> list[tuple[str, str]]:
+    """Report rows (level, line): is every .claude/rules/*.md on disk tracked by git?
+
+    L-CHARC-R0 F1 (2026-12-12): .claude/rules was once gitignored, and a rules
+    file git does not track exists in ONE checkout only -- every clone and
+    worktree silently lacks it. An untracked file -> one ATTENTION row each; all
+    tracked -> one OK row. No rules files -> no row. "Tracked" means in git's
+    index (`git ls-files`). The check runs only when root IS the top of a git
+    work tree; otherwise, or when git cannot run, a single INFO row says it was
+    not checked -- never a crash.
+    """
+    rules = _rules_files(root)
+    if not rules:
+        return []
+    not_checked = f"{CLAUDE_RULES_DIR}: git tracking not checked"
+    try:
+        top = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "--show-toplevel"],
+            capture_output=True, timeout=GIT_TIMEOUT_SECONDS,
+        )
+        top_dir = top.stdout.decode("utf-8", errors="replace").strip()
+        if top.returncode != 0 or not top_dir or not os.path.samefile(top_dir, root):
+            return [("INFO", f"{not_checked} (root is not a git work-tree root)")]
+        listed = subprocess.run(
+            ["git", "-C", str(root), "ls-files", "-z", "--", CLAUDE_RULES_DIR],
+            capture_output=True, timeout=GIT_TIMEOUT_SECONDS,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        return [("INFO", f"{not_checked} ({type(exc).__name__})")]
+    if listed.returncode != 0:
+        return [("ATTENTION", f"{CLAUDE_RULES_DIR}: git ls-files failed "
+                              f"(exit {listed.returncode}) -- tracking unknown")]
+    tracked = {
+        os.path.normcase(p)
+        for p in listed.stdout.decode("utf-8", errors="replace").split("\0") if p
+    }
+    untracked = [
+        p for p in rules
+        if os.path.normcase(f"{CLAUDE_RULES_DIR}/{p.name}") not in tracked
+    ]
+    if not untracked:
+        return [("OK", f"{CLAUDE_RULES_DIR}: {len(rules)} of {len(rules)} rules files "
+                       "tracked by git")]
+    return [(
+        "ATTENTION",
+        f"{CLAUDE_RULES_DIR}/{_printable_ascii(p.name)}: not tracked by git -- "
+        "every other clone and worktree lacks it",
+    ) for p in untracked]
+
+
 def _rules_files(root: Path) -> list[Path]:
     """The top-level .claude/rules/*.md FILES under root, sorted (none -> [])."""
     rules_dir = root / CLAUDE_RULES_DIR
@@ -447,6 +500,10 @@ def main() -> int:
 
     # CLAUDE.md weight + Gotchas section -- pure helper, root-explicit.
     for level, line in _claude_md_checks(root):
+        report(level, line)
+
+    # Every rules file on disk is tracked by git (L-CHARC-R0) -- pure helper.
+    for level, line in _rules_tracking_checks(root):
         report(level, line)
 
     # Live charter / context docs -- pure helper, the per-document caps.
