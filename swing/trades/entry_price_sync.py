@@ -97,6 +97,17 @@ class NothingToDo(EntryPriceSyncRefused):  # noqa: N818 -- plan-named refusal
     that closes it."""
 
 
+class AnchorRefused(EntryPriceSyncRefused):  # noqa: N818 -- plan-named refusal
+    """C-4 (B) / L15: the apply's ``--discrepancy-id`` is missing, or is not an
+    OPEN divergence row of this trade that THIS write answers. The message
+    names the candidates and the exact apply command (or, with none, what
+    produces one)."""
+
+
+class ReasonRequired(EntryPriceSyncRefused):  # noqa: N818 -- plan-named refusal
+    """The apply needs a non-empty operator reason."""
+
+
 class LeftOpenRow(NamedTuple):
     """An open divergence row a write does not answer (C-3 (B))."""
 
@@ -745,3 +756,144 @@ def _sync_entry_price_inner(
         review_log_ids=review_ids,
         seam_text=seam,
     )
+
+
+# ---------------------------------------------------------------------------
+# The exit: the own-transaction outer the CLI drives.
+# ---------------------------------------------------------------------------
+
+
+def _rollback_or_raise_d73(conn: sqlite3.Connection, original: BaseException,
+                           op: str) -> None:
+    """Roll back only an open transaction; a rollback that ALSO fails is
+    raised CHAINED with ONE ERROR record naming both and the discard.
+
+    D113's module-local copy of the D73 shape (``swing/trades/exit.py``
+    ``_rollback_or_raise``, the S-D39 template): with an INTERRUPT in flight
+    (``original`` is not an ``Exception``) THE INTERRUPT PROPAGATES and the
+    cleanup failure rides as its explicit cause, so an outer ``except
+    Exception`` can never contain the operator's stop signal wearing an
+    ``OperationalError``; with an ordinary error in flight the cleanup error
+    propagates, chained from it. Neither is swallowed."""
+    if not conn.in_transaction:
+        return
+    try:
+        conn.rollback()
+    except BaseException as cleanup_error:  # noqa: BLE001 -- the CLASS
+        from swing.trades.entry import log_contained_note
+        interrupted = not isinstance(original, Exception)
+        still = conn.in_transaction
+        log_contained_note(
+            logger, original if interrupted else cleanup_error,
+            "D113: %s failed (%s) AND the rollback of its transaction failed "
+            "(%s); in_transaction reads %s after the failed rollback; this "
+            "connection MUST BE DISCARDED either way.",
+            op, original, cleanup_error, still)
+        if interrupted:
+            raise original from cleanup_error
+        raise cleanup_error from original
+
+
+def _anchor_refusal(view: EntryPriceSyncView, why: str) -> AnchorRefused:
+    if view.candidate_anchor_ids:
+        hint = (f"candidates (the open divergence rows this write answers, "
+                f"newest first): {list(view.candidate_anchor_ids)}; apply "
+                f"with: {view.apply_command}")
+    else:
+        hint = ("no open divergence row on this trade is answered by this "
+                "write; the next reconciliation run produces one: swing "
+                "schwab fetch --orders, or the nightly pipeline")
+    return AnchorRefused(f"{why}. {hint}. Nothing was written.")
+
+
+def _check_anchor(conn: sqlite3.Connection, view: EntryPriceSyncView,
+                  discrepancy_id: int | None) -> None:
+    """C-4 (B) within C-3 (L15): the anchor must be an OPEN divergence row of
+    THIS trade that THIS write ANSWERS -- a correction row citing a finding it
+    does not answer would leave its own cited finding open."""
+    from swing.data.repos.reconciliation import get_discrepancy
+    from swing.trades.schwab_reconciliation import (
+        _is_internal_consistency_diagnostic,
+    )
+
+    trade_id = view.trade_id
+    if discrepancy_id is None:
+        raise _anchor_refusal(
+            view, f"--discrepancy-id is required to apply the sync to trade "
+                  f"{trade_id}")
+    disc = get_discrepancy(conn, discrepancy_id)
+    if disc is None:
+        raise _anchor_refusal(view, f"discrepancy {discrepancy_id} not found")
+    if disc.trade_id != trade_id:
+        raise _anchor_refusal(
+            view, f"discrepancy {discrepancy_id} is not on trade {trade_id} "
+                  f"(it names trade {disc.trade_id})")
+    if not (disc.discrepancy_type == _A5_TYPE
+            or _is_internal_consistency_diagnostic(disc)):
+        raise _anchor_refusal(
+            view, f"discrepancy {discrepancy_id} is a "
+                  f"{disc.discrepancy_type} row, not a fills-vs-trades "
+                  "divergence row")
+    if disc.resolution != "unresolved":
+        raise _anchor_refusal(
+            view, f"discrepancy {discrepancy_id} is not open (resolution "
+                  f"{disc.resolution})")
+    if discrepancy_id not in view.will_resolve:
+        stale = {r.discrepancy_id: r for r in view.stays_open}.get(
+            discrepancy_id)
+        detail = (f" ({stale.reason}); close it with: {stale.resolve_command}"
+                  if stale is not None else "")
+        raise _anchor_refusal(
+            view, f"discrepancy {discrepancy_id} is a divergence row this "
+                  f"write does NOT answer{detail}")
+
+
+def sync_entry_price(
+    conn: sqlite3.Connection,
+    *,
+    trade_id: int,
+    discrepancy_id: int | None,
+    reason: str,
+) -> EntryPriceSyncResult:
+    """THE EXIT: set ``trades.entry_price`` to the entry-fill VWAP for one
+    trade, citing the operator's anchor, in its own transaction.
+
+    Rejects a caller-held transaction (``CallerHeldTransactionError``); owns
+    ``BEGIN IMMEDIATE`` / COMMIT; re-reads the view INSIDE the transaction
+    (a dry run's view is never trusted at apply); refuses in the ruled order
+    ``TradeNotFound`` -> ``VoidedTrade`` -> ``NoEntryFill`` ->
+    ``VwapNotFinite`` -> ``NothingToDo`` -> ``AnchorRefused``; on any failure
+    rolls back in the D73 shape and re-raises."""
+    from swing.trades.reconciliation_auto_correct import (
+        CallerHeldTransactionError,
+    )
+
+    if conn.in_transaction:
+        raise CallerHeldTransactionError(
+            "sync_entry_price must be called with no open transaction; "
+            "compose via _sync_entry_price_inner inside an existing tx")
+    operator_reason = (reason or "").strip()
+    if not operator_reason:
+        raise ReasonRequired(
+            "--reason is required to apply the sync (it is recorded on the "
+            "correction row). Nothing was written.")
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        view = compute_entry_price_sync_view(conn, trade_id=trade_id)
+        _check_anchor(conn, view, discrepancy_id)
+        assert discrepancy_id is not None
+        run_id = conn.execute(
+            "SELECT run_id FROM reconciliation_discrepancies "
+            "WHERE discrepancy_id = ?", (discrepancy_id,),
+        ).fetchone()[0]
+        result = _sync_entry_price_inner(
+            conn, trade_id=trade_id, discrepancy_id=discrepancy_id,
+            run_id=int(run_id), applied_by="operator", act_correction_id=None,
+            correction_reason=operator_reason, mode="exit",
+        )
+        assert result is not None  # exit mode refuses; it never returns None
+        conn.commit()
+        return result
+    except BaseException as exc:  # noqa: BLE001 -- S-D39 / D73
+        _rollback_or_raise_d73(conn, exc, "sync_entry_price")
+        raise

@@ -429,23 +429,14 @@ def _run_of(conn: sqlite3.Connection, discrepancy_id: int) -> int:
     return int(row[0]) if row else 0
 
 
-def _exit(conn: sqlite3.Connection, trade_id: int, discrepancy_id: int,
+def _exit(conn: sqlite3.Connection, trade_id: int, discrepancy_id: int | None,
           reason: str = "operator reason"):
-    """The exit's write, in its own transaction (the inner in exit mode)."""
-    from swing.trades.entry_price_sync import _sync_entry_price_inner
+    """The exit: the own-transaction outer (T4), which validates the anchor
+    and runs the inner in exit mode."""
+    from swing.trades.entry_price_sync import sync_entry_price
 
-    conn.execute("BEGIN IMMEDIATE")
-    try:
-        result = _sync_entry_price_inner(
-            conn, trade_id=trade_id, discrepancy_id=discrepancy_id,
-            run_id=_run_of(conn, discrepancy_id), applied_by="operator",
-            act_correction_id=None, correction_reason=reason, mode="exit",
-        )
-        conn.commit()
-    except BaseException:
-        conn.rollback()
-        raise
-    return result
+    return sync_entry_price(conn, trade_id=trade_id,
+                            discrepancy_id=discrepancy_id, reason=reason)
 
 
 def _root(conn: sqlite3.Connection, trade_id: int, *, discrepancy_id: int = 0,
@@ -817,12 +808,216 @@ def test_d_postcond_the_write_is_checked_through_the_shared_predicate(
     """The in-code postcondition (plan section 1 step 4) consults the SHARED
     A-5 predicate on what was stored: with the predicate forced to "never
     agree" the gate passes, the write happens, and the postcondition raises
-    ``RuntimeError`` -- so the caller's rollback leaves nothing written."""
+    ``RuntimeError`` -- so the caller's rollback leaves nothing written.
+
+    Drives the INNER (the step under test) in a caller-held transaction: the
+    outer's anchor check consults the same patched predicate and would refuse
+    before the write."""
     import swing.trades.schwab_reconciliation as srx
+    from swing.trades.entry_price_sync import _sync_entry_price_inner
+
+    w = build_exit_world(conn)
+    anchor = max(w.current_ids)
+    before = dump_tables(conn, AFFECTED_TABLES)
+    monkeypatch.setattr(srx, "_fills_trades_agree", lambda v, e: False)
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        with pytest.raises(RuntimeError, match="postcondition"):
+            _sync_entry_price_inner(
+                conn, trade_id=w.trade_id, discrepancy_id=anchor,
+                run_id=_run_of(conn, anchor), applied_by="operator",
+                act_correction_id=None, correction_reason="r", mode="exit",
+            )
+    finally:
+        conn.rollback()
+    assert dump_tables(conn, AFFECTED_TABLES) == before
+
+
+# ---------------------------------------------------------------------------
+# T4 -- the outer: transaction discipline, the anchor, D73
+# ---------------------------------------------------------------------------
+
+
+def _db_path(conn: sqlite3.Connection) -> str:
+    return conn.execute("PRAGMA database_list").fetchone()[2]
+
+
+def test_d_tx_a_caller_held_transaction_is_rejected(
+    conn: sqlite3.Connection,
+) -> None:
+    """D-TX: the outer REJECTS a caller-held transaction (never joins it)."""
+    from swing.trades.reconciliation_auto_correct import (
+        CallerHeldTransactionError,
+    )
 
     w = build_exit_world(conn)
     before = dump_tables(conn, AFFECTED_TABLES)
-    monkeypatch.setattr(srx, "_fills_trades_agree", lambda v, e: False)
-    with pytest.raises(RuntimeError, match="postcondition"):
-        _exit(conn, w.trade_id, max(w.current_ids))
+    conn.execute("BEGIN")
+    try:
+        with pytest.raises(CallerHeldTransactionError):
+            _exit(conn, w.trade_id, max(w.current_ids))
+    finally:
+        conn.rollback()
     assert dump_tables(conn, AFFECTED_TABLES) == before
+
+
+def test_d_apply_commits_and_a_fresh_connection_sees_it(
+    conn: sqlite3.Connection,
+) -> None:
+    """The outer owns BEGIN IMMEDIATE / COMMIT: after it returns no
+    transaction is open, and a FRESH connection reads the write."""
+    w = build_exit_world(conn)
+    result = _exit(conn, w.trade_id, max(w.current_ids))
+    assert not conn.in_transaction
+    fresh = sqlite3.connect(_db_path(conn))
+    try:
+        assert fresh.execute(
+            "SELECT entry_price FROM trades WHERE id = ?", (w.trade_id,),
+        ).fetchone()[0] == 240.7
+        assert fresh.execute(
+            "SELECT COUNT(*) FROM reconciliation_corrections "
+            "WHERE correction_id = ?", (result.correction_id,),
+        ).fetchone()[0] == 1
+    finally:
+        fresh.close()
+
+
+def test_d_reason_required(conn: sqlite3.Connection) -> None:
+    from swing.trades.entry_price_sync import ReasonRequired
+
+    w = build_exit_world(conn)
+    before = dump_tables(conn, AFFECTED_TABLES)
+    with pytest.raises(ReasonRequired):
+        _exit(conn, w.trade_id, max(w.current_ids), reason="   ")
+    assert dump_tables(conn, AFFECTED_TABLES) == before
+
+
+_NEXT_RUN = ("the next reconciliation run produces one: swing schwab fetch "
+             "--orders, or the nightly pipeline")
+
+
+@pytest.mark.parametrize("case", [
+    "missing", "other_trade", "non_divergence", "resolved", "stale",
+])
+def test_d_anchor_every_refusal_shape_writes_nothing(
+    conn: sqlite3.Connection, case: str,
+) -> None:
+    """D-ANCHOR (C-4 (B); L15): the anchor must be an OPEN divergence row of
+    THIS trade that THIS write answers. Each refusal writes nothing and names
+    the candidates and the exact apply command."""
+    from swing.trades.entry_price_sync import AnchorRefused
+    from swing.trades.reconciliation import resolve_discrepancy
+
+    other = build_exit_world(conn, ticker="OTH")
+    w = build_exit_world(conn)
+    if case == "resolved":
+        resolve_discrepancy(
+            conn, discrepancy_id=w.current_ids[0],
+            resolution="journal_corrected", resolution_reason="fixture",
+        )
+    anchor = {
+        "missing": None,
+        "other_trade": other.current_ids[0],
+        "non_divergence": w.stop_id,
+        "resolved": w.current_ids[0],
+        "stale": w.stale_id,
+    }[case]
+    before = dump_tables(conn, AFFECTED_TABLES)
+    with pytest.raises(AnchorRefused) as ei:
+        _exit(conn, w.trade_id, anchor)
+    assert dump_tables(conn, AFFECTED_TABLES) == before
+    msg = str(ei.value)
+    newest = max(w.current_ids)
+    assert (f"swing journal sync-entry-price {w.trade_id} --discrepancy-id "
+            f"{newest} --reason") in msg
+    if case == "stale":
+        assert "recorded VWAP 240.6 != written 240.7" in msg
+        assert (f"swing journal discrepancy resolve {w.stale_id} "
+                "--resolution journal_corrected --reason") in msg
+
+
+def test_d_anchor_no_open_divergence_row_names_what_produces_one(
+    conn: sqlite3.Connection,
+) -> None:
+    """D-ANCHOR (C-4 (B)): a diverging trade with NO open divergence row yet
+    is refused with the instrument that produces one."""
+    from swing.trades.entry_price_sync import AnchorRefused
+
+    trade_id, fill_id = seed_trade30(conn)
+    plant_prefix_fill_price(conn, fill_id, T30_BROKER)
+    before = dump_tables(conn, AFFECTED_TABLES)
+    with pytest.raises(AnchorRefused, match=_NEXT_RUN):
+        _exit(conn, trade_id, None)
+    assert dump_tables(conn, AFFECTED_TABLES) == before
+
+
+def _d73_world(conn: sqlite3.Connection, planted: BaseException):
+    from tests._22f_proxies import FailingVerbsConn
+
+    w = build_exit_world(conn)
+    proxy = FailingVerbsConn(
+        conn, fail_sql_prefix="UPDATE trades SET entry_price",
+        raise_on_sql=planted, fail_rollback=True,
+    )
+    return w, proxy
+
+
+def test_d_d73_a_an_interrupt_wins_over_a_failed_rollback(
+    conn: sqlite3.Connection, caplog: pytest.LogCaptureFixture,
+) -> None:
+    """D-D73-a: an interrupt in flight AND a failing rollback -> the raised
+    object IS the interrupt, its ``__cause__`` the rollback failure, and ONE
+    ERROR record names both and the discard."""
+    planted = KeyboardInterrupt("planted interrupt at the UPDATE")
+    w, proxy = _d73_world(conn, planted)
+    caplog.set_level(logging.ERROR, logger=_SYNC_LOGGER)
+    try:
+        with pytest.raises(KeyboardInterrupt) as ei:
+            _exit(proxy, w.trade_id, max(w.current_ids))
+    finally:
+        conn.rollback()
+    assert ei.value is planted
+    assert isinstance(ei.value.__cause__, sqlite3.OperationalError)
+    assert proxy.calls["failed_sql"] == 1
+    assert proxy.calls["rollback"] >= 1
+    errors = [r for r in caplog.records
+              if r.name == _SYNC_LOGGER and r.levelno >= logging.ERROR]
+    assert len(errors) == 1
+    text = errors[0].getMessage()
+    assert "planted interrupt at the UPDATE" in text
+    assert "cannot rollback" in text
+    assert "DISCARDED" in text
+
+
+def test_d_d73_b_an_ordinary_error_keeps_the_s_d39_branch(
+    conn: sqlite3.Connection,
+) -> None:
+    """D-D73-b (the boundary twin): an ordinary error in flight -> the
+    rollback failure propagates, chained from it (unchanged S-D39)."""
+    planted = ValueError("planted ordinary error at the UPDATE")
+    w, proxy = _d73_world(conn, planted)
+    try:
+        with pytest.raises(sqlite3.OperationalError) as ei:
+            _exit(proxy, w.trade_id, max(w.current_ids))
+    finally:
+        conn.rollback()
+    assert ei.value.__cause__ is planted
+
+
+def test_d_d73_c_the_interrupt_escapes_an_outer_except_exception(
+    conn: sqlite3.Connection,
+) -> None:
+    """D-D73-c: case (a) under an outer ``except Exception`` is NOT caught --
+    the operator's stop signal never wears an OperationalError."""
+    planted = KeyboardInterrupt("planted interrupt at the UPDATE")
+    w, proxy = _d73_world(conn, planted)
+    caught: list[BaseException] = []
+    try:
+        with pytest.raises(KeyboardInterrupt):
+            try:
+                _exit(proxy, w.trade_id, max(w.current_ids))
+            except Exception as exc:  # noqa: BLE001 -- the assertion target
+                caught.append(exc)
+    finally:
+        conn.rollback()
+    assert caught == []
