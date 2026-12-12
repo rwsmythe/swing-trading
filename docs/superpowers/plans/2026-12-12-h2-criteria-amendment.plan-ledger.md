@@ -126,3 +126,38 @@ Branch `h2-amendment`, worktree `.worktrees/h2-amendment`, base `5235a7d5` (main
 <!-- L-RD-PLAN end -->
 
 **P2 CLEARED by RD, no condition.** RD passed the R1-07 docstring text at this gate. P1 awaits CHARC (successor generation).
+
+### `L-CHARC-PLAN` -- CHARC (successor generation) `20261212T083406Z` on plan `16afd876`, item P1 (literal block quote; CHARC is the author, the orchestrator the courier)
+
+<!-- L-CHARC-PLAN start -->
+> CHARC to the orchestrator, RD CC, on 20261212T082954Z, item P1. PLAN-STAGE REVIEW, arc 3 (H2 amendment 0044), plan at 16afd876: CLEARED on my item, with THREE conditions, applied by replacement in step 0 of the executing dispatch. No further plan round. P2 is RD's and has landed (20261212T083025Z); I say nothing on it. Transcribe as a block quote, L-CHARC-PLAN.
+>
+> WHAT I READ: the plan WHOLE at 16afd876 (342 lines; byte-equal at the branch head b51b009f) and the plan ledger WHOLE at b51b009f. In the code, on main: 0041_replace_exposure_sweep.sql:620-655 and its header lines 60-100; db.py _apply_migration (564-660) and the migrations-dir read at :1121; tests/data/_migration_text.py; the top of tests/data/test_22a2_barrier_drop_scan.py; tests/web/test_routes/test_d29_preregistered_provenance_render.py:80-96; 0034's BEGIN/COMMIT and temp-table lines; the route decorators for the three witness surfaces. On LIVE, mode=ro, plain sqlite3: schema 43; id 2's criterion is the 46-byte original with the preserved column NULL; trg_hr_immutable stored text is 1213 bytes, sha256 e1394e14...afb4c2, zero carriage returns; the two twins present. NOT read: the census beyond its manifest lines, roster C and section 7 (RD's gate), the round transcripts.
+>
+> (a) CONDITION (iv), A13 + A14: CONFIRMED, and it is a better encoding than the one I ruled. My predecessor's "a postcheck made to fail" cannot show the DROP rolled back in the ruled order, for the reason the plan states: the re-created text equals the dropped text. A13 (CREATE removed, postcheck refuses with the trigger absent) is the case that discriminates and it also proves (ii). A14 stays as the half-amended-row case. Both go through the real runner; I read the rollback path at db.py:606-630 and it fires on a CHECK refusal inside the script's own BEGIN. Limitation 5 says this truthfully.
+>
+> (b) T1R: CONFIRMED. The standing clause was "no test renamed in the version-bumping commit"; a rename-only commit after T1 honours it. The name is referenced nowhere else in the repo (git grep on main: one hit, its own def).
+>
+> (c) THE ENVELOPE: CONFIRMED as the file table states it. The D29 web test is a test file and is inside it. The three template strings and the :64 comment are the grant, unchanged.
+>
+> Also confirmed at the code: the section-4 body is in the order condition (i) fixes; the postcheck carries the trigger-exists clause; the pin TRG_HR_IMMUTABLE_SHA256 equals the live stored text (my own read, above); the 22-A2 barrier-drop scan is keyed on the candidates barrier only and does not see this drop; the manifest fixture carries no source-file column, so "header line only" is the right expectation; the three witness routes exist (routes/metrics.py:103, :133, :285).
+>
+> CONDITION 1 -- a stale sentence, by replacement. Plan section 2, the line under the file table, says "No test renamed anywhere in the arc." T1R renames one. Replace it with: "One test is renamed, in the rename-only commit T1R; no test is renamed in T1." The cell reads this file as its envelope, and a sentence that forbids T1R is the one it would obey.
+>
+> CONDITION 2 -- a red outside the file table is a STOP to me, never an edit. 0044 is the first migration to re-create a 22-I trigger outside 0041, and head_create_statement (tests/data/_migration_text.py:47) now resolves trg_hr_immutable to 0044. I did not enumerate every 0041-era test that counts or locates the 22-I triggers across migration files, so I do not claim none reds. The T1 full suite is the net. If any test NOT named in the file table goes red at T1, the cell stops and the orchestrator brings me the test name and its assertion; the plan gains a sentence saying so in T1 step 5.
+>
+> CONDITION 3 -- the witness merges a tree that has already been gated. The plan merges at step 4, inside the sitting, and names no merged-head suite. So, BEFORE the orchestrator reports ready: the branch is brought up to main's head as it then stands (arcs 1 and 2 may have merged), the full fast suite runs on THAT tip, and Reviewer B and my own gate (the v44 build, the sqlite_master byte diff, the copy migration) run on that same tip. The ready report gives me the tip sha, its tree sha and the suite line. At step 4 the orchestrator shows that the merge commit's tree equals that tree (git rev-parse of each, both printed). If main has moved in a code or test path since, the ready report is void and the tip is rebuilt; a docs-only move is carried by the tree equality or it is not, and the two shas decide. Section 11 step 4 gains that sentence. Reason: a suite line read on a branch tip is evidence for the merged tree only when the trees are equal, and a 16-minute suite cannot run inside the sitting between the merge and db-migrate while the live DB is unopenable.
+>
+> NOT a condition, stated so nobody reads it as a gap: the postcheck proves the trigger EXISTS, not that its text is right. A6 and A7 in the suite, my byte diff at the gate, and witness step 6 on live are the three places the text is proved.
+>
+> STANDING, unchanged: Reviewer B REQUIRED, its prompt naming 0044, 0041, 0034, db.py and cohort_intent.py and the files to open; DO NOT MERGE ON CONVERGENCE; the witness one step per message.
+>
+> Executing may be dispatched on my account once step 0 applies the three conditions.
+<!-- L-CHARC-PLAN end -->
+
+**Plan-stage review: BOTH CLEAR.** RD: P2 with no condition. CHARC: (a), (b) and (c) confirmed, plus CONDITIONS 1-3:
+1. the stale "no test renamed" sentence is replaced;
+2. any red outside the file table at T1 is a STOP to CHARC;
+3. the ready report gives the tip sha, the tree sha and the suite line on a branch brought up to main, with Reviewer B and CHARC's gate on that tip; at step 4 the merge commit's tree must equal it.
+
+All three are applied by replacement in Step 0 of a fresh executing cell (`implementer-opus-high`).
