@@ -973,3 +973,235 @@ Moved at the 2026-11-11 size-trigger trim of `docs/orchestrator-context.md` (122
      - Registered for after D84: D91 (stuck detections; RD semantics), D92 (range reads merging two adjustment bases on 55 tickers), D93 (zero-price bars pass the archive barriers).
 - **Plan cells run out of context:** two writing-plans cells (opus-xhigh) passed 400K reading the whole comms record. Brief a plan cell with a NARROW reading list, and expect a continuation cell.
 
+## Appended 2026-12-12 (boot-weight rider package 1)
+
+Moved VERBATIM from `docs/orchestrator-context.md` as it stood at commit 602cd45b (boot-weight rider, package 1, commit 1; brief `docs/phase22-rider-boot-weight-commissioning-brief.md` section 2; keep/move list `docs/superpowers/plans/2026-12-12-boot-weight-rider.ledger.md` section "Package 1"). Each block below is byte-equal to its source lines; the marker line above each block is the only added text. The active file keeps one pointer line per block naming the title, the owner and this section. Every move whose ground was "owned by X" was checked by READING X; the entries X did not state stayed in the active file.
+
+**[block 1 of 17] source lines 82-134 -- Currently in-flight work, everything below its two lead notes (2026-09 to 2026-11: the Codex-lane block, the D84 and widening blocks, every Prior-state block, the 22-I / 22-F / exit re-render / 2026-10-19 paragraphs, the QUEUE and trading-reality paragraphs, the superseded earlier-phase sub-section). Owner: the newest docs/orchestrator-handoff-*.md holds the live state; the open items with forward force are re-stated in commit 2.**
+
+### Currently in-flight (2026-11-11): **the Codex implementer-lane arc is DISPATCHED** (CHARC brief `e0d3ddd9`, operator-commissioned 2026-11-03; Stage 0 first, in `.worktrees/codex-lane`). The cap episode is closed; trade 29 SG's label correction waits on CHARC's mechanism ruling.
+
+- **Codex implementer lane (2026-11-11):** one `implementer-opus-xhigh` cell, Stage 0 (probed facts, a return report and no commit), then CHARC's plan-stage read, then the ports P1-P6. Locks: nothing under `swing/`; `scripts/role_mail.py`, the hooks and the launcher are not this arc's. Gate: Reviewer A (the WSL Codex chain, `strong`), Reviewer B mine, the merged-head suite, then the operator witness step by step.
+- **The cap (closed 2026-10-30):** the cap STAYS UNSET (RD ruling, operator-agreed, `be5464a3`): a cap is set only from a measured cost (the observe wall nearing 1,800 s). The hole closed at run 203 (110 detections on all 22 watch names; RD's v2.5 addendum `8a6cde5d`). CHARC holds D100 (a raise inside `step_guard` leaves no warnings entry) and D101 (no per-run detection-count health check).
+- **Trade 29 SG (2026-11-10, RD ruling, operator-concurred):** a legitimate H2 fire on eval 193 whose label the entry-form prefill stamped from the fill night (#30). The label becomes the fire's H2 label by a RECORDED correction; CHARC rules the mechanism, then I execute; RD witnesses H2 4 -> 5.
+
+- **D84, the capital soft-stop arc (risk is a flag, not a gate).**
+  - Merged `--no-ff` at `42d0365c`. The merged head is green (15624 / 13 / 0, after one reaper-killed attempt). The nine research pins were filled at `54c5a299`, and CHARC called MAIN GREEN.
+  - Review: **STOPPED-AND-ROUTED at round 5** (A5-01 was declined and registered as D98), and Reviewer B was clean.
+  - The plan 6.3 operator witness PASSED on scratch copies, recorded at `6994d32c` and `cea1b8f7`. CHARC DISCHARGED amendment 3 (a stubbed auto-fill). RD's VII.F boundary note is at `d0d9aaa8`: the first post-boundary run, 200 / 186, is quiet.
+  - Record: `docs/superpowers/plans/2026-10-26-d84-soft-stop.exec-ledger.md`. Evidence: `~/swing-data/review-transcripts/d84-soft-stop/`.
+  - The worktrees are removed; the branches `d84-exec` and `d84-plan` are KEPT. Main is pushed.
+- **Widening stage 1 and the cap (2026-10-28):** the cap of 15 (`9a8eeb09`) sorted watch by `rs_rank`, which is NULL on every live row, so `pattern_detect` raised on runs 201 and 202. Safe floor `fbcd4dcf`; the ranked fix (by `rs_return_12w_vs_spy` desc, `dropped_tickers` in the #27 row) merged at `c84f21cd`, merged head 15631 / 13 / 0. **The cap-fix cell used the Agent tool's `isolation: worktree`, against C-b; never again.**
+  - **Standing watches:**
+    - the first real auto-filled entry on a flagged ticker (the live-emitter watch; record it in the exec ledger);
+    - the first live risk-flagged A+ (RD).
+  - **Registered from D84:** D96 (H4 operator-asserted), D97 (the entry form sizes on unfloored equity), D98 (A5-01 re-render staleness), D99 (on a LIVE card the correction affordance offers only `acted_manually`; a swing/web rider, triggered by the next latch-surface touch or D94 (c)). D91, D92 and D93 remain queued.
+- **The background-shell reaper** (CHARC `586ccd6a`): Claude Code stops an IDLE session's background shell under host memory pressure. It is off from the next launch. Until then, keep the session busy with a foreground until-loop wait while a background suite runs.
+
+### Prior state (2026-10-19): D79 MERGED at `38c1d97d` -- MOVED verbatim to the archive companion §"Appended 2026-11-11" at the size-trigger trim.
+
+### Prior state: PHASE 22 ACTIVE — **22-F MERGED 2026-09-26 at `58368c86` (code-only, schema v41 unchanged); the `d4f2cbed` grant is SPENT; the next arc is the operator's to commission**
+
+**Re-derive every fact here before relying on it; this section decays by default.** The newest `docs/orchestrator-handoff-*.md` and the arc ledgers are the detailed record; this is the pointer.
+
+**`main`** is well ahead of `origin/main` and NOT pushed — the push is the operator's. **Schema v41 LIVE** (`schema_version` 41, read `mode=ro` 2026-09-25 after the 22-I witness; v40 below is history). Phase 22 migrations since v38: **0039** (22-A2 proof machinery — the tier-2 admission class, fail-closed read-time replay, the four cohort readers' named exclusion; merge `57187164`) and **0040** (22-B — the third `entry_intent` value `unintended_execution` with its evidence-bearing assignment surface; merge `297a9566`). Also merged since 09-15: D51 (the schema-manifest comparator, `91ef1684`) + D51b (`6050317d`), and the `cell_depth` build/model rider (`3b98ca55`). Last pre-v40 pipeline run **183** (`complete`, export ok); **the 17:30 HST run of 09-24 is the first on v40 — compare its per-class warning Counter against run 183** (the run-171/172 method from 22-A4).
+
+**22-B** is CLOSED on the witness by CHARC (`341aa7ca`); RD's witness step 5 PASSED and is transcribed as the exec ledger's closing section (`docs/superpowers/plans/2026-09-23-phase22-arc-b-unintended-execution.exec-ledger.md`). Trade 20 (AMN) carries `unintended_execution` with attestation 1. Declared limitations AL-6 and AL-7. The 22-B standing grant is SPENT.
+
+**22-I DONE (2026-09-25):** D67/D69 merged at `8c4c65ad`. 22-I merged `--no-ff` at `530132d5`, where the merge commit resolved a cross-arc line-anchor conflict in `tests/metrics/test_22b_r1_3_surfaces_census.py` by measurement. Merged-head suite 14857 / 13 / 0. Live-migrated to **schema v41** at the W0-W5 witness sitting. The record, with both directors' rulings block-quoted, is the exec ledger `docs/superpowers/plans/2026-09-24-phase22-arc-i-replace-exposure-sweep.exec-ledger.md` @ `f143020f`. **The first v41 nightly is run 185 (09-25 17:30 HST); its baseline is run 184.** **Next:** 22-F planning (`implementer-opus-high`, census first, no Codex) under the operator grant `d4f2cbed`; the D67 L1 follow-on rider (check whether the grant covers it). **Orchestrator queue from the sitting:** (1) re-anchor the census test on call TEXT, not line numbers (CHARC register note, RD-endorsed; it rotted on three consecutive landings); (2) `probe_22i_guard_census.py`'s `#SUMMARY` INFO=140 vs 142 INFO rows in its verdict column (RD, cause not located).
+
+**22-F DONE (2026-09-26):** merged `--no-ff` at `58368c86` after CHARC's code-only merge gate cleared at `ccddb374`. The merged tree is `a57eac8d`, the tree CHARC's dry merge computed. Merged-head suite: 15328 passed / 13 skipped / 0 failed, exit 0. Evidence is in `~/swing-data/review-transcripts/22-f-exec/merged-head-suite.txt`. The record, with every director ruling block-quoted, is the exec ledger `docs/superpowers/plans/2026-09-25-phase22-arc-f-handler-escape-sweep.exec-ledger.md`. It ran four counted Reviewer A rounds and two Reviewer B passes. B pass 2's one major, B2-01, was DECLINED by CHARC as pre-arc behaviour and banked as a D39 facet. Both worktrees were removed after the evidence was reconciled; the branches `22-f-exec` and `22-f-plan` are KEPT because the ledgers cite them. **Orchestrator queue still open:** the TestClient-portal interrupt hang, into `docs/implementer-dispatch-recipe.md` as harness content; the census test re-anchored on call TEXT, not line numbers; `probe_22i_guard_census.py` INFO=140 vs 142; RD 1(iii), the exit POST re-render's anchor (AL-6); the D67 L1 follow-on rider (read the grant's scope first); `cell_depth --live`, held for the operator.
+
+**Exit re-render anchor fix DONE (2026-09-28):**
+- **Witness and merge.** The operator-witnessed browser check ran on a scratch copy of the live DB, after the operator re-authenticated Schwab. It passed on both d2-strict branches. The fix merged `--no-ff` at `c6640faf`; the merged-head suite read 15360 / 13 / 0. The record is the ledger `docs/superpowers/plans/2026-09-28-exit-rerender-anchor.ledger.md` @ `fc2f2e03`. The worktree is removed; branch `exit-rerender-anchor` is kept.
+- **Grants.** The operator's 2026-09-28 follow-ups grant is SPENT.
+- **Queued, operator-ruled "after the pause":** the exit DOUBLE-RECORD arc (RD position `20260928T163958Z`; needs a CHARC carve-out, since it lands in `swing/trades`). Witness finding F2 is a concrete instance of it: a recorded order is re-offered with no duplicate flag.
+- **Pre-arc finding F1 is SCOPED INTO that same post-pause arc** (operator 2026-09-28: "Concur with RDs recommendation.  Let's plan it to dothose two fixes post-pause"; RD fyi `20260929T043131Z`). The finding: choosing a non-default Schwab candidate does not refill the date and price inputs. The fix principle: values recorded against a selected order must BE that order's, or the POST flags the mismatch for confirmation, never a silent override. Live incidence is zero: the two multi-candidate fills, 22 and 59, are clean.
+
+**2026-10-19:**
+- **D81 MERGED** (`34b6e2b0`; merged-head 15380/13/0; ledger `docs/superpowers/plans/2026-10-18-d81-coverage-gaps-inrun.ledger.md`).
+- **D79 round 0 DONE.** Its ruling packet (`20261019T011352Z`) is with CHARC (K1, K6) and RD (K2, K3, K5c, K7.1-2); K4/K5/K7.3-5 are the orchestrator's. The round-0 record is `~/swing-data/review-transcripts/d79-exit-identity/round0/return-report.md`.
+- The detailed state is in `docs/orchestrator-handoff-2026-10-19-d79-packet-out.md`.
+
+**Done 2026-09-24 (orchestrator queue):** the stale CLAUDE.md "`swing db-migrate` writes TWO backups" gotcha retired (`53143892`, verbatim to the archive); the `_is_head` rename found ALREADY landed (`e8a4d54e`); `%TEMP%/pytest-of-rwsmy` (6.3 GB) deleted. **Held for the operator:** `cell_depth --live` "showing more than the newest cell" — the code already lists every cell in the window; the intended change is unconfirmed.
+
+**QUEUE, owners named.** **CHARC:** D68 (the exit route's any-exception rebuild), D70 (AL-6/AL-7 reopen preconditions), D71 (the trend SERIES legend overlap), the entry command's c2 masking and B-04's runner-wide durability verdict (both D39 sweep), the mistaken-attestation reversal surface; then the standing list (B-2, `ReservedJournalFieldError`'s base, D42, D46, D45, D44/D47, D55, D58, the D56 residual). CHARC's ratified order: 22-C/22-D when a live case exists; sweeps + harness compaction at phase close. **RD/operator:** the post-merge display gap (no stored-trade page renders `entry_intent`); RD's October monthly read on v40. **The next arc is the operator's to commission.**
+
+**Trading reality:** the admitting gate stays open — ZERO `aplus` in recent evaluation runs. Real money; re-read open trades from the DB rather than carrying a list.
+
+#### (superseded) Earlier phase + arc records — MOVED to the archive companion 2026-09-10
+
+The per-phase and per-arc "superseded" sub-sections that used to sit here — **22-A EXECUTING** (the mid-flight description retaining the 146-of-146 name-coverage falsification), **DEMAND C** (merged + live-applied 2026-08-13), **PHASE 21** (closed 2026-08-04), **PHASE 20** (2026-07-15), **PHASE 19** (2026-07-06), **PHASE 18** (2026-06-27), **PHASE 17** (2026-06-13), **PHASE 16** (2026-06-12), and the pre-Phase-14 snapshots — were moved VERBATIM to [`docs/orchestrator-context-archive.md`](orchestrator-context-archive.md) §"Appended 2026-09-10" at the size-trigger trim. Nothing was summarised away; grep the archive by phase number or arc name. The canonical per-phase records remain where they always were: `docs/phase<N>-scope-charc.md`, `docs/phase<N>-close-audit-charc.md`, and the per-phase `todo` files.
+
+**[block 2 of 17] source lines 144-144 -- Adversarial review on every code-shipping session. Owner: docs/implementer-dispatch-recipe.md sections 0, 2 and 3.**
+
+- **Adversarial review on every code-shipping session** (standing convention). Adopted after Tranche B-ops Session 2 demonstrated value (caught the `open_risk_position_count` bug). Implementer invokes `copowers:adversarial-critic` on the combined diff after task commits land; iterates to `NO_NEW_CRITICAL_MAJOR`; fixes findings in a new commit per no-amend rule.
+
+**[block 3 of 17] source lines 145-145 -- Path A vs Path B framing for QuantEcon program. Owner: reference/Future Work/QuantEcon/2026-04-24-quant-econ-companion-trigger-purpose-three-branch.md and ...-future-research-program.md.**
+
+- **Path A vs Path B framing for QuantEcon program.** Path A = practitioner extension; Path B = quant-rigor overlay. Path B gated on operational system producing above-market returns. Path B is QuantEcon program; not actionable until V2.1 tranches mature AND operational system is proven.
+
+**[block 4 of 17] source lines 155-155 -- (2026-04-25) Operational branch as evidence-generation surface. Owner: docs/research-director-context.md section 4 and docs/training-epoch-intent-contract.md.**
+
+- **(2026-04-25) Operational branch as evidence-generation surface.** Operator is willing to take hypothesis-tagged sub-optimal trades within risk discipline, treating losses as cost-of-development rather than investment loss. Each trade requires a frozen pre-trade hypothesis label (free-text initially via the `hypothesis_label` column shipped 2026-04-25). Pre-registration discipline applies — label is set at entry and frozen; outcome-driven re-labeling is anti-pattern. This shifts operational posture from "execute proven framework" to "execute candidate framework variations to generate evidence" — V2.1 promotion path running in reverse to escape the rate-vs-evidence bottleneck.
+
+**[block 5 of 17] source lines 158-158 -- (2026-04-25) Chart-pattern algorithm is for encoding, not throughput. Owner: completed action: Phases 13 and 14 built the pattern detectors (swing/patterns/).**
+
+- **(2026-04-25) Chart-pattern algorithm is for encoding, not throughput.** Operator's manual chart assessment is fast enough to saturate capital today. The algorithm's value is structuring the qualitative chart-pattern dimension of trade decisions into the feedback-loop's analyzable data. Without it, hypothesis-label free-text absorbs chart-pattern info qualitatively (interim solution). When chart-pattern algorithm exists, it becomes a structured field; hypothesis-label holds remaining qualitative dimensions. Chart-pattern algorithm is important but NOT urgent; multi-session copowers cycle when ready. Phase 3e §3e.6 captures the original scope.
+
+**[block 6 of 17] source lines 159-159 -- (2026-04-25) Next-horizon priority: operational use of newly-built infrastructure. Owner: completed action: the queued operational use happened (hypothesis-tagged trades, the training epoch).**
+
+- **(2026-04-25) Next-horizon priority: operational use of newly-built infrastructure, not additional development.** Hypothesis-label infrastructure ships; Finviz-pool study identifies near-A+ defensible candidates (SLDB, UCTT). The actually-urgent next move is operational — take hypothesis-tagged trades, accumulate evidence, let the feedback loop run. Watch-staging UI is a small operational change with immediate value. S&P 1500 adoption decision is operator-pending. Chart-pattern algorithm and other development work are not urgent.
+
+**[block 7 of 17] source lines 162-162 -- (2026-04-25) Hypothesis investigation plan v0.1 OPERATIONAL. Owner: completed action: swing/data/migrations/0008_hypothesis_registry.sql seeded the registry.**
+
+- **(2026-04-25) Hypothesis investigation plan v0.1 OPERATIONAL.** Migration 0008 seeded 4 hypotheses (A+ baseline 20-target; Near-A+ defensible: extension test 10-target; Sub-A+ VCP-not-formed 5-target; Capital-blocked: smaller-position test 10-target). Tripwire values per-hypothesis: consecutive-max-loss N (3 for n=5; 4 for n=6-10; 5 for n=11-20) AND absolute-loss 5% of starting equity. Per-hypothesis status mutation only via `swing hypothesis update --status --reason "..."`; tripwire/sample-size/decision-criteria are immutable post-data (require formal new migration). VIR is sample 1 of 5 in Sub-A+ VCP-not-formed. Dashboard surface and CLI pre-fill operational; operator can take hypothesis-tagged trades from Monday onward.
+
+**[block 8 of 17] source lines 167-167 -- (2026-04-26) Chart-pattern shape estimator V1 scope locked (six decisions). Owner: docs/superpowers/specs/2026-04-26-chart-pattern-flag-v1-design.md.**
+
+- **(2026-04-26) Chart-pattern shape estimator V1 scope locked (six decisions).** Brainstorm output at `docs/superpowers/specs/2026-04-26-chart-pattern-flag-v1-design.md` (commit `081f689`). Locked: (1) **One pattern only — `flag_pattern`**; other patterns (pennant, base, cup-handle, tight channel) are V2+ additions. (2) **Governance: display + persist on trades + confidence metric; production scoring/bucketing UNTOUCHED.** Promoting any aspect to production decision logic requires V2.1 §VII.F. (3) **Compute timing: pipeline-time on chart-scope tickers** (extends `_step_charts`, shares in-hand OHLCV — zero scope expansion). (4) **Display surface: watchlist rows + trade-entry form + chart overlay.** (5) **Trade-entry consumption: cached-only.** Out-of-chart-scope manual trades have no override surface in V1. (6) **Operator override: algo and operator values stored separately** on trade row (4 columns: chart_pattern_algo, chart_pattern_algo_confidence, chart_pattern_operator, chart_pattern_classification_pipeline_run_id audit anchor). Effective-pattern-for-analysis = COALESCE(operator, algo). Algorithm approach: rule-based geometric (deterministic; 11 gates; min-of-clearances confidence). Watchlist tag rendering: parallel `pattern_tags` VM field — `_sort_watchlist` byte-for-byte UNCHANGED (sort-neutrality structurally guaranteed). Spec passed 5 adversarial Codex rounds (22+ findings dispositioned).
+
+**[block 9 of 17] source lines 170-196 -- the 2026-09-10 ARCHIVED paragraph, its owner table and the DELIBERATELY KEPT paragraph (the four kept entries stay in place above). Owner: docs/orchestrator-context-archive.md section "Appended 2026-09-10" (holds the 21 entries) and docs/harness-architecture.md section 2 (the discriminator).**
+
+**ARCHIVED 2026-09-10 (size-trigger trim, CHARC-ruled).** Twenty-one settled entries were moved VERBATIM to [`docs/orchestrator-context-archive.md`](orchestrator-context-archive.md) §"Appended 2026-09-10". The test CHARC ruled: an entry archives only if **(1)** a NAMED LIVE DOCUMENT now owns the rule (so the entry is a decision *record*, not the operative statement) or **(2)** it records a COMPLETED ACTION. A closed *finding* is knowledge, not an action — it archives only when the pointer names the artifact that owns it, and **an unowned finding STAYS, because the archive would then be its only home.** Nothing here was summarised away; each row names where the content now lives.
+
+| Tier | Date | Entry | Owned by |
+|---|---|---|---|
+| A | 2026-04-27 | (2026-04-27) Subject-only grep regex amended to ERE + POSIX digit class | §"Binding conventions" of this file (the ERE + POSIX form is stated there operatively) |
+| A | 2026-04-27 | (2026-04-27) Orchestrator-vs-implementer brainstorm-pattern decision. | **SUPERSEDED BY REPLACEMENT** — the orchestrator-spawned sub-agent dispatch model (2026-06), [`docs/implementer-dispatch-recipe.md`](implementer-dispatch-recipe.md) §0 + §"Operating processes" → "Dispatch execution". The archived entry prescribes dispatching a fresh implementer instance for substantive brainstorms and is WRONG as written; follow the recipe, not it. |
+| A | 2026-04-26 | (2026-04-26) Phase 4 scope-deviation acceptances (R1 Major 2). | completed action; Phase 4 closed |
+| A | 2026-04-27 | (2026-04-27) Manual verification round 1 complete; Tier-1 mathtext fix dispatch queued. | completed action; the fix shipped at `2fd0ecc` |
+| A | 2026-04-26 | (2026-04-26) Phase 3 dispatch discipline: disjoint-task-partitioning, no worktree isolation initially. | §"Binding conventions" (worktree isolation is now mandatory, not a fallback) |
+| A | 2026-04-27 | (2026-04-27) Phase 7 FP/FN aggregator: deferred to operator-manual classification | completed action; Phase 7 closed |
+| A | 2026-04-26 | (2026-04-26) Phase 4+ dispatch discipline: continue partitioning + ADD observable verification. | §"Binding conventions" + the recipe |
+| A | 2026-04-26 | (2026-04-26) Phase 6 mathtext fix landed as standalone tiny commit (`2fd0ecc`). | completed action (`2fd0ecc`); the durable rule is CLAUDE.md §Gotchas "Matplotlib mathtext" |
+| A | 2026-04-26 | (2026-04-26) Internal-Codex `(internal)` qualifier convention | §"Binding conventions" |
+| A | 2026-04-26 | (2026-04-26) Base-layout 5-VM rule scope. | CLAUDE.md §Gotchas "`base.html.j2` is shared" |
+| A | 2026-04-26 | (2026-04-26) Observable-verification subject-only grep refinement. | §"Binding conventions" |
+| A | 2026-04-26 | (2026-04-26) Review-fix commit message convention formalized. | §"Binding conventions" |
+| B | 2026-04-25 | (2026-04-25) Capital-sensitivity finding interpretive disposition: informational, not workflow-changing. | [`research/studies/candidate-sparsity-diagnostic.md`](../research/studies/candidate-sparsity-diagnostic.md) — carries the 1x vs 5x `risk_feasibility` comparison the entry summarises |
+| B | (undated) | Russell 3000 as primary broader-universe variant | [`research/studies/candidate-sparsity-diagnostic.md`](../research/studies/candidate-sparsity-diagnostic.md) |
+| B | 2026-04-25 | (2026-04-25) S&P 1500 universe expansion: Tier 2 — Mixed. | [`research/studies/sp1500-universe-expansion.md`](../research/studies/sp1500-universe-expansion.md) — defines the Tier-2 band verbatim |
+| B | 2026-04-25 | (2026-04-25) Hypothesis 5 closed. | [`research/studies/harness-vs-production-parity.md`](../research/studies/harness-vs-production-parity.md) |
+| B | 2026-04-25 | (2026-04-25) Path 1 selected for residual-gap question. | [`research/studies/harness-vs-production-parity.md`](../research/studies/harness-vs-production-parity.md) |
+| B | 2026-04-25 | (2026-04-25) Identification rate recalibration. | [`research/studies/2026-05-26-v2-selection-mechanic-analysis.md`](../research/studies/2026-05-26-v2-selection-mechanic-analysis.md) |
+| B | (undated) | Tranche 2 of V2.1 §X satisfied formally by Session 2c's defer outcome. | [`research/studies/earnings-proximity-exclusion-results.md`](../research/studies/earnings-proximity-exclusion-results.md) + its method record |
+| B | 2026-04-26 | (2026-04-26) Watchlist sort uses four-key composite ordering. | the LIVE CODE — `swing/web/routes/pipeline.py:_sort_watchlist` and `swing/pipeline/runner.py:_tag_aware_sort_key`, whose comments state the key |
+| B | 2026-04-25 | (2026-04-25) Next-move post-Tranche-C: parallel operational + applied-research parity check. | completed ACTION — the parity check it queued was run and closed; [`research/studies/harness-vs-production-parity.md`](../research/studies/harness-vs-production-parity.md) |
+
+**DELIBERATELY KEPT, having FAILED the owner test** (their content has no live home, so archiving them would lose it): *10% return target math* (2026-04-25) · *Bug 7 family confirmed closed in web layer* (2026-04-25) · *`/prices/refresh` anchor consistency closed Bug-7 family in this layer* (2026-04-26). **Also kept, for a different reason —** *Filter-rule activation-rate sanity check* binds FUTURE studies, so it is not closed at all and fails archivability on forward force rather than ownership.
+
+**[block 10 of 17] source lines 222-236 -- Paste-ready initial prompt. Owner: superseded: the sub-agent dispatch model (docs/implementer-dispatch-recipe.md) and memory feedback_always_provide_inline_dispatch_prompt (2026-07-03).**
+
+### Paste-ready initial prompt
+
+Always provide alongside the brief. Format:
+
+```
+You are dispatched as the {session-name} implementer for the Swing Trading project in this repo.
+
+Step 1 — Read `docs/{brief-filename}.md` in full. {one sentence on what's in it}.
+
+Step 2 — Read the references §0 of the brief points at, particularly {key references}.
+
+Step 3 — Execute the brief directly. {Skill posture summary; key disciplines; key out-of-scope reminders.}
+
+Step 4 — Produce the return report per §{N} of the brief as your final message.
+```
+
+**[block 11 of 17] source lines 238-252 -- Model + effort recommendation (added 2026-06-13, operator-directed). Owner: docs/implementer-dispatch-recipe.md section 2A.**
+
+#### Model + effort recommendation (added 2026-06-13, operator-directed)
+
+Every implementer dispatch MUST be accompanied — in the chat alongside the paste-ready prompt — by an explicit **model** (haiku / sonnet / opus / fable) + **effort-level** (low / med / high / xhigh / max) recommendation for the tasking, with a one-line rationale. This is operator-facing *launch configuration* (the operator sets the knob when spinning up the implementer instance), NOT part of the implementer's in-prompt instructions.
+
+**Ownership (closes a seam, CHARC-flagged 2026-06-13):** the ORCHESTRATOR supplies this recommendation for EVERY dispatch — including arcs commissioned or briefed by CHARC or RD. The brief's author does not supply it; do not assume a director will. The orchestrator owns the launch-config rec because it owns the dispatch.
+
+- **The orchestrator role STARTS at Opus 5 / `high`** (operator-ruled 2026-08-03, recalibrated for the Fable 5 / Opus 5 / Sonnet 5 generation; the Opus-4.x-era `xhigh` default is **RETIRED** — generation uplift covers it). **TWO named `xhigh` escalations: (1) the merge-integration / composition step** — the ONLY place the cross-arc composition class is caught (`harness-architecture.md` §5.1) — **and (2) phase-close QA.** Directors START at **Fable 5.1 / medium** (operator-ruled 2026-09-13, was `high` from 2026-09-02; the launcher's `$RoleLaunch` table agrees; the START configuration for all three roles is now declared at the top of each `scripts/*_bootstrap.md`). Full allocation + grounding: [`docs/implementer-dispatch-recipe.md`](implementer-dispatch-recipe.md) §2A and the brief [`docs/harness-model-effort-recalibration-brief.md`](harness-model-effort-recalibration-brief.md).
+- **Opus-5 prompt hygiene (2026-08-03).** Do NOT write legacy self-verification prods into dispatch prompts ("double-check your answer", "add a final verification step", "use a subagent to verify your own work") — Opus 5 self-verifies unprompted and these cause over-verification at real token cost. Delegate to sub-agents for genuinely independent, sizeable tracks, never to check your own work. **The discriminating rule: an instruction is removable only if it compensates for a MODEL limitation; never if it encodes a PROJECT fact or a CROSS-AGENT evidence gate.** The merged-head suite, the per-round Codex banner assertion, the trailer audit, and QA-on-disk are evidence gates BETWEEN agents — they all stay. (A broader prescriptiveness audit is deferred to the Phase-21 close, one artifact at a time.)
+- **For implementers, recommend deliberately** — a blanket "Opus xhigh" adds no value; differentiate by reasoning-density, scope, and downstream leverage:
+  - **PHASE DEFAULTS (operator-ruled 2026-09-07, a measured spend experiment — supersedes the 2026-09-01 Opus-everywhere default): WRITING-PLANS → `implementer-opus-high`; EXECUTING/CODING → `implementer-sonnet-high`.** A named reason moves the notch: `xhigh` for a particularly difficult plan (state why in one line — 22-A4's "a read that LOOKS conclusive" is the model); Opus for executing when the code is measurement-chain, a migration, carries an open design fork, or is must-converge-Codex work on a critical instrument. **Report the summed `tokens used` per arc in the merge request** (recipe §4) so the experiment is measured, and treat rework (rounds-to-convergence vs the Opus-era baselines) as its cost side. Recommend the default unless a named reason moves the notch. The Opus-5 generation covers at `high` what earlier generations needed `xhigh` for; a reflexive `xhigh` buys real token cost for little differentiation, which is the same reasoning that retired the orchestrator's own `xhigh` default on 2026-08-03.
+  - **`xhigh` is now the EXCEPTION and carries a stated justification** — reserve it for high reasoning-density / high-leverage / must-converge-Codex work touching a critical instrument (design + writing-plans phases, measurement-chain code, anything an RD/CHARC gate blocks), and say in one line WHY the notch moved. "It's important" is not a reason; "a wrong answer here is confident and hard to detect" is.
+  - Locked-plan disciplined TDD execution → **Sonnet high** (the 2026-09-07 default; the Codex-convergence + multi-eyes gates are the quality bar and are unchanged). Escalate to Opus high with a stated reason, never silently.
+  - Genuinely mechanical / low-judgment / large-but-simple volume → consider **sonnet** or a lower effort notch.
+
+Memory: `feedback_dispatch_model_effort_recommendation`.
+
+**[block 12 of 17] source lines 273-273 -- Two implementer lanes, one rule (operator-commissioned 2026-11-03). Owner: docs/implementer-dispatch-recipe.md sections 2A (lane table, TIEBREAK) and 3.**
+
+**Two implementer lanes, one rule: the reviewer is the OTHER model from the implementer** (operator-commissioned 2026-11-03; CHARC; the Codex-lane arc brief `e0d3ddd9`; canonical text in the recipe §3/§2A once that arc lands). A Claude cell's Reviewer A is the Codex reviewer. A Codex cell (`codex exec` processes run by `scripts/codex_cell.py`) gets a Claude pass as its Reviewer A, which I run between its turns (`codex_cell.py review`); a Codex cell never runs the staged Codex invocation on its own diff. The Codex lane takes WELL-SPECIFIED builds only (interfaces, algorithms and tests fixed by the brief; never a design package or a frozen-interface touch). TIEBREAK: read both weekly usage readouts and send the build to the lane with the lower `pace`. Until the arc merges and its witness passes, the Codex lane does not exist here.
+
+**[block 13 of 17] source lines 378-378 -- Worktree + editable-install verify-command (formalized 2026-05-02 post-Phase-5). Owner: docs/implementer-dispatch-recipe.md section 1.**
+
+- **Worktree + editable-install verify-command (formalized 2026-05-02 post-Phase-5).** When a worktree-isolated dispatch needs runtime/browser verification via a CLI entry point (e.g., `swing web`), the verify-command MUST point at the worktree's package, not the editable-install path. PowerShell: `$env:PYTHONPATH = "."; python -m swing.cli web` from inside the worktree dir. Bash: `PYTHONPATH=. python -m swing.cli web`. Pytest is not affected (cwd-based discovery); CLI entry points ARE affected (editable-install resolver). Specify in any brief that uses worktrees + needs runtime verification.
+
+**[block 14 of 17] source lines 379-380 -- Worktree directory path MUST be `.worktrees/<branch>/` at repo root (formalized 2026-05-09; reinforced 2026-06-12). Owner: docs/implementer-dispatch-recipe.md section 1 and the tracked .gitignore.**
+
+- **Worktree directory path MUST be `.worktrees/<branch>/` at repo root (formalized 2026-05-09 post-polish-bundle-ship + cleanup-script extension).** Worktree-isolated dispatch briefs MUST specify the worktree directory path explicitly in §3 binding conventions OR §8 dispatch metadata. Required path: `.worktrees/<branch>/` at repo root — NOT `.claude/worktrees/<branch>/` (the `superpowers:using-git-worktrees` skill default). Rationale: `.worktrees/` is the project-precedent location aligned with the elevated-cleanup script `cleanup-locked-scratch-dirs.ps1` (which scans both paths as of 2026-05-09 but `.worktrees/` is the canonical naming) AND aligned with Phase 5/6/7/8 ship history (cleanup recurrence patterns + ACL-handling discipline). The 2026-05-08 lesson on worktree directory path discipline is now elevated to a binding convention; new briefs MUST include the explicit path. Failure mode (from Phase 8 V1 polish dispatch 2026-05-07): brief specified branch name only; implementer's `using-git-worktrees` invocation chose `.claude/worktrees/phase8-v1-polish/` per skill default; husk required separate `git worktree remove --force` to clean up because cleanup-script targeting was `.worktrees/` only. Cleanup-script extension landed 2026-05-09 covers both paths; brief discipline still required.
+  - **(2026-06-12 reinforcement — home-dir-leakage chore.)** Sibling-of-repo worktree dirs (`C:/Users/rwsmy/swing-<arc>-plan`, `../swing-trading-sqlite-lock`, etc.) are **DEPRECATED** — they are the leak source that scattered orphaned husks one level above the repo (cleaned 2026-06-12). **ALL implementer worktrees live at `<repo>/.worktrees/<name>`** — repo-contained, gitignore-covered, swept by the cleanup script. Every dispatch brief MUST specify the `.worktrees/<name>` path; never let `using-git-worktrees` pick a sibling or `.claude/worktrees/` default. The `.worktrees/` ignore was moved out of the untracked per-clone `.git/info/exclude` into the **tracked `.gitignore`** (2026-06-12) so the ignore is reviewable and travels with the repo.
+
+**[block 15 of 17] source lines 472-474 -- Brief-corpus archival at phase close (CHARC-authored 2026-06-21). Owner: docs/tool-director-context.md section 4.3.**
+
+### Brief-corpus archival at phase close (CHARC-authored — harness convention; canonical text in `tool-director-context.md §4.3`)
+
+At each phase close, the close-housekeeping ritual `git mv`s that phase's DEAD dispatch artifacts — commissioning/dispatch briefs, writing-/executing-plans, implementation plans, orchestrator handoffs, per-arc audits + Codex review transcripts — into `docs/archive/phase<N>/`. **No cooldown** (a merged arc's brief is dead; this differs from the one-phase-cooldown for `phase3e-todo.md` SHIPPED entries below). The live durable docs stay top-level: charters, the `*-state.md` pointers, `harness-architecture.md`, the active-phase `todo`, `implementer-dispatch-recipe.md`, `runbooks/`, comms-design docs, references. This makes the existing `docs/archive/phase16`/`phase17` practice a standing rule. The probe (`harness_probe.py`, §4.2) counts top-level `docs/*.md`, so this archival reduces the tracked corpus. **Phase-18 close = ALSO sweep the one-time pre-phase-16 + Phase-18 backlog (~450 top-level files; bucket by phase where determinable, else a `docs/archive/pre-phase-16/` catch-all).** CHARC's phase-close audit verifies the top-level count dropped. **Sweep safety (CHARC-authored 2026-07-03 — D21):** a docs-only `git mv` is NOT suite-neutral — research L2-reinforcement tests hard-code `docs/<brief>.md` paths (6 broke at the Phase-18 sweep; main sat 6-red for 6 days). Before committing a sweep, grep `tests/` + `swing/` + `scripts/` for every moved filename (repath or defer any referenced file); re-run the fast suite AFTER the sweep commit — the close's "suite green" claim must postdate the close ritual's LAST commit. When that grep hits a TEST reference, consult the test's retirement marker: brief-coupled doc-assertions are ARC-LIFECYCLE-SCOPED (RD standard 2026-07-03, D21) — retire-at-close once the content is banked per RD's close-time check, repath only the rare still-load-bearing case; artifact/harness LOCKS in the same files stay.
+
+**[block 16 of 17] source lines 534-573 -- Lessons captured (with cross-references), the 30-title index (2026-06-12). Owner: docs/orchestrator-context-archive.md section "Lessons captured -- archived at Phase-16 close" (holds all 30 full texts).**
+
+## Lessons captured (with cross-references)
+
+> **ARCHIVED 2026-06-12 (Phase-16 close, retention discipline):** the 30 full lesson
+> narratives (~48K chars, Phase-12→15 era) moved verbatim to
+> [`docs/orchestrator-context-archive.md`](orchestrator-context-archive.md)
+> §"Lessons captured — archived at Phase-16 close". The durable code-facing
+> essence lives in CLAUDE.md §Gotchas; the process essence in §Operating
+> processes / §Pre-Codex disciplines above. The TITLE INDEX below is the
+> grep-trigger — match a title here, read the full text in the archive.
+
+- Schema-CHECK + Python-constant + dataclass-validator MUST land in the same task for atomic consistency.
+- Cross-column CHECK precedence: schema-defended is defense-in-depth; service-layer is primary path.
+- Plan-author schema additions DURING the writing-plans Codex chain need explicit spec-amendment-or-escalation BEFORE landing — not bank-after-write.
+- Plan-size budget for architectural-pivot writing-plans: 3000-3700 lines for 4 sub-sub-bundles × ~50 tasks; 25% over schema-design-plan budget.
+- 9-substantive-round Codex chain is the new project high-water mark (Phase 12 Sub-bundle C brainstorm 2026-05-15 at `d682c25`); chain shape healthy when finding-count taper is monotonic-with-cascade-cleanup-spikes; 4C+26M+15m total findings; ZERO ACCEPT-WITH-RATIONALE.
+- Brainstorm-time composition-source claims need empirical verification BEFORE spec encoding; brief-author "spec will compose validators from shipped repos" is unfounded if shipped repos don't expose callable validators.
+- Persisted-JSON-tier-1 vs re-fetched-tier-1 asymmetry: data shape constrains classifier determinism — when V1 mapper exposes less than the source provides, the missing-detail case MUST tier-2 even if the operator-locked tier-1 model would naively apply.
+- Synthetic-fixture-only acceptance test for production-write-contract surfaces: don't contaminate production audit trail when payload-required choices exist in a multi-choice resolution menu.
+- Brief enumeration of shipped CHECK enums needs empirical verification against migration files BEFORE encoding as binding §1.5 / §0.7.
+- Orchestrator MUST commit the executing-plans dispatch brief to main BEFORE providing the inline dispatch prompt to operator — recurring procedural gap (2026-05-15 instance + prior unspecified instances; operator-surfaced 2026-05-15: "This is not the first time").
+- Operator-paired-gate-caught implementation gap → orchestrator-inline gate-fix (precedent: 11B `34be84e` + 12A `e2c0384` + 12B `7b75d4a` — now 3 instances cumulatively).
+- Operator architectural pushback supersedes orchestrator scope assumptions; reframe before bandaging.
+- Brief-recommended technical micro-decisions should be empirically pre-tested against multi-row + same-second cases before plan adoption; "clever value-mangling" patterns (sign-flip, negative IDs, sentinel encoding) are fragile under concurrent insertion + tiebreak edge cases.
+- Convergent multi-round Codex chains are healthy at 4-9 rounds when fix-introduced regressions are the failure mode; R-final confirmation pass with no new findings is a valid stopping pattern; tapered finding count is the diagnostic.
+- Brief-premise empirical-verification extends to brainstorm-phase, not just writing-plans-phase.
+- Repo functions must NOT call `conn.commit()` — caller controls transaction scope.
+- Subprocess cfg-propagation: child-process CLI body is the binding override point, NOT the parent process that spawns it.
+- HTMX form-driven endpoints have two browser-only failure surfaces TestClient cannot detect: HX-Request header reset on embedded forms + HX-Redirect for success-path response.
+- Worktree-isolated dispatches + editable installs need verify-command pointed at the worktree, not the editable-install path.
+- Exchange-session helper family has multiple members; brief author MUST specify forward (`action_session_for_run`) vs backward (`last_completed_session`) semantically.
+- Brief-scoped read-only consumer modules force scope-vs-DRY tradeoff at writing-plans time.
+- State-bearing entities require enumeration of ALL state-transition UI surfaces in the brief, not just the creation path.
+- Production-write classifier soft-block under auto-mode: AskUserQuestion responses are NOT visible to the auto-mode classifier; only chat-text "yes, run X" authorizations are.
+- `tomli_w.dump` is a one-way TOML serializer: comments + key-order + whitespace are dropped on write.
+- Operator's "pause" means STOP all forward motion immediately, even items appearing independently confirmed.
+- At worktree-side operator-witnessed gates, the `swing` console-script routes to the editable-install path (main repo), NOT the worktree's code. Use `python -m swing.cli <subcommand>` from worktree cwd.
+- Orchestrator's wall-clock duration estimates for dispatched work are routinely 3-5x too long. When estimating Phase work, divide naive estimate by 3-5x to land on operator's actual experienced wall-clock.
+- Sub-bundle architectural fix can hold in negative sense (no regression) while positive lift fails to fire — synthetic-fixture-vs-production-emitter shape drift family.
+- Per-run-vs-per-fill re-emission family: each fresh reconciliation_run that finds no Schwab match for an open fill emits a new `unmatched_open_fill` discrepancy on that same fill, regardless of prior resolutions.
+- Bash tool's persistent cwd across invocations CAN drift away from the primary worktree if earlier commands `cd` into a subdirectory. Use `git -C "<absolute-path>"` for cross-worktree git operations rather than relying on cwd.
+
+**[block 17 of 17] source lines 583-595 -- Memory entries (cross-session persistence). Owner: MEMORY.md and the memory directory (the per-entry files).**
+
+## Memory entries (cross-session persistence)
+
+The Claude memory system has these durable entries relevant to this project:
+
+- **`MEMORY.md`** index lists project memories (3 new banked 2026-05-17):
+  - `project_references.md` — Disciplined Swing Trader PDF + Minervini physical-only book.
+  - `project_refactor_intent.md` — refactor later, not now.
+  - `feedback_regression_test_arithmetic.md` — verify test arithmetic distinguishes pre-fix from post-fix.
+  - `feedback_pause_means_pause.md` (NEW 2026-05-17) — operator's "pause" means STOP all forward motion immediately, even items appearing independently confirmed.
+  - `feedback_worktree_cli_invocation.md` (NEW 2026-05-17) — at worktree-side gates, `swing` routes to editable-install path NOT worktree; use `python -m swing.cli` from worktree cwd.
+  - `feedback_time_estimates_overstated.md` (NEW 2026-05-17) — orchestrator wall-clock estimates 3-5x too long; divide naive estimates by 3-5x for actual operator-paced wall-clock.
+
+If you make a meaningful process discovery worth carrying across sessions, save it as a memory entry AND update this file's "Lessons captured" section.
+
