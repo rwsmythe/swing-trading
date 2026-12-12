@@ -367,3 +367,27 @@ def review_fields(conn: sqlite3.Connection, trade_id: int) -> tuple:
         f"SELECT {', '.join(REVIEW_FIELDS)} FROM trades WHERE id = ?",  # noqa: S608
         (trade_id,),
     ).fetchone()
+
+
+def trade_scoped_pending(conn: sqlite3.Connection, *, kind: str,
+                         ticker: str = "RES") -> tuple[int, int]:
+    """A pending TRADE-scoped discrepancy (``trade_id`` set, ``fill_id``
+    NULL -- the borrowed-discrepancy route of census P9): a ``stop_mismatch``
+    through the production ``_emit``, stamped ``pending_ambiguity_resolution``
+    by the production stamper. Returns ``(trade_id, discrepancy_id)``."""
+    from swing.trades.reconciliation_auto_correct import (
+        stamp_pending_ambiguity,
+    )
+    trade_id, _fill_id = seed_trade30(conn, ticker=ticker)
+    run = run_recon(conn, orders=[
+        buy_order(ticker, price=T30_TYPED, quantity=T30_QTY)])
+    did = emit_via_production_emit(
+        conn, run_id=run.run_id, discrepancy_type="stop_mismatch",
+        field_name="current_stop", trade_id=trade_id, ticker=ticker,
+        expected={"stop_price": T30_STOP}, actual={"stop_price": 205.0},
+    )
+    stamp_pending_ambiguity(
+        conn, discrepancy_id=did, ambiguity_kind=kind,
+        resolution_reason="D113 fixture: a trade-scoped pending row",
+    )
+    return trade_id, did

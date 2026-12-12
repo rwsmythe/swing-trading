@@ -52,6 +52,7 @@ from swing.data.repos.reconciliation_corrections import (
     list_corrections_by_discrepancy,
     update_superseded_by,
 )
+from swing.trades.entry_price_sync import SYNC_COMMAND as _ENTRY_PRICE_SYNC_SURFACE
 from swing.trades.reconciliation_classifier import ClassificationResult
 from swing.trades.reconciliation_validators import default_validator_chain
 
@@ -249,7 +250,65 @@ _RESERVED_JOURNAL_FIELDS: dict[tuple[str, str], str] = {
     # have their own review-time writer. Live corrector writes to this column:
     # 0, so no replay breaks.
     ("trades", "entry_intent"): _ENTRY_INTENT_OWNING_SURFACE,
+    # D113 (C-5 (A), CHARC 2026-12-12): entry_price is DERIVED -- the entry-
+    # fill VWAP (RD's ruling) -- so a free-typed value contradicting that must
+    # not stay reachable. Its refusal is NOT the coupled-surface message above
+    # (that sentence would be false here); `_reserved_field_refusal` gives it
+    # its own class and text. Live corrector writes to this column: 0.
+    ("trades", "entry_price"): _ENTRY_PRICE_SYNC_SURFACE,
 }
+
+_ENTRY_PRICE_DERIVED_MESSAGE = (
+    "trades.entry_price is DERIVED: it follows the trade's entry fills (their "
+    "VWAP; RD 2026-12-12) and cannot be written through the generic "
+    "correction path. To change it, correct the entry FILL (the sync follows "
+    f"automatically), or run '{_ENTRY_PRICE_SYNC_SURFACE} <trade_id>' to "
+    "bring it back to the entry-fill VWAP. Nothing was written."
+)
+
+
+class EntryPriceDerivedFieldError(ValueError):
+    """D113 (C-5 (A)): a generic correction path tried to write
+    ``trades.entry_price``, which is DERIVED from the trade's entry fills.
+
+    A ``ValueError`` -- the ``ImmutableJournalFieldError`` precedent -- so the
+    CLI tier-2 / tier-3 handlers' ``except ValueError`` (``UsageError``, exit
+    2) and the web resolve route's ``except ValueError`` (the 400 form band)
+    reach it as a typed message with NO caller edit (C-5 (ii); D34).
+    """
+
+
+def _reserved_field_refusal(affected_table: str, field_name: str) -> Exception:
+    """The refusal for a reserved ``(table, field)``: ``entry_price`` gets its
+    own class and truthful text (C-5 (i)); every other member keeps today's
+    ``ReservedJournalFieldError`` and today's coupled-surface text, so no other
+    member's behaviour changes."""
+    if (affected_table, field_name) == ("trades", "entry_price"):
+        return EntryPriceDerivedFieldError(_ENTRY_PRICE_DERIVED_MESSAGE)
+    return ReservedJournalFieldError(
+        f"{affected_table}.{field_name} cannot be written through the "
+        f"generic correction path: it is coupled to other rows and must "
+        f"move through `{_RESERVED_JOURNAL_FIELDS[(affected_table, field_name)]}`"
+        ", which updates all of them in one transaction. Nothing was written."
+    )
+
+
+def _refuse_entry_price_in_payload(
+    affected_table: str, field_names: Iterable[str],
+) -> None:
+    """C-5 (iii): refuse a payload that carries ``trades.entry_price`` ANYWHERE
+    in it, before any field is selected or written -- on the single-field
+    path (which otherwise picks the FIRST key and silently drops the rest)
+    and at the tier-3 head. Scoped to this member only (L14): the seven
+    pre-existing reserved members keep their current position."""
+    if affected_table == "trades" and "entry_price" in set(field_names):
+        raise _reserved_field_refusal("trades", "entry_price")
+
+
+def _is_entry_price_sync_row(row: Any) -> bool:
+    """THE IDENTITY MARK of a D113 sync row (L-CHARC-R1, R1-02 condition 2):
+    ``affected_table = 'trades' AND field_name = 'entry_price'``."""
+    return row.affected_table == "trades" and row.field_name == "entry_price"
 
 # ---------------------------------------------------------------------------
 # 22-A4 Task 1b -- THE IMMUTABLE SET. A SIBLING of the reserved dict above,
@@ -544,14 +603,7 @@ def _preflight_reserved_transitions(
         if _reservation_applies(
             conn, affected_table, affected_row_id, field_name, new_value,
         ):
-            raise ReservedJournalFieldError(
-                f"{affected_table}.{field_name} cannot be written through the "
-                f"generic correction path: it is coupled to other rows and "
-                f"must move through "
-                f"`{_RESERVED_JOURNAL_FIELDS[(affected_table, field_name)]}`, "
-                "which updates all of them in one transaction. Nothing was "
-                "written."
-            )
+            raise _reserved_field_refusal(affected_table, field_name)
     if affected_table != _AFFECTED_TABLE_FILLS:
         return
     # The row would BECOME an entry fill: its datetime is then coupled too, and
@@ -1839,6 +1891,19 @@ def _apply_tier3_override_inner(
     """
     target = _select_correction_row(conn, correction_id)
 
+    # D113 (C-5 (A); SF-2 (i); L18): a D113 sync row is never a tier-3 target,
+    # WHATEVER the payload, and BEFORE the already-superseded check. A payload
+    # reservation alone would admit `{"current_stop": X}` against a sync row
+    # and supersede it with a non-sync row, crossing the sync chain's key
+    # `(trades, trade_id, entry_price)`. The operator's undo for a sync is to
+    # correct the entry FILL (the sync follows) or to run sync-entry-price.
+    if _is_entry_price_sync_row(target):
+        raise EntryPriceDerivedFieldError(
+            f"correction {correction_id} is a D113 entry_price sync row and "
+            "is never a tier-3 override target. "
+            + _ENTRY_PRICE_DERIVED_MESSAGE
+        )
+
     # 22-A4 Task 1b -- ORDERING, on the surface `_preflight_reserved_transitions`
     # never reached. That preflight is called from exactly ONE place
     # (`_handle_multi_field_correction`) and NOT from here, yet this is a
@@ -1875,6 +1940,10 @@ def _apply_tier3_override_inner(
         conn, target.affected_table, operator_truth_value.keys(),
     )
     _refuse_immutable_journal_fields(
+        target.affected_table, operator_truth_value.keys(),
+    )
+    # D113 C-5 (iii): the whole tier-3 payload, before steps 4-6 write.
+    _refuse_entry_price_in_payload(
         target.affected_table, operator_truth_value.keys(),
     )
 
@@ -2331,19 +2400,10 @@ def _update_journal_field(
         if affected_table == _AFFECTED_TABLE_CASH else field_name,
     )
     _refuse_immutable_journal_fields(affected_table, (field_name,))
-    reserved = (
-        _RESERVED_JOURNAL_FIELDS.get((affected_table, field_name))
-        if _reservation_applies(
-            conn, affected_table, affected_row_id, field_name, new_value,
-        ) else None
-    )
-    if reserved is not None:
-        raise ReservedJournalFieldError(
-            f"{affected_table}.{field_name} cannot be written through the "
-            f"generic correction path: it is coupled to other rows and must "
-            f"move through `{reserved}`, which updates all of them in one "
-            "transaction. Nothing was written."
-        )
+    if _reservation_applies(
+        conn, affected_table, affected_row_id, field_name, new_value,
+    ):
+        raise _reserved_field_refusal(affected_table, field_name)
     if affected_table == _AFFECTED_TABLE_FILLS:
         sql = f"UPDATE fills SET {field_name} = ? WHERE fill_id = ?"
     elif affected_table == _AFFECTED_TABLE_TRADES:
@@ -2814,6 +2874,8 @@ def _handle_single_field_correction(
     # `_apply_tier3_override_inner`): deciding over the whole payload first is
     # what makes the answer independent of JSON key order.
     _refuse_immutable_journal_fields(affected_table, correction_target.keys())
+    # D113 C-5 (iii): the same whole-payload ordering for trades.entry_price.
+    _refuse_entry_price_in_payload(affected_table, correction_target.keys())
 
     field_name = next(iter(correction_target.keys()))
 
