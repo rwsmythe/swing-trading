@@ -107,6 +107,7 @@ class ExitPolicy:
 
 
 ARM_A = ExitPolicy("A", "entry_bar_low", False, True, "staged", None, False)
+ARM_B = ExitPolicy("B", "candidate", True, True, "staged", None, False)
 
 
 def _entry_fill(pivot: float, entry_bar: Bar) -> float:
@@ -181,6 +182,30 @@ def simulate(*, pivot, entry_bar: Bar, forward_bars, params: SimParams, adr_pct=
                          degenerate=True, exit_reason="degenerate_risk",
                          open_at_horizon=False, realized_r=None)
 
+    # Ruling 8 (L-RD-R0; arms B and C only): the entry bar's low against the candidate stop, by
+    # the engine's own inequality. An OPEN fill (open >= pivot) puts the low after the fill, so a
+    # touch IS a stop-out on the entry bar. An intraday-cross fill (open < pivot) cannot order the
+    # low and the cross: no entry-bar stop, the row is flagged for the -1R sensitivity.
+    touched = False
+    if policy.entry_bar_stop and entry_bar.low <= initial_stop:
+        if entry_bar.open >= pivot:
+            realized = {}
+            fills = {}
+            for arm in BRACKET_ARMS:
+                fill = price_stop_fill(arm, stop=initial_stop, bar_open=entry_bar.open)
+                fills[arm] = fill
+                realized[arm] = _r_for_legs(entry_fill, rps, params.initial_shares,
+                                            [(params.initial_shares, fill)])
+            return SimResult(entry_fill=entry_fill, initial_stop=initial_stop,
+                             risk_per_share=rps, entry_bar_ambiguous=ambiguous,
+                             degenerate=False, exit_reason="initial_stop",
+                             open_at_horizon=False, realized_r=realized,
+                             holding_sessions=0,
+                             legs=[Leg("exit", params.initial_shares, fills["realistic"],
+                                       entry_bar.session)],
+                             terminal_fill=fills, stopped_on_entry_bar=True)
+        touched = True
+
     current_stop = initial_stop
     shares = params.initial_shares
     shares_remaining = shares
@@ -213,7 +238,8 @@ def simulate(*, pivot, entry_bar: Bar, forward_bars, params: SimParams, adr_pct=
                              degenerate=False, exit_reason=exit_reason,
                              open_at_horizon=False, realized_r=realized,
                              holding_sessions=session_index, legs=legs,
-                             terminal_fill=dict(terminal_legs_by_arm))  # m3: both arms
+                             terminal_fill=dict(terminal_legs_by_arm),  # m3: both arms
+                             entry_bar_stop_touched=touched)
 
         # 5.0 step 2a: MA-trail close-below (evaluated BEFORE the partial; terminates EOD).
         closes_so_far = [b.close for b in forward_bars[: i + 1]]
@@ -252,7 +278,8 @@ def simulate(*, pivot, entry_bar: Bar, forward_bars, params: SimParams, adr_pct=
                              degenerate=False, exit_reason="ma_close_below",
                              open_at_horizon=False, realized_r=realized,
                              holding_sessions=holding, legs=legs,
-                             terminal_fill=dict(terminal_by_arm))  # m3: both arms
+                             terminal_fill=dict(terminal_by_arm),  # m3: both arms
+                             entry_bar_stop_touched=touched)
 
         # 5.0 step 2: EOD signals on bar.close, fixed order.
         # (b) Day-N partial; (c) breakeven.
@@ -318,4 +345,5 @@ def simulate(*, pivot, entry_bar: Bar, forward_bars, params: SimParams, adr_pct=
                      exit_reason="horizon_mtm", open_at_horizon=True,
                      realized_r=realized, holding_sessions=horizon, legs=legs,
                      censoring_scenarios=scenarios,
-                     forced_exit_collapsed_to_mtm=forced_collapsed)
+                     forced_exit_collapsed_to_mtm=forced_collapsed,
+                     entry_bar_stop_touched=touched)
