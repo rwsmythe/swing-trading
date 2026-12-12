@@ -1,7 +1,7 @@
 ---
 paths:
   - "tests/**"
-  - "scripts/**"
+  - "scripts/**/*.py"
   - "swing.config.toml"
   - "swing/config*.py"
   - "swing/cli*.py"

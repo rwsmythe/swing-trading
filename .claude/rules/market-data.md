@@ -15,7 +15,7 @@ paths:
   - "swing/metrics/**"
   - "swing/trades/advisory.py"
   - "swing/trades/latched_origin.py"
-  - "research/**"
+  - "research/**/*.py"
   - "scripts/benchmark_evaluate_warm.py"
   - "scripts/record_schwab_quote_cassette.py"
   - "scripts/probe_22i_guard_census.py"

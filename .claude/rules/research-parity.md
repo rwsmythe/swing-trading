@@ -1,6 +1,6 @@
 ---
 paths:
-  - "research/**"
+  - "research/**/*.py"
   - "tests/research/**"
   - "swing/data/ohlcv*"
   - "swing/evaluation/**"
