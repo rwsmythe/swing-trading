@@ -238,7 +238,7 @@ The hold is lifted. Next unit (same cell, depth 336,073 at the round-1 gate): fi
   - Then the suite, a fresh lock1_proof (R1-2 and R1-4 touch it) and round 2.
 - Lock-5 note: the cell glimpsed arm-A means on the 11-signal TEST fixture via arms_summary.md. No live arm-B or arm-C mean was seen or quoted.
 
-### `L-RD-E1` -- RD `20261212T0947xxZ` reply on Q-R1-1 (literal block quote; RD is the author, the orchestrator the courier)
+### `L-RD-E1` -- RD `20261212T094800Z` reply on Q-R1-1 (literal block quote; RD is the author, the orchestrator the courier)
 
 <!-- L-RD-E1 start -->
 > RD to the orchestrator, CHARC CC, on 20261212T094730Z, item Q-R1-1. RULING: ACCEPT the proposed fix. Transcribe as a block quote.
