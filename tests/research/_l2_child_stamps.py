@@ -14,8 +14,10 @@ unset. Wall-clock epoch time, because the parent compares it across processes.
 """
 from __future__ import annotations
 
+import math
 import os
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 STAMPS_ENV = "SWING_L2_CHILD_STAMPS"
@@ -43,14 +45,37 @@ def pytest_sessionfinish(session, exitstatus) -> None:
     write_stamp("sessionfinish")
 
 
-def read_stamps(path: Path) -> list[tuple[str, float]]:
-    """Every stamp the child wrote, in file order; ``[]`` if none."""
+@dataclass(frozen=True)
+class StampRead:
+    """``stamps``: every complete stamp, ``(label, epoch)``, in file order.
+    ``incomplete``: every record that is not one (a write a killed child did
+    not finish, or anything unparseable), raw, so a report can name it."""
+
+    stamps: list[tuple[str, float]]
+    incomplete: list[str]
+
+
+def read_stamps(path: Path) -> StampRead:
+    """Parse the stamps file. A stamp counts only as a whole record: a known
+    label, a tab, a finite number, and the terminating newline. Never raises
+    for content; an absent file reads as empty."""
     try:
-        text = path.read_text(encoding="ascii")
+        data = path.read_bytes()
     except FileNotFoundError:
-        return []
-    stamps = []
-    for line in text.splitlines():
-        label, _sep, value = line.partition("\t")
-        stamps.append((label, float(value)))
-    return stamps
+        return StampRead([], [])
+    *records, tail = data.decode("ascii", errors="replace").split("\n")
+    stamps: list[tuple[str, float]] = []
+    incomplete: list[str] = []
+    for record in records:
+        label, sep, value = record.partition("\t")
+        try:
+            epoch = float(value)
+        except ValueError:
+            epoch = math.nan
+        if sep and label in STAMP_LABELS and math.isfinite(epoch):
+            stamps.append((label, epoch))
+        else:
+            incomplete.append(record)
+    if tail:                    # no terminating newline: an unfinished write
+        incomplete.append(tail)
+    return StampRead(stamps, incomplete)
