@@ -169,3 +169,33 @@ def test_results_row_keys_and_format(tmp_path):
     assert row["open_at_horizon"] == "False"
     assert row["entry_bar_ambiguous"] == "True"     # low 28.53 < fill 32.6883
     assert row["entry_bar_weak_close"] == "True"    # close 32.24 < pivot 32.6883
+
+
+def test_ledger_row_helper_equals_golden_per_session(tmp_path):
+    # Codex R1-4 (CHARC 15's pattern): run._ledger_row is the ONE per_session leg serializer.
+    # TVTX run 100 (real) has a partial leg and an exit leg whose favorable price differs from the
+    # realistic one; the expectation is the base-code golden per_session.csv, not this code.
+    import csv
+    from pathlib import Path
+
+    from research.harness.shadow_expectancy import constants as c
+    from research.harness.shadow_expectancy.output import PER_SESSION_HEADER
+    from research.harness.shadow_expectancy.run import _ledger_row, _sim_params
+    from research.harness.shadow_expectancy.simulator import simulate
+    conn = make_db(tmp_path)
+    real_arms_rows.seed(conn)
+    conn.close()
+    rs = _resolve(tmp_path, "TVTX")
+    params = _sim_params(partial_session_n=c.PARTIAL_SESSION_N, breakeven_r=c.BREAKEVEN_R_TRIGGER,
+                         horizon_sessions=c.HORIZON_SESSIONS)
+    sim = simulate(pivot=rs.candidate.pivot, entry_bar=rs.entry_bar,
+                   forward_bars=list(rs.forward_bars), params=params,
+                   adr_pct=rs.candidate.adr_pct)
+    rows = [_ledger_row(ticker="TVTX", hypothesis=rs.hyps[0], sim=sim, leg=leg)
+            for leg in sim.legs]
+    assert all(tuple(r) == PER_SESSION_HEADER for r in rows)
+    golden = Path(__file__).resolve().parent / "golden" / "lock1" / "per_session.csv"
+    with open(golden, encoding="utf-8", newline="") as fh:
+        want = [r for r in csv.DictReader(fh) if r["ticker"] == "TVTX"]
+    assert rows == want and [r["action"] for r in rows] == ["partial", "exit"]
+    assert rows[1]["price"] != rows[1]["price_favorable"]   # the terminal-fill branch is exercised

@@ -199,6 +199,19 @@ def _results_row(*, ticker, detection_date, run_id, hypothesis, bucket, sim,
         "entry_bar_weak_close": str(entry_bar_weak_close)}
 
 
+def _ledger_row(*, ticker, hypothesis, sim, leg) -> dict:
+    """One per_session.csv row for one leg (CHARC 15 / Codex R1-4: shared with the arms run, which
+    adds only its `arm` column; the formatting is lock 1's)."""
+    fav = (sim.terminal_fill["favorable_reprice"]
+           if (sim.terminal_fill is not None and leg.action == "exit")
+           else leg.price)
+    return {"ticker": ticker, "hypothesis": hypothesis,
+            "action": leg.action, "qty": f"{leg.qty:.4f}",
+            "price": f"{leg.price:.4f}",
+            "price_favorable": f"{fav:.4f}",
+            "session": leg.session}
+
+
 def run_harness(*, db_path, output_dir, source=c.SOURCE,
                 partial_session_n=c.PARTIAL_SESSION_N,
                 breakeven_r=c.BREAKEVEN_R_TRIGGER,
@@ -296,14 +309,7 @@ def run_harness(*, db_path, output_dir, source=c.SOURCE,
                 hypothesis=h, bucket=candidate.bucket, sim=sim,
                 entry_bar_weak_close=entry_bar_weak_close))
             for leg in sim.legs:
-                fav = (sim.terminal_fill["favorable_reprice"]
-                       if (sim.terminal_fill is not None and leg.action == "exit")
-                       else leg.price)
-                ledger_rows.append({"ticker": ticker, "hypothesis": h,
-                                    "action": leg.action, "qty": f"{leg.qty:.4f}",
-                                    "price": f"{leg.price:.4f}",
-                                    "price_favorable": f"{fav:.4f}",
-                                    "session": leg.session})
+                ledger_rows.append(_ledger_row(ticker=ticker, hypothesis=h, sim=sim, leg=leg))
 
     funnel = build_funnel(
         DetectionLevel(total_detections, collapsed_duplicate, unique_signals),
