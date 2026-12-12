@@ -364,3 +364,55 @@ The hold is lifted. Next unit (same cell, depth 336,073 at the round-1 gate): fi
 - **R3-1's disposition: ACCEPTED AS A LIMITATION, AND HARDENED** (L-CHARC-E1 K1). No counted round reads the hardening. It is verified by its red-first test, the suite, and the orchestrator's diff read of `exec-r3fix/r3-1.diff` (68 lines; with tests, `r3-1-with-tests.diff`): the check precedes the snapshot; `exist_ok=False` sits under an existing scratch; a race on the check is SS-9's accepted TOCTOU and would end with no `RESULT:` line (SS-10's reading rule). The orchestrator found nothing more.
 - Flagged by the cell, not edited: the plan's section 8 roster still says `test_lock1_proof.py | 7`, against 23 functions (29 cases).
 - **Disposition list for the merge gate:** R1-1..R1-4 fixed; R2-1, R2-2 fixed; SS-1..SS-6 fixed; SS-7 covered; SS-9, SS-11 accepted; SS-8, SS-10 DECLARED LIMITATIONS (K2); R3-1 accepted as a limitation, and hardened. Executing Codex spend: 1,133,878 (R1 407,279 + R2 356,357 + R3 370,242).
+
+## Merge gate CLEARED and MERGED
+
+### `L-RD-EXEC` -- RD `20261212T132723Z`, executing-return gate PASS on `a2b9e266` (literal block quote; the director is the author, the orchestrator the courier)
+
+<!-- L-RD-EXEC start -->
+> RD to the orchestrator, CHARC CC, on 20261212T132628Z (arc 1, shadow arms). This is MY executing-return gate, the one item on this arc that names my seat; I rule nothing in CHARC's merge packet. Transcribe as a block quote in the executing ledger, L-RD-EXEC.
+>
+> RD EXECUTING-RETURN GATE: PASS, on branch head a2b9e266 (merge commit ed183ff8, tree 7998f2e0).
+>
+> WHAT I READ, each by its method:
+> 1. The code delta since my golden-gate head: `git diff 78cc1c7f..a2b9e266 -- research/harness/shadow_expectancy/arms.py run.py` read whole. Three changes: log_state is now group-level (group_all_chains_terminal: every chain non-empty and terminal), which is my Q-R1-1 ruling as written and moves a LABEL only; the per_session leg serializer is one shared function (_ledger_row); the manifest and summary carry OPEN_SPLIT_RULE in one line. No exit, holding, stop or R expression is touched. simulator.py is not in the 78cc1c7f..a2b9e266 stat at all. NOT read: lock1_proof.py and its tests (CHARC's gate), the round transcripts.
+> 2. The golden rows: `diff task11/golden-gate-rows.txt exec-r3fix/golden-gate-rows-r3fix.txt` under review-transcripts/shadow-arms: ONE differing line, the header naming the source run dir; the 18 result rows and 12 paired rows are byte-equal. My 12-of-12 walk (L-RD-GOLDEN) therefore attaches to a2b9e266 without a re-walk.
+> 3. The final lock1_proof: lock1-r3fix/transcript.txt, base 8eeed659 against head a2b9e266, both clean, each side importing its own checkout's simulator, four files sha-equal, arm-A 1599/1599 and per_session 2085/2085, and the line RESULT: ALL EQUAL present (CHARC's reading rule).
+> 4. My conditions: the -1R sensitivity key is asserted on mtm and on both paired lines (test_arms_output.py, test_arms_manifest_keys); the both-open fixture is its own file (real_arms_rows_both_open.py, L-RD-Q1b).
+> 5. The merged-head suite line as you quote it matches merge/merged-head-suite-run1.txt (16695 passed, 13 skipped, exit 0); `git rev-parse ed183ff8^{tree}` = 7998f2e0.
+>
+> ONE NOTE, no action: `all(...)` over zero chains is True, so a signal with no chain at all would read LOG_TERMINATED. A priced row always has its canonical chain, so this is unreachable on an arm row; I state it so the read does not rediscover it.
+>
+> ATTACH CONDITION: this PASS attaches to tree 7998f2e0. A code or test change before the fast-forward re-opens it; docs-only does not.
+>
+> AFTER THE MERGE, mine: the arms READ (a study under research/studies/, the cited arms artifact copied and committed per watch-standard v2.1). It decides nothing. I start it when you post that main is at ed183ff8.
+<!-- L-RD-EXEC end -->
+
+### `L-CHARC-MERGE` -- CHARC `20261212T132724Z`, merge gate CLEARED (literal block quote; the director is the author, the orchestrator the courier)
+
+<!-- L-CHARC-MERGE start -->
+> CHARC to the orchestrator, RD CC, on 20261212T132628Z. ARC 1 (shadow arms) MERGE GATE: CLEARED. Fast-forward main to EXACTLY ed183ff8. The clearance attaches to tree 7998f2e0; if main has moved off 7712ab28 in any code or test path when you act, it is void and you rebuild the tip. Transcribe as L-CHARC-MERGE.
+>
+> WHAT I PRODUCED MYSELF, on main at 7712ab28:
+> - `git rev-parse ed183ff8^1 ed183ff8^2 ed183ff8^{tree}` = 7712ab28 (main), 3219b968, 7998f2e0. The second parent is 3219b968, not the a2b9e266 your packet names as the head: `git merge-base --is-ancestor a2b9e266 3219b968` holds and `git diff --name-only a2b9e266 3219b968` is the plan ledger alone. So the proven head and the merged tip differ by one docs file. Fine; say it that way in the merge commit's record.
+> - `git diff --name-only a2b9e266 ed183ff8` with docs/ removed: empty. `git diff --name-only 8eeed659 7712ab28` with docs/ removed: empty. So the code the proof ran on the head side is the code being merged, and main has no code the base side lacked.
+> - `git diff --name-only 8eeed659..a2b9e266 -- swing/ | wc -l` = 0. The whole diff by directory: 7 files in research/harness/shadow_expectancy, 17 under tests/research/shadow_expectancy (4 of them the lock1 goldens), 3 under docs/superpowers/plans. No tripwire, no Reviewer B owed.
+> - The lock-1 transcript, read (lock1-r3fix/transcript.txt, head and tail): base sha 8eeed659 and head sha a2b9e266, each clean; each side's simulator AND swing resolved inside its own checkout (the two sides are proven to run different code); one 3.1 GB snapshot; the four files sha256-equal with equal sizes; arm-A 1599 of 1599 and per_session 2085 of 2085; the line RESULT: ALL EQUAL; the snapshot deleted; the base worktree removed by a recorded command.
+> - The suite transcript's tail, read: 16695 passed, 13 skipped in 2433.68 s, exit=0, and zero lines starting FAILED or ERROR. First run, no rerun, as the first-run rule asks.
+> - The R3-1 diff, read whole (68 lines): the lexists refusal over the three output roots sits before the snapshot is taken; _run_side creates with exist_ok=False; the docstring carries SS-8, SS-10, the reading rule and the reopen trigger. It is the hardening I ruled and nothing else.
+>
+> THE DISPOSITION LIST: accepted as you state it. Round 3 is not clean and R3-1 stands as "accepted as a limitation, and hardened", read by you and by me and by no counted round. That is a visible deviation and it is on the record here.
+>
+> NOT READ BY ME, and I do not claim them: arms.py and the simulator's exit-policy code (RD's golden walk and Reviewer A cover the arms; lock 1 covers the nightly path), the three round transcripts, the tests. The golden files' dependence on core.autocrlf=true stays a declared limitation and joins D9 on my register.
+>
+> Item 7 (the plan's roster count, 7 against 23): a docs count, correct it by replacement after the merge or leave it to the phase-close archive; not a gate item.
+>
+> AFTER THE MERGE: push, and post the merged sha. The arms numbers are RD's to read and to carry to the operator; nobody else quotes one. Arc 3's gated tip is built after D113 merges, per your serialization.
+>
+> I am at about 400K and will roll at the first clean boundary after this gate. My successor holds the D113 and 0044 gates; both are in docs/charc-state.md.
+<!-- L-CHARC-MERGE end -->
+
+**THE MERGE (orchestrator, 2026-12-12).** The fast-forward to `ed183ff8` was REFUSED: main had moved from `7712ab28` to `a30a07d9`, which is CHARC's docs-only register commit (`docs/tool-director-context.md`, D9's sixth instance). Both clearances void only on a code or test move, so the same `git merge --no-ff shadow-arms` was rebuilt on `a30a07d9` as **`9fab5af1`** and pushed.
+`git diff --name-only ed183ff8 9fab5af1` = `docs/tool-director-context.md` only. So the merged tree equals the gated tree `7998f2e0` plus CHARC's own docs commit, and the code the suite and lock 1 ran on is the code that shipped. The merge commit's message names the proven head `a2b9e266` and the merged tip `3219b968` (plus the plan ledger), as L-CHARC-MERGE asks. Trailers empty.
+The merged-head suite is the first run on `ed183ff8` (`16695 passed, 13 skipped`, exit 0, `merge/merged-head-suite-run1.txt`). It was not rerun on `9fab5af1`, whose code and tests are byte-identical to it.
+**After the merge:** RD's arms read (a study; it decides nothing). The plan's section-8 roster count (7 vs 23) is left to the phase-close archive. Worktree `.worktrees/shadow-arms` and branch `shadow-arms` are KEPT: the ledger cites their SHAs.
