@@ -35,6 +35,9 @@ CLAUDE_MD_LINE3_CHARS_MAX = 2_000
 CLAUDE_MD_GOTCHAS_CHARS_MAX = 55_000
 CLAUDE_MD_GOTCHA_BULLET_CHARS_MAX = 700
 CONTEXT_DOC_CHARS_MAX = 120_000
+# The state pointer cap (docs/harness-architecture.md section 6, operator-directed
+# 2026-12-11): every docs/*-state.md, measured in CHARACTERS, ATTENTION over it.
+STATE_POINTER_CHARS_MAX = 20_000
 DOCS_MD_COUNT_MAX = 600
 SESSION_ARTIFACT_AGE_DAYS_MAX = 14
 MEMORY_FILE_COUNT_MAX = 80
@@ -229,6 +232,39 @@ def _research_size_checks(root: Path) -> list[tuple[str, str]]:
     return rows
 
 
+def _printable_ascii(text: str) -> str:
+    """Printable-ASCII form of arbitrary text (a file name): every other
+    character, control characters included, becomes "?", so one report row
+    stays one ASCII line."""
+    return "".join(c if " " <= c <= "~" else "?" for c in text)
+
+
+def _state_pointer_checks(root: Path) -> list[tuple[str, str]]:
+    """Report rows (level, line) for each docs/*-state.md against the cap.
+
+    Pure + testable (root explicit). One row per state file, in name order;
+    ATTENTION only when the character count (as _chars counts, not bytes)
+    STRICTLY exceeds STATE_POINTER_CHARS_MAX. No docs/ dir or no state file
+    -> an empty list. The dated orchestrator-handoff-*.md files do not end in
+    -state.md, so the glob does not match them.
+    """
+    docs_dir = root / "docs"
+    if not docs_dir.is_dir():
+        return []
+    rows: list[tuple[str, str]] = []
+    for path in sorted(docs_dir.glob("*-state.md")):
+        if not path.is_file():
+            continue
+        n = _chars(path)
+        name = _printable_ascii(path.name)
+        level = "ATTENTION" if n > STATE_POINTER_CHARS_MAX else "OK"
+        rows.append((
+            level,
+            f"docs/{name}: {n:,} chars (max {STATE_POINTER_CHARS_MAX:,})",
+        ))
+    return rows
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", default=".", help="repo root (default: cwd)")
@@ -266,6 +302,10 @@ def main() -> int:
         size = _chars(doc)
         level = "ATTENTION" if size > CONTEXT_DOC_CHARS_MAX else "OK"
         report(level, f"{rel}: {size:,} chars (max {CONTEXT_DOC_CHARS_MAX:,})")
+
+    # State pointers (docs/*-state.md) -- pure helper, the 20,000-char cap.
+    for level, line in _state_pointer_checks(root):
+        report(level, line)
 
     # docs/ corpus
     docs_dir = root / "docs"
