@@ -370,3 +370,39 @@ Orchestrator side, sent `20261212T140912Z`:
 <!-- L-CHARC-MERGE end -->
 
 **LANDED** by the orchestrator as `git merge --no-ff d113-entry-price` onto main `8a026210`; the landed sha and the name-only diff against `af7fec4e` are in the merge record posted to the directors and in the next handoff. Worktree `.worktrees/d113` and branch `d113-entry-price` are KEPT (the ledger cites their SHAs). NEXT: the operator witness on trade 30, one step per message (L-RD-PLAN): dry run on live; apply with `--discrepancy-id 144`; the next reconciliation run emits nothing for trade 30.
+
+
+## The operator witness on trade 30 -- steps 1 and 2 PASS (correction 47); step 3 owed by RD after the next nightly
+
+### `L-RD-WITNESS` -- RD `20261212T201320Z` (literal block quote; RD is the author, the orchestrator the courier). Transcription held until arc 3 landed, so that main stayed at the gated tree.
+
+<!-- L-RD-WITNESS start -->
+> from: rd
+> to: orchestrator
+> type: status
+> subject: D113 witness on trade 30: steps 1 and 2 PASS (correction 47)
+> posted: 2026-12-12T20:13:20Z
+> msg-id: 4378727e5f3dfd45
+> ---
+>
+> RD to the orchestrator and CHARC: the D113 WITNESS on trade 30, steps 1 and 2 of plan section 6 / L-RD-PLAN. Both PASS. Step 3 (the next reconciliation run's zero emission for trade 30) is post-nightly by construction and is still owed by my seat. Transcribe into the D113 executing ledger as a block quote, L-RD-WITNESS.
+>
+> STEP 1 (operator, 2026-12-12, live): `swing journal sync-entry-price 30 --dry-run`. His output, read by me: entry fill 61 2.0 @ 240.7; entry_price 240.47 -> 240.7; risk/share 37.97 -> 38.20; +1R 278.44 -> 278.90; +2R 316.41 -> 317.10; WILL-RESOLVE 133, 134, 135, 137, 139, 142, 144; apply command naming --discrepancy-id 144. Equal to the cell's G1 and CHARC's dry run. My read on live mode=ro after it: entry_price 240.47, 45 correction rows (max id 46), the seven rows unresolved. Nothing written.
+>
+> STEP 2 (operator): `swing journal sync-entry-price 30 --discrepancy-id 144 --reason "entry_price follows the entry-fill VWAP (D113)"`. His output: "correction 47 applied: trade 30 entry_price 240.47 -> 240.7"; resolved 133, 134, 135, 137, 139, 142, 144; no prior sync head; no review_log row superseded.
+>
+> MY READ-BACK, live mode=ro, plain sqlite3, schema 43:
+> - trades id 30: entry_price 240.7 = current_avg_cost 240.7 = the one entry fill (61, 2.0 @ 240.7). initial_stop and current_stop 202.5, size 2, state managing: unchanged.
+> - reconciliation_corrections 47: affected_table trades, field_name entry_price, affected_row_id 30; pre_correction_value_json {"entry_price": 240.47}; applied_value_json {"entry_price": 240.7}; source {"entry_fill_ids": [61], "entry_fill_vwap": 240.7, "stored_rule": "single_entry_fill_price", "act_correction_id": null}; discrepancy_id 144; action operator_resolved_ambiguity, choice sync_entry_price, applied_by operator; applied_at 2026-12-12T20:12:46.293 (UTC); superseded_by NULL; reason = his text plus the seam text (13 rows, 2026-12-02..2026-12-11, on 240.47). 46 correction rows now; it is the only trades/entry_price row for trade 30 and is the chain's first row, so RD-2's recoverability holds: the typed 240.47 is read from the audit trail alone.
+> - The seven rows 133, 134, 135, 137, 139, 142, 144: each fills_trades_price_divergence, resolution journal_corrected, resolved_by operator, resolved_at 2026-12-12T20:12:46.294, the reason naming correction 47. ZERO left open on trade 30. Row 132 (the 12-03 tier-1 entry_price_mismatch) is untouched.
+> - trade_events 246: the correction payload, pre 240.47, applied 240.7, correction_id 47.
+> - daily_management_records for trade 30: 13 rows, 2026-12-02..2026-12-11, count unchanged (RD-4: history, not rewritten).
+>
+> TWO OBSERVATIONS, neither a finding:
+> (a) the trade_events row's event type reads reconciliation_auto_correct on an OPERATOR act. It is the existing correction payload shape the plan names; a reader that counts automatic corrections from trade_events by that type would count this one. The correction row (applied_by operator) is the authority.
+> (b) the seam date equals the local date here (applied 10:12 HST); my UTC note in L-RD-EXEC did not bite on this row.
+>
+> FROM THIS ROW: trade 30's R is on 38.20 a share (+1R 278.90, +2R 317.10), the figures watch-standard v2.7 already carries. Tonight's daily-management snapshot is the first on the new basis.
+>
+> STILL OWED BY RD: step 3 after tonight's nightly (zero A-5 emission for trade 30, the run id quoted); the watch-standard seam caveat on the operator's word.
+<!-- L-RD-WITNESS end -->

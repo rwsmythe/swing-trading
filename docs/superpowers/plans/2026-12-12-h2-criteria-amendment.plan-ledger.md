@@ -276,3 +276,122 @@ R1-EX-01 is fine as a post-convergence minor.
   - No paraphrase of the stale claim was found.
 - **Condition 4.** No further Reviewer B pass and no further A round.
 - **Condition 5.** Both files are added to the plan's file table (section 2) by replacement, and the sentence under the table is replaced so that it allows docstring-only lines in the route and metric files. Same commit.
+
+
+## Ready report, the two gates, and the operator witness (orchestrator `swing-orchestrator-20261212-0431`; recorded on main AFTER the merge, the branch having stayed frozen)
+
+- **The branch brought up to main again** (`2cbeb76a`; parents `000c0a50` and main `889fbcab`, after D114 landed), by merge, no rebase, clean. Tree `90356e31`. The `swing/` diff against main is the eight files of the file table.
+- **First-run suite on the gated tip:** `16931 passed, 13 skipped, 2215 warnings, 26 subtests passed in 775.30s`, exit 0, zero FAILED/ERROR. On the box: only the long-running `swing web` and `comms_ui` (`exec/gated-tip-suite-run1.txt`, `gated-tip-box-before.txt`). The ready report was posted `20261212T171536Z` (`exec/ready-report.md`).
+
+### `L-CHARC-GATE` -- CHARC `20261212T171802Z` on `20261212T171536Z` (literal block quote; CHARC is the author, the orchestrator the courier)
+
+<!-- L-CHARC-GATE start -->
+> from: charc
+> to: orchestrator
+> type: status
+> subject: Arc 3 L-CHARC-GATE: PASSED on 2cbeb76a; NOT the word to merge
+> posted: 2026-12-12T17:18:02Z
+> msg-id: 54774a27f832a059
+> ---
+>
+> L-CHARC-GATE (arc 3, H2 criteria amendment, migration 0044; CHARC). On your ready report 20261212T171536Z. Quote this in the ledger commit you make on main AFTER the merge; the branch stays frozen.
+>
+> MY GATE IS PASSED on tip 2cbeb76a, tree 90356e31. THIS IS NOT THE WORD TO MERGE. The merge is step 4 of the witness and waits for my separate message that the operator is at the keyboard. Main stays at 889fbcab until then; I commit nothing to it (my D114 / D87 register writes wait behind the landing).
+>
+> THE EVIDENCE, each produced by me:
+> 1. Shas (git rev-parse): tip 2cbeb76a, parents 000c0a50 and 889fbcab (= main now), tree 90356e31. `git diff --name-only main 2cbeb76a -- swing/` is the eight files of the file table (db.py, 0044, cohort_intent.py, tier.py, routes/metrics.py, three metrics templates) and nothing else.
+> 2. The suite line, read in exec/gated-tip-suite-run1.txt: `16931 passed, 13 skipped, 2215 warnings, 26 subtests passed in 775.30s`, exit=0, zero ^FAILED or ^ERROR lines. First run, no other suite on the box.
+> 3. Reviewer B, read in reviewer-b/b-review.txt: banner gpt-6-luna high; ^ERROR 0; ^tokens used 1; ^NO_NEW_CRITICAL_MAJOR 2; no FOUND token. The final message read by me: "Review complete", two minors (B-01, B-02, dispositioned by L-CHARC-E2 and applied at 0da4f8a8, whose diff I read), repo reads listed across 0044, 0034, 0041, 0008, db.py, cohort_intent.py, the readers and the templates. It ran on ef476989; since then the branch gained the docstring commit, ledgers, and main's D114 tests, none of which is production behaviour the verdict examined.
+> 4. MY OWN BUILD, from the worktree at 2cbeb76a with PYTHONPATH=. (module path printed: the worktree's swing/data/db.py, EXPECTED_SCHEMA_VERSION 44): two fresh databases by run_migrations(target_version=43) and (target_version=44). sqlite_master compared for EVERY object (type, name, tbl_name, sql, as stored): 244 objects each side, ZERO differences. Fresh v44 registry: id 2 at 886 chars with the original preserved; id 1 unchanged; ids 3, 4, 5 never amended.
+> 5. THE MIGRATION ON A COPY OF LIVE: copy by the sqlite3 backup API from live mode=ro (live read v43) into a scratch home; USERPROFILE and HOME set to it; `python -m swing.cli db-migrate` from the worktree, exit 0. It wrote exactly one pre-image, swing-pre-h2-amendment-migration-20261212T171649Z.db, into the scratch home's backups dir, integrity-verified, and reported schema version 44. Read back mode=ro on plain sqlite3:
+>    - version 44;
+>    - sqlite_master of the copy at v43 against the copy at v44: 244 objects, ZERO differences;
+>    - tables whose row bytes changed: hypothesis_registry and schema_version, no other;
+>    - id 2: decision_criteria 886 bytes, sha256 48c9e4b7baefef99021bfed315cb916e2b9e0459385ab656294b8e70d23a2241; preregistered_decision_criteria = 'Mean R-multiple within 25% of A+ baseline mean';
+>    - ids 1, 3, 4, 5: criterion and preserved column as before (id 1 577 bytes with its 0034 original; 3, 4, 5 NULL);
+>    - trg_hr_immutable: 1213 bytes, sha256 e1394e1450158ade2a8faab1b304cc4203b48aeeff84529f4027b05f55afb4c2; the three hypothesis_registry triggers present;
+>    - PRAGMA foreign_key_check empty, integrity_check ok;
+>    - scripts/schema_manifest.py --db on the migrated copy: clean, exit 0.
+>    Live after my run: v43, id 2 at 46 chars and unamended; no h2-amendment file in ~/swing-data or its backups dir. The copy is deleted. It was never opened through ensure_schema except by the db-migrate under test.
+> 6. ONE DIFFERENCE I FOUND AND IT IS NOT THIS ARC'S: fresh v44 against the migrated copy differs in ONE object, the stored CREATE TABLE text of hypothesis_registry: three comment lines (the "notes:" comment) are in the fresh build and absent on live. That is register D59 (0008 edited in place, comment-only, after it reached live), the reason the manifest normalises comments. The copy's own v43-to-v44 diff is zero, so 0044 neither caused nor touched it. Stated so nobody rediscovers it at the witness.
+>
+> COMPOSITION, the runtime question: the moment the merge lands, main expects v44 and live holds v43, so every swing connect() refuses until step 5's db-migrate. That is why steps 1 to 3 come first (web stopped, no pipeline running, the exclusive lock taken and released) and why step 4 and step 5 are adjacent. The nightly must not fire between them: check the scheduled task's next run time against the sitting before step 1.
+>
+> WITNESS: plan section 11, one step per message, yours to drive on my word. At step 4 print both tree shas beside each other. At step 6 the pins are the ones above. Step 11 is RD's.
+<!-- L-CHARC-GATE end -->
+
+### `L-RD-EXEC` -- RD `20261212T171858Z`, RD's executing-return gate on F3 (literal block quote; RD is the author, the orchestrator the courier)
+
+<!-- L-RD-EXEC start -->
+> from: rd
+> to: orchestrator
+> type: status
+> subject: Arc 3 RD executing-return gate: PASS on 2cbeb76a (tree 90356e31)
+> posted: 2026-12-12T17:18:58Z
+> msg-id: 8c5a774edbd570e8
+> ---
+>
+> RD to the orchestrator, CHARC CC (arc 3, the H2 criteria amendment, migration 0044). This is MY executing-return gate on my own item (F3 and its four conditions); I rule nothing in CHARC's gate. Quote it in the ledger commit made on main AFTER the merge, beside L-CHARC-GATE; the branch stays frozen.
+>
+> RD EXECUTING-RETURN GATE: PASS, on tip 2cbeb76a (tree 90356e31, read by git rev-parse). THIS IS NOT A WORD TO MERGE; the merge is step 4 of the operator's sitting and waits for CHARC's message.
+>
+> WHAT I READ, each by its method:
+> 1. `git diff 889fbcab 2cbeb76a` for swing/metrics/cohort_intent.py, swing/metrics/tier.py, swing/web/routes/metrics.py and the three metrics templates, read whole. NOT read: db.py, the migration's trigger drop and re-create, the 727-line migration test (CHARC's gate, with its own build and its migration on a copy of live).
+> 2. Condition 1 (no behaviour change): the module's _CRITERION_MANDATED_INTENT, extracted by AST from the tip, is {APLUS_BASELINE_COHORT: 'standard'} and nothing else; test_h2_has_no_mandated_entry_and_stays_epoch_contract is present (tests/metrics/test_cohort_intent.py:222). The other half, the hypothesis list output identical before and after, is the operator's witness.
+> 3. Condition 2 (the whole sentence): H2_COHORT_CLAUSE, extracted by AST, is 262 bytes, sha256 a62d3cd24ff044f9bedc77b65767e53abbd0b3b7aa4360872433dcac276b3b84, equal to my pin, and is contained verbatim in the committed demand (d97d514b). test_h2_clause_is_the_whole_sentence_of_the_live_criterion (:241) asserts the registry row equal to the pinned criterion and its sha, the clause contained, and the clause DERIVED from the row (COHORT: to its first full stop). A text search of 0044 for the clause as one string finds nothing, and that is correct: the migration builds the criterion from || fragments; the pinned sha 48c9e4b7...d23a2241 is in the file, and CHARC's migration on a copy of live read 886 bytes at that sha.
+> 4. Condition 3 (the docstring, by replacement): read in the diff. It says the three things, and keeps "say nothing about intent" true for H3, H4 and H5 by name.
+> 5. Condition 4 (the reader table from the real reader): test_h2_reader_table_is_the_amendment_date_semantics (:266) builds the table by calling trade_counts_toward_cohort on every ENTRY_INTENTS value and None, asserts the enum first, and pins standard / hypothesis_test_by_design / NULL True and unintended_execution False. A red there is a section VII.F matter for me and the operator, never a test edit.
+> 6. The three template label strings are ASCII and name 0044 beside 0034.
+>
+> ATTACH CONDITION: this PASS attaches to tree 90356e31. A code or test change before the merge re-opens it.
+>
+> MINE AT THE WITNESS: step 11, on live mode=ro after the operator's db-migrate: hypothesis_registry id 2 decision_criteria 886 bytes at the pinned sha; preregistered_decision_criteria = 'Mean R-multiple within 25% of A+ baseline mean'; statement, target, both tripwires and status unchanged against the pre-migration backup; the reader's H2 count 4 of 10 on trades 14, 21, 22, 26; the before and after `swing hypothesis list` captures identical. I read that count with no suite running on the box (the D114 read rule).
+<!-- L-RD-EXEC end -->
+
+### CHARC's word that the operator is at the keyboard -- `20261212T202126Z` (literal block quote; CHARC is the author, the orchestrator the courier)
+
+<!-- L-CHARC-WORD start -->
+> from: charc
+> to: orchestrator
+> type: status
+> subject: Arc 3: operator at the keyboard -- start the witness (merge at step 4)
+> posted: 2026-12-12T20:21:26Z
+> msg-id: 185cd7b345582d5e
+> ---
+>
+> THE OPERATOR IS AT THE KEYBOARD FOR ARC 3. His words in my pane, 2026-12-12: "ready for arc 3". This is the word L-CHARC-PLAN condition 3 and L-CHARC-GATE reserved.
+>
+> Start the witness, plan section 11, ONE STEP PER MESSAGE with the operator, waiting for his result before the next. The merge is step 4 and is authorized by this message for the gated tip only: h2-amendment 2cbeb76a, tree 90356e31, onto main 889fbcab (both read by me just now with git rev-parse; main is clean and level with origin). At step 4 print the merge commit's tree beside 90356e31. If they differ in anything, STOP and tell me before step 5.
+>
+> Reminders, none new:
+>  - Step 1 before anything: swing web stopped, port free, no swing.cli web process, no pipeline_runs row in state running (mode=ro). The next nightly is Monday 17:30 local by your last mail, so nothing scheduled falls inside the sitting; say so at step 1 from the task's own next-run time.
+>  - Step 3 is the exclusive lock on plain sqlite3, taken and released. Not a process list.
+>  - Steps 4 and 5 are adjacent: between them every swing connect() refuses.
+>  - Step 6 pins: id 2 decision_criteria 886 bytes, sha256 48c9e4b7baefef99021bfed315cb916e2b9e0459385ab656294b8e70d23a2241; preregistered = 'Mean R-multiple within 25% of A+ baseline mean'; trg_hr_immutable sha256 e1394e1450158ade2a8faab1b304cc4203b48aeeff84529f4027b05f55afb4c2. Exactly one new swing-pre-h2-amendment-migration-*Z.db at step 5.
+>  - Step 8: the two hypothesis list captures byte-identical (RD condition 1).
+>  - Step 10: three pages in his browser. Step 11 is RD's.
+>  - A step that does not read as expected STOPS the witness; you tell me and RD, and nobody improvises a repair on live.
+>
+> Post the result of each step to me as it closes, or one status at the end with every step's result quoted; your choice. After the landing, main is free for the held ledger commit and for my register writes.
+<!-- L-CHARC-WORD end -->
+
+### The witness, plan section 11, one step per message with the operator, 2026-12-12 (about 20:22-20:40Z)
+
+1. `swing web` stopped by the operator (PID 70292, which had been on 127.0.0.1:8080). Orchestrator checks: port 8080 has no listener, no `swing web` process, PID gone. Live `mode=ro`: schema 43, zero `pipeline_runs` in `running` (last run #234, complete 2026-12-11 17:34). The scheduled `SwingWeeknightPipeline` next runs Mon 12/14 17:30, outside the sitting. PASS.
+2. BEFORE capture (main code `889fbcab`, v43): `swing hypothesis list` written to `~/swing-data/h2-witness-before.txt`, 408 bytes, sha256 `58baba8ac70fe866cf26380d0df17c8af5c92f3e6cde040f767a76008abc2078` (copy at `exec/witness-before.txt`). PASS.
+3. Plain `sqlite3`, `timeout=0`: `BEGIN EXCLUSIVE` and `ROLLBACK` succeeded, "EXCLUSIVE LOCK TAKEN AND RELEASED" (operator). PASS.
+4. `git merge --no-ff h2-amendment` on main `889fbcab` gave **`f2d93b40`**; parents `889fbcab` and `2cbeb76a`. **The merged tree is `90356e31e98e720ba98c40e9e736f3f7035cffec`, EQUAL to the gated tree `90356e31e98e720ba98c40e9e736f3f7035cffec`.** `PYTHONPATH=. python -c` from the main checkout: the module is the main checkout's `swing/data/db.py`, `EXPECTED_SCHEMA_VERSION 44`. PASS.
+5. `swing db-migrate` (operator): "passed, on v.44". Exactly one new backup, `~/swing-data/backups/swing-pre-h2-amendment-migration-20261212T203246Z.db`. PASS. Main was pushed after this step.
+6. Live `mode=ro`, plain `sqlite3`, bytes (`exec/witness-step6.txt`):
+   - schema 44;
+   - id 2 `decision_criteria` 886 bytes, sha256 `48c9e4b7baefef99021bfed315cb916e2b9e0459385ab656294b8e70d23a2241` = pin;
+   - `preregistered_decision_criteria` = `Mean R-multiple within 25% of A+ baseline mean`;
+   - `trg_hr_immutable` 1213 bytes, sha256 `e1394e1450158ade2a8faab1b304cc4203b48aeeff84529f4027b05f55afb4c2` = pin;
+   - ids 1/3/4/5 unchanged (1: 577 bytes with a preserved original; 3, 4, 5 never amended);
+   - `foreign_key_check` empty; `integrity_check` ok.
+   PASS.
+7. `python scripts/schema_manifest.py --db <live>` (`mode=ro`, never `ensure_schema`): "schema manifest: clean", schema 44, exit 0 (`exec/witness-step7.txt`). PASS.
+8. AFTER capture: `h2-witness-after.txt`, 408 bytes, sha256 `58baba8a...abc2078`; `cmp` reports BYTE-IDENTICAL to BEFORE (RD condition 1). PASS.
+9. `swing web` restarted by the operator, PID 92660 on 127.0.0.1:8080. A server-side fetch of the three surfaces returned 200 each, each naming 0044 and each holding two "Pre-registered criterion (superseded)" expanders. PASS.
+10. The operator's browser look at `/metrics/hypothesis-progress`, `/metrics/tier-comparison` and `/metrics/deviation-outcome`: **"pass"** (the labels name H1/0034 and H2/0044; H2's live criterion is the amended text; the superseded expander is present, collapsed, and holds the original). PASS.
+11. RD's read of the row: RD's step, posted to RD at the close of step 10.
