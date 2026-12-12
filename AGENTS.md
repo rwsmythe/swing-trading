@@ -13,8 +13,11 @@ lives in the two docs below.
 Read these, in order:
 
 - **[`CLAUDE.md`](CLAUDE.md)** — current project state, conventions, architecture,
-  invariants, and the full **§Gotchas** code/runtime/test failure-prevention
-  catalog. This is the canonical context for Codex reviews as well as Claude.
+  invariants, and the **§Gotchas** index; the code/runtime/test failure-prevention
+  catalog is the root's remaining Gotchas plus the nine path-scoped rules files in
+  [`.claude/rules/`](.claude/rules/), which a Codex process never loads on its own,
+  so read the ones the index lists for your envelope. This is the canonical context
+  for Codex reviews as well as Claude.
 - **[`docs/orchestrator-context.md`](docs/orchestrator-context.md)** — the
   process / review / brief-authoring disciplines + the pre-Codex "Expansion #N"
   catalog (the review meta-disciplines).

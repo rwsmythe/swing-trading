@@ -29,11 +29,13 @@ from pathlib import Path
 # 100,000 -> 40,000 (2026-12-12, the boot-weight rider: the code gotchas moved to
 # path-scoped .claude/rules/*.md files and the root keeps only the index).
 CLAUDE_MD_TOTAL_CHARS_MAX = 40_000
-# Reconciled 2026-09-14 to the orchestrator-context trigger table (was 9,000;
+# Reconciled 2026-09-14 to the size-check trigger table, now in
+# docs/retention-discipline.md (was 9,000;
 # the probe read OK on 09-08 while the operative trigger was OVER).
 CLAUDE_MD_LINE3_CHARS_MAX = 2_000
 # The Gotchas section (## Gotchas -> next top-level "## " header or EOF) and
-# its per-bullet cap -- added 2026-09-14, the orchestrator-context caps, now
+# its per-bullet cap -- added 2026-09-14, the size-check trigger table's caps
+# (docs/retention-discipline.md), now
 # MEASURED (previously invisible to the probe entirely).
 CLAUDE_MD_GOTCHAS_CHARS_MAX = 55_000
 CLAUDE_MD_GOTCHA_BULLET_CHARS_MAX = 700
