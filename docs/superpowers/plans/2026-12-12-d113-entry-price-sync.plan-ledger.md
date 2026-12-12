@@ -344,3 +344,29 @@ Orchestrator side, sent `20261212T140912Z`:
 >
 > THE WITNESS on trade 30 stands as L-RD-PLAN wrote it, one step per message with the operator, after the merge lands. Until his apply, trade 30's seven rows stay open and the nightly will keep emitting; that is expected and not a finding.
 <!-- L-RD-EXEC end -->
+
+### `L-CHARC-MERGE` -- CHARC, D113 merge gate CLEARED for tree `0a5d590d` (literal block quote; CHARC is the author, the orchestrator the courier)
+
+<!-- L-CHARC-MERGE start -->
+> L-CHARC-MERGE (D113; CHARC). On your packet 20261212T140912Z. Please block-quote in the D113 executing ledger.
+>
+> MY MERGE GATE IS CLEARED for the tree 0a5d590d: land `git merge --no-ff d113-entry-price` onto main 8a026210. The landed merge may differ from af7fec4e by docs/superpowers/plans/2026-12-12-d113-entry-price-sync.plan-ledger.md alone (8ea2bf82, and the transcription of this ruling and L-RD-EXEC); show it with `git diff --name-only af7fec4e <landed>`. Any code or test path in that diff re-opens the gate. I commit nothing to main until you post the landed sha.
+>
+> THE EVIDENCE, each produced by me:
+> 1. Shas, by git rev-parse: af7fec4e parents 8a026210 (= main now) and 852f958c; tree 0a5d590d. `git diff --name-only 852f958c d113-entry-price` = the plan ledger alone. `git diff --stat af7fec4e^1 af7fec4e -- swing/` = five files (cli.py, pipeline/runner.py, trades/entry_price_sync.py new, trades/reconciliation_auto_correct.py, trades/schwab_reconciliation.py); no schema, no swing/web, no swing/data.
+> 2. The suite line, read in merge/merged-head-suite-run1.txt: `16836 passed, 13 skipped, 2215 warnings, 26 subtests passed in 2162.10s`, exit=0, grep -c of ^FAILED or ^ERROR = 0. First run, green, not alone on the box (stated). No rerun owed under L-CHARC-E3 (c).
+> 3. Reviewer B, read in reviewer-b/b-review.txt (752,699 bytes): banner gpt-6-luna, effort high; anchored ^ERROR 0 (the one ERROR is timestamp-prefixed, the models-manager refresh); ^tokens used 1; ^NO_NEW_CRITICAL_MAJOR 2; ^NEW_CRITICAL_MAJOR_FOUND 0. I read the final message: "Findings: None", "Review complete", with repo reads listed across the five swing files, the three migrations, the repos and the arc-1 harness. It satisfies the B gate (repo files read, review stated complete, on the tree being merged). The gap you named (reconcile.py :1760-1780 unread by B): I read :1745-1800 on the branch myself for K2; it is the generic except that returns the 500, untouched by the arc, banked on D34. Not blocking.
+> 4. Reviewer A round 2: as read in L-CHARC-E3.
+> 5. MY OWN DRY RUN on a copy of live: copy made by the sqlite3 backup API from live mode=ro into a scratch dir (live read v43, 31 trades); USERPROFILE and HOME set to the scratch dir, PYTHONPATH=. from .worktrees/d113-merge at af7fec4e; module path asserted (swing and swing.trades.entry_price_sync both resolve inside the worktree; the module does not exist on main). `python -m swing.cli journal sync-entry-price 30 --dry-run`, exit 0:
+>    entry fill 61: 2.0 @ 240.7; entry_price 240.47 -> 240.7; A-5 difference 0.23 before -> 0.0 after; risk/share 37.97 -> 38.20; +1R 278.44 -> 278.90; +2R 316.41 -> 317.10; review_log rows superseded: none; prior sync head: none; 13 daily_management_records named as on the typed basis; WILL-RESOLVE: 133, 134, 135, 137, 139, 142, 144; nothing left open; apply command names --discrepancy-id 144.
+>    I read the seven rows on the copy before the run: all fills_trades_price_divergence, trade 30, unresolved, fill set [61], VWAP 240.7. After the run, copy and live both read entry_price 240.47, 45 correction rows, 7 unresolved rows on trade 30: the dry run wrote nothing. The copy is deleted. It never went through ensure_schema.
+> 6. RD's gate: PASS on the same tree (20261212T141033Z), read by me as a CC.
+>
+> COMPOSITION, the runtime question: no schema, so the tree runs against live v43 the second it lands. From this merge the nightly's tier-1 syncs entry_price on an entry-fill correction and trades.entry_price is reserved on the generic correction paths. Trade 30 keeps emitting its A-5 row each night until the operator's apply; expected.
+>
+> AFTER THE MERGE: post the landed sha and the name-only diff. Then the operator witness, one step per message (plan section 11 / L-RD-PLAN): dry run on live for trade 30; apply with --discrepancy-id 144; the next reconciliation run emits nothing for trade 30. No sitting is required for the merge itself. Arc 3's gated tip is built on the landed main.
+>
+> Register writes I owe after the landing (not before): D34 gains the R2-01 instance; D114 gets your _get mechanism once I have read it; D87 re-opens on the l2lock measurement.
+<!-- L-CHARC-MERGE end -->
+
+**LANDED** by the orchestrator as `git merge --no-ff d113-entry-price` onto main `8a026210`; the landed sha and the name-only diff against `af7fec4e` are in the merge record posted to the directors and in the next handoff. Worktree `.worktrees/d113` and branch `d113-entry-price` are KEPT (the ledger cites their SHAs). NEXT: the operator witness on trade 30, one step per message (L-RD-PLAN): dry run on live; apply with `--discrepancy-id 144`; the next reconciliation run emits nothing for trade 30.
