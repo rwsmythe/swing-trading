@@ -10,9 +10,10 @@ import math
 from collections import Counter
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
+from pathlib import Path
 
 from research.harness.shadow_expectancy import constants as c
-from research.harness.shadow_expectancy import io
+from research.harness.shadow_expectancy import io, output
 from research.harness.shadow_expectancy.exceptions import ShadowExpectancyError
 from research.harness.shadow_expectancy.funnel import (
     DetectionLevel,
@@ -479,6 +480,158 @@ def run_arms(*, db_path, output_dir, source=c.SOURCE,
         **stats,
         "l2_lock_preserved": True,
     }
+    paths = _write_artifact(output_dir, iso, rows=rows, ledger=ledger, paired_rows=paired_rows,
+                            manifest=manifest)
     return ArmsArtifacts(rows=rows, per_session_rows=ledger, paired_rows=paired_rows,
                          stats=stats, funnel_by_arm=funnels, scorecard_by_arm=scorecards,
-                         manifest=manifest, started_iso_utc=iso)
+                         manifest=manifest, started_iso_utc=iso, paths=paths)
+
+
+# ------------------------------------------------------------------ the artifact (Task 8)
+
+ARMS_FILES = ("arms_results.csv", "arms_per_session.csv", "arms_paired.csv", "arms_summary.md",
+              "arms_manifest.json")
+_ROW_EXTRAS = output.ARMS_RESULTS_HEADER[1 + len(output.RESULTS_HEADER):]
+
+# Fixed statements, ASCII only (plan Task 8): RD 7, RD 10 (ii) x2, the RD 10 finding, section 6
+# limitation 4, lock 5.
+SUMMARY_STATEMENTS = (
+    "B minus A is the candidate stop with everything it moves (breakeven and MA-staging "
+    "prices), not a pure stop swap.",
+    "Arm C closed_only is a resolution-speed number; never read it alone.",
+    "Decision-grade for C: mtm_at_horizon and the paired C-B mtm on >= 60 forward sessions, "
+    "open share beside each.",
+    "The log stops observing 90 sessions after detection; the demand's 126-session horizon "
+    "does not exist on this log.",
+    "UNDETERMINED is the read's call under the v2.2 gate; this file prints its inputs.",
+    "No arm-B or arm-C number is quoted before RD's golden gate.",
+)
+
+
+def _fmt(v) -> str:
+    """results.csv's conventions: 4-dp floats, str(bool), str(int); None is empty."""
+    if v is None:
+        return ""
+    if isinstance(v, bool):
+        return str(v)
+    if isinstance(v, float):
+        return f"{v:.4f}"
+    return str(v)
+
+
+def _results_csv_row(r: ArmRow) -> dict:
+    # the RESULTS_HEADER fields are run._results_row's own strings (arm A's ARE results.csv's)
+    row = {"arm": r.arm, **r.results}
+    for key in _ROW_EXTRAS:
+        row[key] = _fmt(getattr(r, key))
+    return row
+
+
+def _paired_csv_row(p: dict) -> dict:
+    return {k: _fmt(v) for k, v in p.items()}
+
+
+def _num(v) -> str:
+    return "n/a" if v is None else f"{v:.4f}"
+
+
+def _mix(d: dict) -> str:
+    return ",".join(f"{k}:{v}" for k, v in sorted(d.items())) or "-"
+
+
+def _summary_lines(m: dict) -> list[str]:
+    lines = ["# Shadow arms - summary", "",
+             "Mechanical-ruleset SHADOW evidence: the SAME entries priced under three exit arms "
+             "(arc 1). Not live hand-traded counts.", "",
+             "## Read this first"]
+    lines += [f"- {s}" for s in SUMMARY_STATEMENTS]
+    lines.append("")
+    lines.append("## Funnel per arm")
+    for arm in ARMS:
+        f = m["funnel_by_arm"][arm]
+        lines.append(f"### arm {arm}")
+        lines.append(f"  unattributed={sum(f['unattributed'].values())}")
+        for hyp, card in sorted(f["per_hypothesis"].items()):
+            lines.append(f"  {hyp}: closed={card['closed']} "
+                         f"open_at_horizon={card['open_at_horizon']} "
+                         f"never_triggered={card['never_triggered']} "
+                         f"excluded={_mix(card['excluded'])}")
+    lines.append("")
+    lines.append("## Primaries (realistic headline; favorable beside; ruling-8 -1R sensitivity "
+                 "beside each mean)")
+    for arm, by_hyp in sorted(m["primaries"].items()):
+        for hyp, by_scen in sorted(by_hyp.items()):
+            lines.append(f"### arm {arm} / {hyp}")
+            for scen in ("closed_only", "mtm_at_horizon"):
+                for label, e in by_scen[scen].items():
+                    flag = " [SUPPRESSED n<floor]" if e["suppressed"] else ""
+                    lines.append(
+                        f"  {scen} [{label}] n={e['n']} mean={_num(e['mean'])} "
+                        f"ci95=[{_num(e['ci_low'])}, {_num(e['ci_high'])}] "
+                        f"favorable={_num(e['mean_favorable'])} "
+                        f"ruling8_minus1r_mean={_num(e['ruling8_minus1r_mean'])} "
+                        f"open_share={_num(e['open_share'])}{flag}")
+    lines.append("")
+    lines.append("## Age brackets (minimum forward sessions; v2.2 gate inputs)")
+    for arm, by_hyp in sorted(m["age_brackets"].items()):
+        for hyp, by_age in sorted(by_hyp.items()):
+            lines.append(f"### arm {arm} / {hyp}")
+            for age, e in by_age.items():
+                co = e["closed_only"]
+                lines.append(
+                    f"  fwd>={age}: rows={e['n_rows']} closed_only n={co['n']} "
+                    f"mean={_num(co['mean'])} ci95=[{_num(co['ci_low'])}, {_num(co['ci_high'])}] "
+                    f"open_share={_num(e['open_share'])} exit_mix={_mix(e['exit_mix'])}")
+    lines.append("")
+    lines.append("## Open rows: LOG_EXTENDING / LOG_TERMINATED by depth bucket (RD 10 i)")
+    for arm, by_hyp in sorted(m["open_split"].items()):
+        for hyp, by_bucket in sorted(by_hyp.items()):
+            cells = " ".join(f"[{b}] ext={v['LOG_EXTENDING']} term={v['LOG_TERMINATED']}"
+                             for b, v in by_bucket.items())
+            lines.append(f"  arm {arm} / {hyp}: {cells}")
+    lines.append("")
+    lines.append("## Paired differences on the intersection (diff = left - right; RD 9)")
+    for pair, by_hyp in sorted(m["paired"].items()):
+        for hyp, by_depth in sorted(by_hyp.items()):
+            lines.append(f"### {pair} / {hyp}")
+            for label, e in by_depth.items():
+                flag = " [SUPPRESSED n<floor]" if e["suppressed"] else ""
+                lines.append(
+                    f"  [{label}] n={e['n']} mean_diff_mtm_r={_num(e['mean_diff_mtm_r'])} "
+                    f"ci95=[{_num(e['ci_low'])}, {_num(e['ci_high'])}] "
+                    f"ruling8_minus1r_mean={_num(e['ruling8_minus1r_mean'])} "
+                    f"left_open_share={_num(e['left_open_share'])} "
+                    f"right_open_share={_num(e['right_open_share'])} "
+                    f"closed_both n={e['closed_both_n']} "
+                    f"mean_diff_closed_only_r={_num(e['mean_diff_closed_only_r'])} "
+                    f"drops={_mix(e['drops'])}{flag}")
+    lines.append("")
+    cnt = m["counts"]
+    lines.append("## Counts")
+    lines.append(f"  pre_ma_latch (arm C, RD 4): n={cnt['pre_ma_latch']['n']} "
+                 f"exit_mix={_mix(cnt['pre_ma_latch']['exit_mix'])}")
+    eb = cnt["entry_bar"]
+    lines.append(f"  entry_bar (arm C, RD 1/2): reached_1r={eb['entry_bar_reached_1r']} "
+                 f"latched_2r={eb['entry_bar_latched_2r']} decided={eb['entry_bar_decided']}")
+    for arm in ARMS:
+        r8 = cnt["ruling8"][arm]
+        lines.append(f"  ruling8 arm {arm}: stopped_on_entry_bar={r8['stopped_on_entry_bar']} "
+                     f"entry_bar_stop_touched={r8['entry_bar_stop_touched']}")
+    lines.append("")
+    return lines
+
+
+def _write_artifact(output_dir, iso, *, rows, ledger, paired_rows, manifest) -> dict:
+    """<output_dir>/shadow-arms-<iso>/ and its five files; never the four nightly files (brief
+    1.2). exist_ok=False: an arms run never overwrites an earlier run's directory."""
+    run_dir = Path(output_dir) / f"{c.ARMS_DIR_PREFIX}{iso}"
+    run_dir.mkdir(parents=True, exist_ok=False)
+    paths = {"dir": run_dir, **{name: run_dir / name for name in ARMS_FILES}}
+    output.write_arms_results_csv([_results_csv_row(r) for r in rows],
+                                  paths["arms_results.csv"])
+    output.write_arms_per_session_csv(ledger, paths["arms_per_session.csv"])
+    output.write_arms_paired_csv([_paired_csv_row(p) for p in paired_rows],
+                                 paths["arms_paired.csv"])
+    output.write_arms_summary_md(_summary_lines(manifest), paths["arms_summary.md"])
+    output.write_arms_manifest_json(manifest, paths["arms_manifest.json"])
+    return paths

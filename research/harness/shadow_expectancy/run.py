@@ -406,16 +406,33 @@ def _summary_lines(funnel, scorecard, clamp_summary) -> list[str]:
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="shadow-expectancy")
     p.add_argument("--db", dest="db_path", type=Path, required=True)
-    p.add_argument("--output-dir", type=Path, default=Path("exports/research"))
+    # default None: resolved to exports/research on the flag-OFF path only (D43, CHARC 13).
+    p.add_argument("--output-dir", type=Path, default=None)
     p.add_argument("--source", type=str, default=c.SOURCE)
     p.add_argument("--partial-session-n", type=int, default=c.PARTIAL_SESSION_N)
     p.add_argument("--breakeven-r", type=float, default=c.BREAKEVEN_R_TRIGGER)
     p.add_argument("--horizon-sessions", type=int, default=c.HORIZON_SESSIONS)
     p.add_argument("--only", type=str, default=None)
+    # Shadow arms (arc 1): on demand, OFF by default; writes shadow-arms-<iso>/ and never the
+    # four nightly files (brief 1.1, 1.2).
+    p.add_argument("--arms", action="store_true", default=False)
     a = p.parse_args(argv)
     only = tuple(s.strip() for s in a.only.split(",") if s.strip()) if a.only else None
+    if a.arms:
+        if a.output_dir is None:
+            p.error("--arms requires --output-dir (an arms run never writes to the default "
+                    "exports/research)")
+        from research.harness.shadow_expectancy.arms import run_arms  # arms imports run
+        art = run_arms(db_path=a.db_path, output_dir=a.output_dir, source=a.source,
+                       partial_session_n=a.partial_session_n, breakeven_r=a.breakeven_r,
+                       horizon_sessions=a.horizon_sessions, only=only)
+        for name, path in art.paths.items():
+            if name != "dir":
+                print(f"{name + ':':<22}{path}")
+        return 0
+    output_dir = a.output_dir if a.output_dir is not None else Path("exports/research")
     results, per_session, summary, manifest = run_harness(
-        db_path=a.db_path, output_dir=a.output_dir, source=a.source,
+        db_path=a.db_path, output_dir=output_dir, source=a.source,
         partial_session_n=a.partial_session_n, breakeven_r=a.breakeven_r,
         horizon_sessions=a.horizon_sessions, only=only)
     print(f"results.csv:     {results}")

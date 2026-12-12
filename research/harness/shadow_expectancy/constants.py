@@ -94,3 +94,7 @@ DEPTH_BUCKETS = (("<30", 0, 30), ("30-59", 30, 60), (">=60", 60, None))
 AGE_BRACKETS = (0, 10, 20, 30, 40, 50, 60)
 # Normal-approximation 95% interval multiplier (declared limitation 8; deterministic, no RNG).
 CI_Z = 1.96
+# The arms run's own directory prefix (CHARC 13): disjoint from `shadow-expectancy-*`, the glob
+# every nightly-artifact reader uses, so the monitor and the runner's prune never see an arms dir
+# (pinned against the real functions by test_arms_dir_disjoint.py).
+ARMS_DIR_PREFIX = "shadow-arms-"
