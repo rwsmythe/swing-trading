@@ -204,3 +204,90 @@ AFFECTED_TABLES = (
     "reconciliation_discrepancies", "trade_events", "review_log",
     "daily_management_records",
 )
+
+
+def plant_prefix_fill_price(conn: sqlite3.Connection, fill_id: int,
+                            price: float) -> None:
+    """Plant a HISTORICAL state only the PRE-fix corrector could produce: an
+    entry fill's price moved while ``trades.entry_price`` stayed as typed.
+    Live instance: correction 46 (trade 30, fill 61, 240.47 -> 240.70).
+    A raw UPDATE followed by the aggregate recompute the corrector ran (the
+    documented technique for a state the post-fix writers refuse to make)."""
+    conn.execute("UPDATE fills SET price = ? WHERE fill_id = ?",
+                 (price, fill_id))
+    trade_id = conn.execute(
+        "SELECT trade_id FROM fills WHERE fill_id = ?", (fill_id,),
+    ).fetchone()[0]
+    from swing.data.repos.fills import _recompute_aggregates
+    _recompute_aggregates(conn, trade_id)
+    conn.commit()
+
+
+def emit_via_production_emit(
+    conn: sqlite3.Connection, *, run_id: int, discrepancy_type: str,
+    field_name: str, trade_id: int | None, ticker: str | None,
+    expected: dict | None, actual: dict | None,
+    fill_id: int | None = None, delta_text: str | None = None,
+) -> int:
+    """One discrepancy through the production ``_emit`` writer (the call
+    shape the emitters make), committed. Returns the discrepancy id."""
+    from swing.trades.schwab_reconciliation import _emit
+    did = _emit(
+        conn, run_id=run_id, discrepancy_type=discrepancy_type,
+        field_name=field_name,
+        counters={"discrepancies_count": 0,
+                  "unresolved_discrepancies_count": 0},
+        dedup_seen=set(), ticker=ticker, trade_id=trade_id, fill_id=fill_id,
+        expected_value_json=(None if expected is None
+                             else json.dumps(expected, sort_keys=True)),
+        actual_value_json=(None if actual is None
+                           else json.dumps(actual, sort_keys=True)),
+        delta_text=delta_text,
+    )
+    conn.commit()
+    return did
+
+
+@dataclass
+class ExitWorld:
+    trade_id: int
+    fill_id: int
+    stale_id: int
+    current_ids: list[int]
+    stop_id: int
+    run_ids: list[int]
+
+
+def build_exit_world(conn: sqlite3.Connection, *, ticker: str = "SN",
+                     current_runs: int = 3) -> ExitWorld:
+    """D-EXIT's trade-30 LIVE shape (plan T3): typed 240.47; one STALE
+    divergence row emitted by the real emitter while the fill read 240.60;
+    ``current_runs`` rows emitted at the current state (fill 240.70); and an
+    unrelated open ``stop_mismatch`` through the production ``_emit``. Every
+    run passes the matching Schwab order, so no tier-1 fires and the fill is
+    never unmatched."""
+    trade_id, fill_id = seed_trade30(conn, ticker=ticker)
+    plant_prefix_fill_price(conn, fill_id, 240.60)
+    stale_run = run_recon(conn, orders=[
+        buy_order(ticker, price=240.60, quantity=T30_QTY)])
+    stale = a5_rows(conn, trade_id=trade_id, run_id=stale_run.run_id)
+    assert len(stale) == 1
+    plant_prefix_fill_price(conn, fill_id, T30_BROKER)
+    current_ids: list[int] = []
+    run_ids = [stale_run.run_id]
+    for _ in range(current_runs):
+        run = run_recon(conn, orders=[
+            buy_order(ticker, price=T30_BROKER, quantity=T30_QTY)])
+        rows = a5_rows(conn, trade_id=trade_id, run_id=run.run_id)
+        assert len(rows) == 1
+        current_ids.append(int(rows[0][0]))
+        run_ids.append(run.run_id)
+    stop_id = emit_via_production_emit(
+        conn, run_id=run_ids[-1], discrepancy_type="stop_mismatch",
+        field_name="current_stop", trade_id=trade_id, ticker=ticker,
+        expected={"stop_price": T30_STOP}, actual={"stop_price": 205.0},
+        delta_text="D113 fixture: unrelated open stop_mismatch",
+    )
+    return ExitWorld(trade_id=trade_id, fill_id=fill_id,
+                     stale_id=int(stale[0][0]), current_ids=current_ids,
+                     stop_id=stop_id, run_ids=run_ids)
