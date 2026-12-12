@@ -101,7 +101,7 @@ def test_without_rules_files_the_bullet_row_is_unchanged(tmp_path):
     assert _rows_starting(rows, "CLAUDE.md Gotchas bullets") == [
         ("OK", "CLAUDE.md Gotchas bullets: 1, over 700: 0")]
     assert not _rows_starting(rows, ".claude/rules/")
-    assert not _rows_starting(rows, "Gotchas total chars")
+    assert not _rows_starting(rows, "Gotchas bullet chars")
 
 
 def test_frontmatter_list_items_are_not_counted_as_bullets(tmp_path):
@@ -112,21 +112,32 @@ def test_frontmatter_list_items_are_not_counted_as_bullets(tmp_path):
 
 
 def _total_row(rows):
-    got = _rows_starting(rows, "Gotchas total chars")
+    got = _rows_starting(rows, "Gotchas bullet chars")
     assert len(got) == 1
     return got[0]
 
 
-def test_gotchas_total_chars_spans_root_section_and_rules_boundary_pair(tmp_path):
-    # Root section is the header line alone: "## Gotchas" = 10 chars.
-    _write(tmp_path / "CLAUDE.md", "# t\n\nstate\n## Gotchas\n## Next\n")
-    _write(tmp_path / RULES / "a.md", "z" * 54_990)
+def test_gotchas_bullet_chars_span_root_and_rules_boundary_pair(tmp_path):
+    """The 55,000 cap measures the gotcha TEXT (every bullet line, root + rules), not
+    the move's own overhead (frontmatter, headings, the root's index table): moving the
+    text verbatim must not by itself fire the cap. Measured on the move's head: the
+    base section was 54,752 chars; section + whole rules files read 63,144, bullets alone
+    stay under the base."""
+    _root_with_gotchas(tmp_path, ["- " + "a" * 8])  # a 10-char root bullet
+    _rule(tmp_path, "a.md", ["- " + "b" * 54_988])  # 54,990 chars + frontmatter/heading
     level, line = _total_row(harness_probe._claude_md_checks(tmp_path))
     assert (level, line) == (
-        "OK", "Gotchas total chars (CLAUDE.md section + 1 rules files): 55,000 (max 55,000)")
-    _write(tmp_path / RULES / "a.md", "z" * 54_991)
+        "OK", "Gotchas bullet chars (CLAUDE.md section + 1 rules files): 55,000 (max 55,000)")
+    _rule(tmp_path, "a.md", ["- " + "b" * 54_989])
     level, line = _total_row(harness_probe._claude_md_checks(tmp_path))
     assert level == "ATTENTION" and "55,001" in line
+
+
+def test_rules_overhead_alone_does_not_fire_the_cap(tmp_path):
+    _root_with_gotchas(tmp_path, ["- short"])
+    _rule(tmp_path, "a.md", ["prose " * 10_000, "- one"])  # 60,000 chars of non-bullet
+    level, _line = _total_row(harness_probe._claude_md_checks(tmp_path))
+    assert level == "OK"
 
 
 def test_rules_files_are_read_even_when_the_root_has_no_gotchas_header(tmp_path):

@@ -171,7 +171,6 @@ def _claude_md_checks(root: Path) -> list[tuple[str, str]]:
             break
 
     bullets: list[str] = []
-    section_chars = 0
     if gotchas_start is None:
         rows.append(("INFO", "CLAUDE.md Gotchas section not found"))
     else:
@@ -188,15 +187,18 @@ def _claude_md_checks(root: Path) -> list[tuple[str, str]]:
         bullets = [ln for ln in section_lines if ln.startswith("- ")]
 
     # The path-scoped rules files hold the gotchas that left the root (the
-    # boot-weight rider, 2026-12-12): a row per file, and the section-chars and
-    # over-cap bullet counts span the root section PLUS every rules file, so the
-    # standing compression list does not vanish with the move. A rules file's
-    # YAML frontmatter list items are indented ("  - "), so never counted.
+    # boot-weight rider, 2026-12-12): a row per file, and the over-cap bullet
+    # count spans the root section PLUS every rules file, so the standing
+    # compression list does not vanish with the move. A rules file's YAML
+    # frontmatter list items are indented ("  - "), so never counted.
+    # Across the split the 55,000 cap measures the gotcha TEXT -- the bullet
+    # lines, root + rules -- because the move adds its own overhead
+    # (frontmatter, headings, the root's index table: 54,752 section chars at
+    # the base read 63,144 as section + whole rules files at the move's head),
+    # and moving text verbatim must not by itself fire the cap.
     rules = _rules_files(root)
-    rules_chars = 0
     for path in rules:
         rtext = path.read_text(encoding="utf-8", errors="replace")
-        rules_chars += len(rtext)
         rbullets = [ln for ln in rtext.splitlines() if ln.startswith("- ")]
         rover = sum(len(ln) > CLAUDE_MD_GOTCHA_BULLET_CHARS_MAX for ln in rbullets)
         rows.append((
@@ -213,11 +215,11 @@ def _claude_md_checks(root: Path) -> list[tuple[str, str]]:
             ))
     scope = f" (CLAUDE.md section + {len(rules)} rules files)" if rules else ""
     if rules:
-        total_gotchas = section_chars + rules_chars
-        level = "ATTENTION" if total_gotchas > CLAUDE_MD_GOTCHAS_CHARS_MAX else "OK"
+        bullet_chars = sum(len(ln) for ln in bullets)
+        level = "ATTENTION" if bullet_chars > CLAUDE_MD_GOTCHAS_CHARS_MAX else "OK"
         rows.append((
             level,
-            f"Gotchas total chars{scope}: {total_gotchas:,} "
+            f"Gotchas bullet chars{scope}: {bullet_chars:,} "
             f"(max {CLAUDE_MD_GOTCHAS_CHARS_MAX:,})",
         ))
     if gotchas_start is None and not rules:
