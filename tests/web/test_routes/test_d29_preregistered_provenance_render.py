@@ -100,7 +100,7 @@ def test_surface_exposes_the_original_behind_a_collapsed_affordance(
 
 
 @pytest.mark.parametrize("path", _SURFACES)
-def test_surface_renders_exactly_one_provenance_block(seeded_db, path: str):
+def test_surface_renders_one_provenance_block_per_amended_cohort(seeded_db, path: str):
     """Only the AMENDED cohorts get one, one each. Every OTHER registered
     cohort has never been amended (H1 (0034) and H2 (0044) are the amended
     rows), and a block reading "(none)" would be noise on all of them.
