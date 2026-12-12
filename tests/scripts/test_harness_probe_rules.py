@@ -272,3 +272,50 @@ def test_main_reports_the_per_document_cap(tmp_path, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert code == 1, out
     assert "[ATTENTION] docs/orchestrator-context.md: 60,001 chars (max 60,000)" in out
+
+
+# ============================================================================
+# Codex R1 (Reviewer A, round 1): YAML comments in the frontmatter.
+#   R1-1 Major: a comment as the paths value read as a non-empty value (false OK).
+#   R1-2 Minor: a comment line inside the paths list ended the scan (false ATTENTION).
+# ============================================================================
+
+
+def _fm(root: Path, name: str, frontmatter: str) -> None:
+    _write(root / RULES / name, f"---\n{frontmatter}\n---\n\n- one\n")
+
+
+def test_a_comment_alone_is_not_a_paths_value(tmp_path):
+    _root_with_gotchas(tmp_path, [])
+    _fm(tmp_path, "a.md", "paths: # TODO restore scope")
+    _fm(tmp_path, "b.md", "paths: [] # no scopes yet")
+    _fm(tmp_path, "c.md", "paths:\n  - # nothing here")
+    _fm(tmp_path, "d.md", "paths: ~")
+    assert len(_no_paths_rows(tmp_path)) == 4
+
+
+def test_comments_around_real_paths_are_ok(tmp_path):
+    _root_with_gotchas(tmp_path, [])
+    _fm(tmp_path, "a.md", 'paths:\n# scope explanation\n  - "tests/**"')
+    _fm(tmp_path, "b.md", 'paths: ["swing/**"] # scoped')
+    _fm(tmp_path, "c.md", 'paths:\n  - "swing/web/**"  # the web tree')
+    _fm(tmp_path, "d.md", 'paths:\n\n  - "tests/**"')
+    _fm(tmp_path, "e.md", 'paths:\n  - "swing/#odd/**"')  # a # inside quotes is not a comment
+    assert _no_paths_rows(tmp_path) == []
+
+
+# ============================================================================
+# Codex R1-3 Minor: an indentless frontmatter list ("- x" at column 0, valid YAML)
+# was counted as gotcha bullets. Bullets are counted in the BODY only.
+# ============================================================================
+
+
+def test_indentless_frontmatter_items_are_not_bullets(tmp_path):
+    _root_with_gotchas(tmp_path, [])
+    _fm(tmp_path, "a.md", 'paths:\n- "scripts/**"\n- "tests/**"')
+    rows = harness_probe._claude_md_checks(tmp_path)
+    assert "1 bullets" in _rows_starting(rows, ".claude/rules/a.md")[0][1]
+    assert _no_paths_rows(tmp_path) == []
+    # The root section has no bullets; the body's one bullet "- one" is 5 chars (the
+    # frontmatter items would have added 14 + 12 under the whole-file scan).
+    assert _total_row(rows)[1].endswith(": 5 (max 55,000)")

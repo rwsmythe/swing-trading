@@ -189,8 +189,8 @@ def _claude_md_checks(root: Path) -> list[tuple[str, str]]:
     # The path-scoped rules files hold the gotchas that left the root (the
     # boot-weight rider, 2026-12-12): a row per file, and the over-cap bullet
     # count spans the root section PLUS every rules file, so the standing
-    # compression list does not vanish with the move. A rules file's YAML
-    # frontmatter list items are indented ("  - "), so never counted.
+    # compression list does not vanish with the move. A rules file's bullets
+    # are counted in its BODY only, never in its YAML frontmatter.
     # Across the split the 55,000 cap measures the gotcha TEXT -- the bullet
     # lines, root + rules -- because the move adds its own overhead
     # (frontmatter, headings, the root's index table: 54,752 section chars at
@@ -199,7 +199,9 @@ def _claude_md_checks(root: Path) -> list[tuple[str, str]]:
     rules = _rules_files(root)
     for path in rules:
         rtext = path.read_text(encoding="utf-8", errors="replace")
-        rbullets = [ln for ln in rtext.splitlines() if ln.startswith("- ")]
+        # Body only: an indentless frontmatter list ("- x" at column 0) is valid
+        # YAML and is not a gotcha (Codex R1-3).
+        rbullets = [ln for ln in _split_frontmatter(rtext)[1] if ln.startswith("- ")]
         rover = sum(len(ln) > CLAUDE_MD_GOTCHA_BULLET_CHARS_MAX for ln in rbullets)
         rows.append((
             "OK",
@@ -249,30 +251,62 @@ def _has_paths_frontmatter(text: str) -> bool:
 
     Stdlib only, no YAML parser: the frontmatter is the lines between a first
     line of exactly "---" and the next line of exactly "---". A `paths:` in the
-    body, an empty `paths:` and `paths: []` all count as NO paths -- each of
-    them leaves the file loading at launch for every session.
+    body, an empty `paths:`, `paths: []`, `paths: ~` and a value that is only a
+    YAML comment all count as NO paths -- each of them leaves the file loading
+    at launch for every session (Codex R1-1). Blank and comment-only lines
+    inside the list are skipped, never read as the next key (Codex R1-2).
     """
-    lines = text.splitlines()
-    if not lines or lines[0].strip() != "---":
+    block, _body = _split_frontmatter(text)
+    if block is None:
         return False
-    try:
-        end = next(i for i in range(1, len(lines)) if lines[i].strip() == "---")
-    except StopIteration:
-        return False
-    block = lines[1:end]
     for i, ln in enumerate(block):
         if not ln.startswith("paths:"):
             continue
-        inline = ln[len("paths:"):].strip()
+        inline = _strip_yaml_comment(ln[len("paths:"):])
         if inline:
-            return inline not in ("[]", "''", '""')
+            return inline.replace(" ", "") not in _YAML_EMPTY
         for item in block[i + 1:]:
-            if item.strip().startswith("- ") and item.strip()[2:].strip():
-                return True
-            if item.strip() and not item.startswith((" ", "\t", "-")):
+            value = _strip_yaml_comment(item)
+            if not value:
+                continue  # a blank or comment-only line
+            if value == "-" or value.startswith("- "):
+                if _strip_yaml_comment(value[1:]) not in _YAML_EMPTY:
+                    return True
+                continue  # an empty item
+            if not item.startswith((" ", "\t")):
                 break  # the next top-level key: paths: had no items
         return False
     return False
+
+
+# YAML scalars that mean "no value" for the paths check.
+_YAML_EMPTY = ("", "[]", "''", '""', "~", "null", "Null", "NULL")
+
+
+def _strip_yaml_comment(s: str) -> str:
+    """s without a trailing YAML comment, whitespace-stripped. A comment starts
+    at a "#" that opens the string or follows whitespace, outside quotes."""
+    quote: str | None = None
+    for i, ch in enumerate(s):
+        if quote:
+            if ch == quote:
+                quote = None
+        elif ch in ("'", '"'):
+            quote = ch
+        elif ch == "#" and (i == 0 or s[i - 1] in " \t"):
+            return s[:i].strip()
+    return s.strip()
+
+
+def _split_frontmatter(text: str) -> tuple[list[str] | None, list[str]]:
+    """(frontmatter lines, body lines). No opening "---" line, or no closing
+    one, means no frontmatter: (None, every line)."""
+    lines = text.splitlines()
+    if lines and lines[0].strip() == "---":
+        for i in range(1, len(lines)):
+            if lines[i].strip() == "---":
+                return lines[1:i], lines[i + 1:]
+    return None, lines
 
 
 def _context_doc_checks(root: Path) -> list[tuple[str, str]]:
