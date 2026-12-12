@@ -117,6 +117,6 @@ def test_non_ascii_filename_row_is_ascii_safe(tmp_path):
 
 
 def test_printable_ascii_replaces_control_and_non_ascii_characters():
-    assert harness_probe._printable_ascii("a
-b	cé-state.md") == "a?b?c??-state.md"
+    raw = "a\nb\tc\x1b\u00e9-state.md"
+    assert harness_probe._printable_ascii(raw) == "a?b?c??-state.md"
     assert harness_probe._printable_ascii("rd-state.md") == "rd-state.md"
