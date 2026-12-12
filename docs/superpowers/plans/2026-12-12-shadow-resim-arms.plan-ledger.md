@@ -278,3 +278,26 @@ The hold is lifted. Next unit (same cell, depth 336,073 at the round-1 gate): fi
 <!-- L-RD-GG end -->
 
 **Golden gate PASS (RD): 12 of 12 new-arm rows match RD's walk.** It was run on the rows of `78cc1c7f` (task11/golden-gate-rows.txt). If the fix unit or round 2 changes any exit, holding or R on a golden row, RD re-walks that row.
+
+## Fix unit (R1-1..R1-4) DONE; Reviewer A round 2 FINDINGS-FOUND
+
+- Same cell, depth at the round-2 gate **395,606** (orchestrator-read). It is AT the cap, so the next unit goes to a fresh cell. Commits:
+  - `e974b5a6`: R1-1, the group-level log_state per L-RD-E1. The manifest's `open_split_rule` states the rule in one line. The test uses TNA run 90's real bars plus a LABELLED synthetic sibling, in both modes, because neither live mixed group (RBRK, RNG run 204) is in the fixture.
+  - `824aef81`: R1-2 + R1-3, in one commit (same function region, both named).
+  - `a9d296f3`: `_ledger_row` extracted, byte-neutral, its own commit.
+  - `dcba4d24`: R1-4, arm-A per_session parity plus lock1_proof step 5b.
+- Checked on disk:
+  - Suite at `dcba4d24`: 16680 passed, 13 skipped, exit 0 (`exec-r2/fast-suite.txt`).
+  - 0 swing/ paths.
+  - **Fresh lock1_proof at `dcba4d24`: `RESULT: ALL EQUAL`** (`lock1-r2/transcript.txt`): both checkouts clean, the four file digests unchanged, arm-A field equality on 1599 rows, **arm-A per_session equality on 2085 rows**.
+  - **The golden-gate rows are byte-identical to round 1's** (`exec-r2/golden-gate-diff.txt`, 0 lines). The whole arms artifact has 0 differing rows; the manifest only adds `open_split_rule`. No re-walk is owed to RD. R1-1 changes 0 live rows.
+
+| Round | Tier / banner | Verdict | Findings | `tokens used` | Cell depth at gate |
+|---|---|---|---|---|---|
+| 2 | strong (`gpt-6.1-sol` / high); `^ERROR` 0; footer 1; exit 0; 1,323,421 B | `NEW_CRITICAL_MAJOR_FOUND` (anchored 2; `NO_NEW` 0). The final message, READ, is complete. | R2-1 major, a RESIDUAL of the R1-3 fix: the snapshot cleanup unlinks the snapshot and its sidecars on any sqlite3.Error without proving this run created them. Real orphan sidecars sit in `lock1-task2/scratch/` today. R2-2 minor: a relative `--scratch` or `--live-db` changes meaning in the child cwd. BOTH ACCEPTED, not fixed. | 356,357 | 395,606 |
+
+- Executing Codex spend: 763,636 (R1 407,279 + R2 356,357).
+- **NEXT (the successor's): a FRESH `implementer-opus-high` cell.**
+  - Fix R2-1 (refuse if the snapshot or any sidecar pre-exists; an ownership flag set only after the destination connect succeeds; unlink only when owned; a preservation test) and R2-2 (resolve both to absolute paths at the top of main, with a test).
+  - R2-1 is a residual of the loop's own fix, so the recipe's remedy applies: a DEDICATED UNCOUNTED SELF-SWEEP of lock1_proof's cleanup and path handling first. Then the suite, a fresh lock1_proof, and round 3, the third and last default counted round.
+  - A FOURTH counted round would need the orchestrator's written authorization naming the task-bearing finding.
