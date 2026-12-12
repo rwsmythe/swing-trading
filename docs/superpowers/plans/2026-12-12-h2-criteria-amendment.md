@@ -39,7 +39,7 @@ Reasoning, review history and rulings live in the ledger. This file is the task 
 | `swing/web/templates/metrics/deviation_outcome.html.j2` | line 10 prose | T3 |
 | `tests/web/test_routes/test_metrics_routes.py:443-444` (+ the progress-card assertion in the test at :237) | F2 assertions | T3 |
 
-No view model, route, reader, metric, CLI or script line. No test renamed anywhere in the arc. Ruff gate `ruff check swing/` clean.
+No view model, route, reader, metric, CLI or script line. One test is renamed, in the rename-only commit T1R; no test is renamed in T1. Ruff gate `ruff check swing/` clean.
 
 ## 3. Task ladder (red first, one commit per task, full fast suite green at every commit)
 
@@ -48,7 +48,7 @@ No view model, route, reader, metric, CLI or script line. No test renamed anywhe
 2. Write `0044_h2_decision_criteria_amendment.sql` (section 4). Add the db.py lines (file table). RUN the module: GREEN.
 3. Move the 48 head-tracking literals (bodies only), the v3 ceiling, the 0043 `migrations[-1]` line, the gate roster row, the six content-coupled sites (section 6). RUN each: green.
 4. `python scripts/schema_manifest.py --write`; READ the diff: header line only, zero object lines (a deleted or changed trigger line is a STOP).
-5. Full fast suite green. Commit `feat(data): H2 amendment T1 -- migration 0044, the trg_hr_immutable drop and byte-identical re-create, and every mirror`.
+5. Full fast suite green. A red at T1 in any test NOT in the file table (section 2) is a STOP (CHARC, `L-CHARC-PLAN` condition 2): the cell returns the test's name and its assertion to the orchestrator, who brings them to CHARC; the cell never edits that test. Commit `feat(data): H2 amendment T1 -- migration 0044, the trg_hr_immutable drop and byte-identical re-create, and every mirror`.
 
 **T1R -- rename only (R1-01; CLAUDE.md version-mirror naming gotcha: never in the bump commit).** `test_surface_renders_exactly_one_provenance_block` -> `test_surface_renders_one_provenance_block_per_amended_cohort` (its name became false at v44). Name change only, body untouched. Suite green. Commit `test(web): H2 amendment T1R -- rename the provenance-count test whose name the v44 bump falsified (rename only)` (precedent `f118add5`).
 
@@ -312,6 +312,9 @@ Tests: `test_metrics_routes.py:443-444` keep `"amended by migration 0034"` in ti
 | Round 1 R1-05 (literal-not-column preservation) | T1 | A24 |
 | Round 1 R1-06 (web stopped before the BEFORE capture) | witness | section 11 steps 1-2; limitation 7 |
 | Round 1 R1-07 (`cohort_intent_authority` docstring) | T2 | section 7; C5 |
+| `L-CHARC-PLAN` cond. 1 (the stale "no test renamed" sentence) | step 0 | section 2, the line under the file table |
+| `L-CHARC-PLAN` cond. 2 (a red outside the file table at T1 is a STOP) | T1 | section 3, T1 step 5 |
+| `L-CHARC-PLAN` cond. 3 (the gated tip; merge tree equals it) | orchestrator, pre-ready + witness | section 11 step 4 |
 
 ## 10. Declared limitations (each with its reason)
 
@@ -332,7 +335,7 @@ The orchestrator sends one step, waits for the operator's result, then sends the
 1. Stop `swing web`. Confirm the port is free, no `swing.cli web` process remains, and no pipeline run is in progress (no `pipeline_runs` row with `state='running'`, read `mode=ro`). From here until step 8, nothing writes trades (R1-06).
 2. (pre-merge, `main` code, v43) `swing hypothesis list`; save the output as the BEFORE capture.
 3. Prove no holder: plain `sqlite3.connect(<live db>)`, `BEGIN EXCLUSIVE`, `ROLLBACK` (never `swing`'s `connect`).
-4. The orchestrator merges `--no-ff` and confirms `EXPECTED_SCHEMA_VERSION == 44` on `main` (`PYTHONPATH=. python -c` from the main checkout).
+4. The orchestrator merges `--no-ff` and confirms `EXPECTED_SCHEMA_VERSION == 44` on `main` (`PYTHONPATH=. python -c` from the main checkout). The tree it merges is a tree already gated (CHARC, `L-CHARC-PLAN` condition 3): BEFORE the ready report the orchestrator (not the cell) brings the branch up to main's head as it then stands, runs the full fast suite on THAT tip, and runs Reviewer B and CHARC's gate (the v44 build, the `sqlite_master` byte diff, the copy migration) on that same tip; the ready report carries the tip sha, its tree sha and the suite line. At this step the orchestrator shows that the merge commit's tree equals that tree (`git rev-parse <merge>^{tree}` and `git rev-parse <tip>^{tree}`, both printed). If main has moved in a code or test path since, the ready report is void and the tip is rebuilt; a docs-only move is carried by the tree equality or it is not, and the two shas decide.
 5. `swing db-migrate`; confirm exactly one new `swing-pre-h2-amendment-migration-*Z.db` in the backups dir.
 6. Read id 2 with plain `sqlite3` `mode=ro`: `decision_criteria` sha256 == `48c9e4b7...d23a2241` (computed over the BYTES), length 886; `preregistered_decision_criteria` == `Mean R-multiple within 25% of A+ baseline mean`; `trg_hr_immutable`'s stored sql sha256 == `e1394e14...afb4c2`.
 7. `python scripts/schema_manifest.py --db <live db>`: clean.
