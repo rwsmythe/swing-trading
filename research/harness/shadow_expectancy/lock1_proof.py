@@ -121,12 +121,19 @@ def _take_snapshot(live_db, scratch: Path) -> Path:
     """Plain sqlite3: a mode=ro source backed up into <scratch>/SNAPSHOT_NAME. The snapshot is
     switched to a rollback journal so the child runs' read-only opens leave no -wal/-shm."""
     snap = scratch / SNAPSHOT_NAME
-    if snap.exists():
-        raise ProofError(f"{snap} already exists (not created by this run; remove it first)")
+    # Codex R2-1: the snapshot AND its sidecars must all be absent before the run, so that every
+    # one of them that exists after a failure was made by this run. A pre-existing path (an
+    # earlier run's orphan, or a --live-db naming one of them) is refused, never deleted.
+    paths = _snapshot_paths(snap)
+    for p in paths:
+        if p.exists():
+            raise ProofError(f"{p} already exists (not created by this run; remove it first)")
+    owned = False
     try:
         src = sqlite3.connect(Path(live_db).resolve().as_uri() + "?mode=ro", uri=True)
         try:
-            dst = sqlite3.connect(snap)   # from here on the file is this run's (R1-3)
+            dst = sqlite3.connect(snap)
+            owned = True              # only now can a path above be this run's (R1-3, R2-1)
             try:
                 _backup_into(src, dst)
                 dst.execute("PRAGMA journal_mode=DELETE")
@@ -135,10 +142,17 @@ def _take_snapshot(live_db, scratch: Path) -> Path:
         finally:
             src.close()
     except sqlite3.Error as exc:
-        for suffix in ("", "-journal", "-wal", "-shm"):
-            Path(str(snap) + suffix).unlink(missing_ok=True)   # only this run's own files
+        if not owned:
+            raise ProofError(f"snapshot failed ({exc}); nothing was created") from exc
+        for p in paths:
+            p.unlink(missing_ok=True)   # absent at the start, so this run's own files
         raise ProofError(f"snapshot failed ({exc}); the partial {snap} was removed") from exc
     return snap
+
+
+def _snapshot_paths(snap: Path) -> tuple[Path, ...]:
+    """The snapshot and the three sidecars sqlite can make beside it."""
+    return tuple(Path(str(snap) + suffix) for suffix in ("", "-journal", "-wal", "-shm"))
 
 
 def _backup_into(src: sqlite3.Connection, dst: sqlite3.Connection) -> None:

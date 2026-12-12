@@ -259,3 +259,67 @@ def test_arm_a_per_session_mismatch_alone_exits_1(tmp_path, monkeypatch, capsys)
     assert all(ln.endswith("EQUAL") for ln in out.splitlines()
                if ln.split(":")[0] in ("results.csv", "per_session.csv", "summary.md",
                                        "manifest.json"))
+
+
+_SNAP_SUFFIXES = ("", "-journal", "-wal", "-shm")
+
+
+def _failing_backup(src, dst):
+    dst.execute("CREATE TABLE partial (x)")          # the destination file now exists
+    dst.commit()
+    raise sqlite3.OperationalError("injected backup failure")
+
+
+@pytest.mark.parametrize("suffix", _SNAP_SUFFIXES)
+def test_preexisting_snapshot_path_is_refused_and_survives_a_failed_run(
+        tmp_path, monkeypatch, capsys, suffix):
+    """Codex R2-1: a snapshot or sidecar path that exists before the run is not this run's. The
+    run is refused before any connect, and the file survives byte for byte even when the backup
+    would fail (the old cleanup unlinked all four paths on any sqlite3.Error)."""
+    base, head = _checkouts(tmp_path)
+    _patch_checkouts(monkeypatch)
+    _patch_runs(monkeypatch)
+    monkeypatch.setattr(lp, "_backup_into", _failing_backup)
+    scratch = tmp_path / "s"
+    scratch.mkdir()
+    planted = Path(str(scratch / lp.SNAPSHOT_NAME) + suffix)
+    planted.write_bytes(b"not this run's")
+    assert lp.main(_argv(_live_db(tmp_path / "live.db"), base, head, scratch)) == 2
+    out = capsys.readouterr().out
+    assert "REFUSED" in out and "already exists" in out and "injected" not in out
+    assert planted.read_bytes() == b"not this run's"
+    assert sorted(p.name for p in scratch.iterdir()) == [planted.name]
+
+
+def test_live_db_named_as_a_snapshot_sidecar_is_refused_and_survives(tmp_path, monkeypatch,
+                                                                     capsys):
+    """Codex R2-1: `--live-db` naming `<scratch>/<snapshot>-wal` must never put the input in the
+    cleanup's reach (main's live==snapshot check compares the main file only)."""
+    base, head = _checkouts(tmp_path)
+    _patch_checkouts(monkeypatch)
+    _patch_runs(monkeypatch)
+    monkeypatch.setattr(lp, "_backup_into", _failing_backup)
+    scratch = tmp_path / "s"
+    scratch.mkdir()
+    live = _live_db(Path(str(scratch / lp.SNAPSHOT_NAME) + "-wal"))
+    before = live.read_bytes()
+    assert lp.main(_argv(live, base, head, scratch)) == 2
+    assert "already exists" in capsys.readouterr().out
+    assert live.read_bytes() == before
+
+
+def test_source_open_failure_unlinks_nothing(tmp_path, monkeypatch):
+    """Codex R2-1: ownership starts only when the destination connect succeeds. A failure opening
+    the source (before the destination exists) unlinks no path at all."""
+    unlinked = []
+    monkeypatch.setattr(lp.Path, "unlink",
+                        lambda self, missing_ok=False: unlinked.append(self))
+
+    def failing_connect(*args, **kwargs):
+        raise sqlite3.OperationalError("injected source open failure")
+    monkeypatch.setattr(lp.sqlite3, "connect", failing_connect)
+    scratch = tmp_path / "s"
+    scratch.mkdir()
+    with pytest.raises(lp.ProofError, match="injected source open failure"):
+        lp._take_snapshot(tmp_path / "live.db", scratch)
+    assert unlinked == []
