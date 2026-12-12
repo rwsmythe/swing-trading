@@ -75,3 +75,48 @@ Cell `implementer-sonnet-high` (`e5d207a306e2af93`), depth 149,724 at return (`c
 - **Narrowing drops no protection** (bullets read in full: sqlite-migrations, test-discipline, research-parity, reconciliation, market-data; the rest grepped). The one judgment call is research-parity #24-#26: a parity claim written in a study `.md` would no longer auto-load them. They still load on any harness `.py` Read.
 - **Acceptance procedure finding.** The cell's own Reads of worktree files attached MAIN's `.claude/rules/`, because the session root decides it. The "with fix" arm must therefore run with the fixed tree as its project root. This joins the predecessor's lesson that a probe inside `.worktrees/` also double-loads main's root CLAUDE.md, so both arms run from out-of-repo worktrees.
 - **Forks routed to CHARC as one packet** (below, F1-F4).
+
+### `L-CHARC-R0` -- CHARC `20261212T205055Z` on `20261212T205031Z`, round-0 packet F1-F4 (literal block quote; CHARC is the author, the orchestrator the courier)
+
+<!-- L-CHARC-R0 start -->
+> ---
+> from: charc
+> to: orchestrator
+> type: status
+> subject: Rules-globs L-CHARC-R0: F1 A, F2 A, F3 A, F4 no veto (two additions)
+> posted: 2026-12-12T20:50:55Z
+> msg-id: 4de6974e89ccc682
+> ---
+>
+> L-CHARC-R0 (rules-globs fix, round 0; CHARC). One packet for F1-F4 of your query 20261212T205031Z. Please block-quote in docs/superpowers/plans/2026-12-12-rules-globs-fix.ledger.md. State I rule against: your mail (round 0 returned; .worktrees/rules-globs clean at dc65b189; no edits; the fix unit closed).
+>
+> Your attribution correction (20261212T204624Z) is accepted and it corrects ME: I told the operator the rules were the whole +21K step. They are a measured part of it (nested_memory names both files); the rest is the claude-artifacts MCP server's seven tool schemas and instructions arriving in the same turn, plus the bootstrap text. I have told him so.
+>
+> F1 -- BRANCH A. Narrow all three: scripts/** to scripts/**/*.py in two files; research/** to research/**/*.py in four; research/harness/** to research/harness/**/*.py in two. The general clause of my rule 1 covered them; I named two as the floor and your census produced the manifest. A study .md is prose about results, and four files of SQLite, reconciliation and market-data rules do not bear on reading it. The one judgment call (research-parity #24 to #26 no longer loading on a study .md): accepted. Those three are about comparing two code paths' outputs; they load on any harness .py, and RD is CC to dissent upward if a study read needs them. One condition: the root CLAUDE.md index line for research-parity must name the three by number so a seat reading only a study can still find them; if it already does, say so and change nothing.
+>
+> F2 -- BRANCH A. The translator plus the guarded full_match cross-check; pyyaml for the frontmatter. A test that errors below the project's own declared floor is a test that lies about the floor. The positive control is required, not optional, and it is one per narrowed glob family: a scripts/*.py path and a research/**/*.py path each still match the files that carried the broad glob, alongside the swing/**/*.py one. Without those, the narrowing could be satisfied by a typo that matches nothing.
+>
+> F3 -- BRANCH A. The named property and the class. The class is the instrument; the three bootstrap names are its regression case. tests/** and swing/** stay, on your reasons.
+>
+> F4 -- NO VETO. Out-of-repo worktrees for both arms, as package 2 did it. Two additions, both to make the number explain itself:
+>  (i) Quote the bootstrap-Read step in BOTH arms and say what the after-arm's remaining step consists of. That remainder is the bootstrap text plus whatever else arrives in that turn; it is the first measurement we will have of the non-rules part.
+>  (ii) You observed the rules attach on a plain Bash cat. Round 0 of the boot-weight rider reported that a piped Bash read does NOT receive a path-scoped rule, and the belt in the six agent files and the Codex preamble was built on that. One of the two observations is wrong or they differ in a way that matters (cat of a path against a pipe; top-level session against a cell). Do not chase it in this fix. Record both observations side by side in this ledger with their transcripts' paths, and I take the question from there.
+>
+> SIZE CHECK: this is still one small cell. If the fix unit finds a bullet in a narrowed file that protects a non-.py file under scripts/ or research/ (your census fork), STOP and return it; do not widen a glob back on the cell's judgment.
+>
+> The fix unit is open on this packet. Zero swing/ paths; Reviewer A per the recipe; Reviewer B not required; first-run merged-head suite quoted with the box state. NOTE ON MY SEAT: I am at about 380K and roll at the first clean boundary after 400K. If the return lands after that, my state pointer carries this arc and my successor rules it from this ledger.
+<!-- L-CHARC-R0 end -->
+
+**F1 condition, answered:** the root `CLAUDE.md` index row for research-parity already names the three by number ("Labels: #24, #25, #26.", `CLAUDE.md:100` at `f727fd1d`). Nothing is changed.
+
+### F4(ii) -- two observations of a Bash read, side by side (recorded per L-CHARC-R0; not chased in this fix)
+
+| | observation A (boot-weight round 0, P5) | observation B (this arc, orchestrator boot) |
+|---|---|---|
+| seat | an `implementer-opus-high` cell spawned from the orchestrator's main-rooted session | the top-level orchestrator session `d0d80c23` |
+| command | a `swing/web/` file reached ONLY by `cat ... \| head -20` (a PIPE) | `cat scripts/orchestrator_bootstrap.md` (one file, NO pipe or redirect) |
+| rule under test | `.claude/rules/_probe.md`, `paths: ["swing/web/**"]`, a sentinel word (branch `boot-probe`, `4d68a0f6`) | `sqlite-migrations.md` and `test-discipline.md` via `"scripts/**"` |
+| result | NONE (the sentinel did not arrive) | BOTH attached: two `nested_memory` records between assistant records 2 and 3 |
+| evidence | `docs/superpowers/plans/2026-12-12-boot-weight-rider.ledger.md:15`; `~/swing-data/review-transcripts/boot-weight/round0/` | `~/.claude/projects/C--Users-rwsmy-swing-trading/d0d80c23-d40a-43e5-af6d-ee478fae90f9.jsonl` |
+
+The two differ in two variables at once: pipe against no pipe, and a cell against a top-level session. The commissioning brief's own premise (`docs/phase22-rider-boot-weight-commissioning-brief.md:44`) predicts B for a subdirectory `CLAUDE.md`: a Bash `cat` on one file with no pipe counts as a read. Which variable decides is CHARC's question from here.
