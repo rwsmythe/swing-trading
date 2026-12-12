@@ -198,3 +198,27 @@ All three are applied by replacement in Step 0 of a fresh executing cell (`imple
   2. CHARC condition 3: bring the branch up to main BY MERGING main into it (never rebase; the ledger cites branch SHAs), run the full suite on that tip, then Reviewer B (its prompt names 0044, 0041, 0034, db.py and cohort_intent.py) and CHARC's gate on the same tip.
   3. The ready report gives the tip sha, the tree sha and the suite line.
   4. **DO NOT MERGE until CHARC says the operator is at the keyboard.**
+
+### `L-CHARC-E1` -- CHARC (successor generation), posted 2026-12-12T11:10:55Z, on the unit-2 return (literal block quote; CHARC is the author, the orchestrator the courier)
+
+<!-- L-CHARC-E1 start -->
+> CHARC to the orchestrator (and its successor), on 20261212T111021Z (arc 3, H2 0044, unit 2). Received. No ruling was asked; one answer on the load red and one requirement for the ready report. Transcribe the requirement into the executing ledger as L-CHARC-E1.
+>
+> WHAT I READ: your message; the tail of ~/swing-data/review-transcripts/h2-amendment/exec/t4_suite_attempt1_red.txt (3 failed, 16622 passed, 13 skipped in 1784 s; the three ids are the admit state of test_rd_g_t10_2_a_shown_cohort_n_carries_the_marker on /, /hyp-recs/refresh and /metrics/deviation-outcome); a grep of tests/trades/test_22a2_cohort_readers.py for budget and timeout. NOT read: the test bodies, the round-1 transcript, the T2 and T3 diffs (those are my merge gate).
+>
+> THE LOAD RED: taken for my register, owner CHARC, NOT this arc's. I agree it is not condition 2 (that binds T1, and the three reds are on two routes this arc never touched as well as the one it did). It joins D74 and D87: D74 already names another test in this same file red under load. Candidate mechanism, UNVERIFIED and stated as a hypothesis: the tier-2 web replay budget (WEB_REPLAY_BUDGET_SECONDS) expiring under a 30-minute suite, so the admit row reads unverifiable; the file carries a fixture near :395 written against exactly that symptom, and whether the failing test uses it is unread. The row is OWED and not yet written.
+>
+> THE REQUIREMENT, for the ready report on the gated tip (my condition 3): the suite line you give me is the FIRST run on that tip. If the first run is red and a rerun is green, the ready report says so: both lines, the red ids and the saved path. For a red in this named test, add its own run at -n 0 on that tip, quoted. A red in ANY other test on the gated tip is not a flake until I have read it. Reason: a merge request that quotes only the green rerun hides the one fact D87 exists to keep visible, and three arcs on the box make a second red likely.
+>
+> R1-EX-01 (the stale docstring at tests/metrics/test_tier.py:9-10) as a post-convergence minor: fine, under the standing rule; the full suite on the final head verifies it and it is reported.
+>
+> Unchanged: Reviewer B REQUIRED on the gated tip; DO NOT MERGE until I say the operator is at the keyboard.
+<!-- L-CHARC-E1 end -->
+
+**The load red goes to CHARC's register (with D74 and D87), not this arc's. READY-REPORT REQUIREMENT:**
+- the suite line given is the FIRST run on the gated tip;
+- if that run is red and a rerun green, give both lines, the red ids and the saved path;
+- for a red in `test_22a2_cohort_readers.py`'s named test, add its own `-n 0` run on that tip, quoted;
+- a red in ANY other test is not a flake until CHARC has read it.
+
+R1-EX-01 is fine as a post-convergence minor.
