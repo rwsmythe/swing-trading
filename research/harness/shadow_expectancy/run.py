@@ -150,6 +150,23 @@ def resolve_signal(conn, *, pipeline_run_id, ticker, dets, registry) -> Resolved
         entry_bar_weak_close=entry_bar.close < candidate.pivot)   # 2.2 annotation only
 
 
+def _signal_groups(conn, *, source, only):
+    """The detections and their (pipeline_run_id, ticker) signal groups, in run_harness's order
+    (CHARC 15: the grouping is shared with the arms run, never copied)."""
+    detections = io.list_pipeline_detections(conn, source=source)
+    # Codex R1-M2: apply the --only ticker filter UP FRONT so total_detections,
+    # unique_signals, and collapsed_duplicate all derive from the same filtered set
+    # (the detection-level funnel must reconcile under --only too).
+    if only:
+        detections = [d for d in detections if d.ticker in only]
+
+    # group detections by (pipeline_run_id, ticker).
+    groups: dict[tuple, list] = defaultdict(list)
+    for d in detections:
+        groups[(d.pipeline_run_id, d.ticker)].append(d)
+    return detections, sorted(groups.items(), key=lambda kv: (kv[0][0] or -1, kv[0][1]))
+
+
 def _sim_params(*, partial_session_n, breakeven_r, horizon_sessions) -> SimParams:
     """The arm-A SimParams run_harness prices with (CHARC 15: shared with the arms run)."""
     return SimParams(
@@ -187,17 +204,7 @@ def run_harness(*, db_path, output_dir, source=c.SOURCE,
     # reintroduced (it is the per-pattern geometry this correction abandons).
     conn = io.open_ro(db_path)
     registry = list_hypotheses(conn, status_filter="active")
-    detections = io.list_pipeline_detections(conn, source=source)
-    # Codex R1-M2: apply the --only ticker filter UP FRONT so total_detections,
-    # unique_signals, and collapsed_duplicate all derive from the same filtered set
-    # (the detection-level funnel must reconcile under --only too).
-    if only:
-        detections = [d for d in detections if d.ticker in only]
-
-    # group detections by (pipeline_run_id, ticker).
-    groups: dict[tuple, list] = defaultdict(list)
-    for d in detections:
-        groups[(d.pipeline_run_id, d.ticker)].append(d)
+    detections, signal_groups = _signal_groups(conn, source=source, only=only)
 
     iso = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     run_dir = Path(output_dir) / f"shadow-expectancy-{iso}"
@@ -216,8 +223,7 @@ def run_harness(*, db_path, output_dir, source=c.SOURCE,
     params = _sim_params(partial_session_n=partial_session_n, breakeven_r=breakeven_r,
                          horizon_sessions=horizon_sessions)
 
-    for (pipeline_run_id, ticker), dets in sorted(groups.items(),
-                                                  key=lambda kv: (kv[0][0] or -1, kv[0][1])):
+    for (pipeline_run_id, ticker), dets in signal_groups:
         unique_signals += 1
         # every group collapses len(dets) detections to ONE signal -> len(dets) - 1 duplicates,
         # REGARDLESS of the terminal path (preserves total == unique + collapsed). Counted once
