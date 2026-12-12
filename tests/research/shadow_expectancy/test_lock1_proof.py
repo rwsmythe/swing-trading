@@ -323,3 +323,29 @@ def test_source_open_failure_unlinks_nothing(tmp_path, monkeypatch):
     with pytest.raises(lp.ProofError, match="injected source open failure"):
         lp._take_snapshot(tmp_path / "live.db", scratch)
     assert unlinked == []
+
+
+class _Interrupt(BaseException):
+    """Stands in for KeyboardInterrupt / SystemExit without touching pytest's own handling."""
+
+
+@pytest.mark.parametrize("exc_type", [RuntimeError, _Interrupt])
+def test_non_sqlite_failure_in_the_backup_removes_the_owned_partial(tmp_path, monkeypatch,
+                                                                    exc_type):
+    """Self-sweep SS-3: only sqlite3.Error was cleaned up. Any other exception inside the backup
+    (an interrupt, a non-sqlite error) left the partial snapshot behind, and main's teardown
+    skipped it because `snap` was never assigned. It now removes the owned files and re-raises
+    the original exception unchanged."""
+    base, head = _checkouts(tmp_path)
+    _patch_checkouts(monkeypatch)
+    _patch_runs(monkeypatch)
+
+    def failing_backup(src, dst):
+        dst.execute("CREATE TABLE partial (x)")
+        dst.commit()
+        raise exc_type("injected non-sqlite failure")
+    monkeypatch.setattr(lp, "_backup_into", failing_backup)
+    scratch = tmp_path / "s"
+    with pytest.raises(exc_type, match="injected non-sqlite failure"):
+        lp.main(_argv(_live_db(tmp_path / "live.db"), base, head, scratch))
+    assert not [p for p in scratch.iterdir() if p.name.startswith(lp.SNAPSHOT_NAME)]

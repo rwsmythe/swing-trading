@@ -141,11 +141,16 @@ def _take_snapshot(live_db, scratch: Path) -> Path:
                 dst.close()
         finally:
             src.close()
-    except sqlite3.Error as exc:
+    except BaseException as exc:
+        # Any exception, not only sqlite3.Error: an interrupt mid-backup must not leave a partial
+        # snapshot behind, since main's teardown never learns its name (self-sweep SS-3).
+        if owned:
+            for p in paths:
+                p.unlink(missing_ok=True)   # absent at the start, so this run's own files
+        if not isinstance(exc, sqlite3.Error):
+            raise
         if not owned:
             raise ProofError(f"snapshot failed ({exc}); nothing was created") from exc
-        for p in paths:
-            p.unlink(missing_ok=True)   # absent at the start, so this run's own files
         raise ProofError(f"snapshot failed ({exc}); the partial {snap} was removed") from exc
     return snap
 
