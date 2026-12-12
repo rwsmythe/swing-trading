@@ -31,7 +31,8 @@ Reasoning, review history and rulings live in the ledger. This file is the task 
 | `tests/data/test_backup_gate_table.py` | `POST_BASE_ROSTER` gains `(43, "h2-amendment", "_h2_amendment_backup_gate", "H2_AMENDMENT_PRE_MIGRATION_EXPECTED_TABLES", "pre-h2-amendment")` | T1 |
 | `tests/metrics/test_tier.py:518-519`, `tests/web/test_view_models/test_hypothesis_progress_card_vm.py:175-176`, `tests/integration/test_phase10_bundle_c_e2e.py:269` | H2 criterion equality re-pinned to `AMENDED_H2_DECISION_CRITERIA`; docstrings say "H1 and H2 carry the 0034 and 0044 amended criteria" | T1 |
 | `tests/web/test_routes/test_metrics_routes.py:247,424` | re-grounded (section 6) | T1 |
-| `swing/metrics/cohort_intent.py` | `H2_COHORT_CLAUSE` + its comment; docstring grounding 2 corrected BY REPLACEMENT (section 7). No other line | T2 |
+| `tests/web/test_routes/test_d29_preregistered_provenance_render.py` (R1-01) | the block-count test (`:84-94`) and the first-block test (`:46-82`) re-pinned to one block PER AMENDED COHORT (section 6) in T1; the count test's now-false NAME is renamed in the separate rename-only commit T1R | T1, T1R |
+| `swing/metrics/cohort_intent.py` | `H2_COHORT_CLAUSE` + its comment; module docstring grounding 2 AND the `cohort_intent_authority` docstring (`:157-160`, R1-07) corrected BY REPLACEMENT (section 7). No code line | T2 |
 | `tests/metrics/test_cohort_intent.py` | RD conditions 1-4 tests (section 5, roster C) | T2 |
 | `swing/web/templates/metrics/hypothesis_progress_card.html.j2` | line 67 label text; the comment at 64-66 corrected | T3 |
 | `swing/web/templates/metrics/tier_comparison.html.j2` | line 108 label text | T3 |
@@ -45,9 +46,11 @@ No view model, route, reader, metric, CLI or script line. No test renamed anywhe
 **T1 -- migration 0044 + every mirror (ONE commit; the version bump makes every head-tracking test red at once, so they move together, as d108's `b9f5905a` did).**
 1. Write `tests/data/test_migration_0044_h2_criteria_amendment.py` (roster A + B, section 5). RUN it: RED (no 0044 file; `_h2_amendment_backup_gate` missing).
 2. Write `0044_h2_decision_criteria_amendment.sql` (section 4). Add the db.py lines (file table). RUN the module: GREEN.
-3. Move the 48 head-tracking literals (bodies only), the v3 ceiling, the 0043 `migrations[-1]` line, the gate roster row, the five content-coupled sites (section 6). RUN each: green.
+3. Move the 48 head-tracking literals (bodies only), the v3 ceiling, the 0043 `migrations[-1]` line, the gate roster row, the six content-coupled sites (section 6). RUN each: green.
 4. `python scripts/schema_manifest.py --write`; READ the diff: header line only, zero object lines (a deleted or changed trigger line is a STOP).
 5. Full fast suite green. Commit `feat(data): H2 amendment T1 -- migration 0044, the trg_hr_immutable drop and byte-identical re-create, and every mirror`.
+
+**T1R -- rename only (R1-01; CLAUDE.md version-mirror naming gotcha: never in the bump commit).** `test_surface_renders_exactly_one_provenance_block` -> `test_surface_renders_one_provenance_block_per_amended_cohort` (its name became false at v44). Name change only, body untouched. Suite green. Commit `test(web): H2 amendment T1R -- rename the provenance-count test whose name the v44 bump falsified (rename only)` (precedent `f118add5`).
 
 **T2 -- `H2_COHORT_CLAUSE` + the docstring (F3 A, RD conditions 1-4).**
 1. Write roster C in `tests/metrics/test_cohort_intent.py`. RUN: RED (`ImportError: H2_COHORT_CLAUSE`; the docstring test fails on the old sentence).
@@ -167,12 +170,13 @@ Helpers: `_v43(tmp_path)` = raw `sqlite3.connect` + `run_migrations(target_versi
 | A14 (iv-b') | same harness, MUTANT with the postcheck's `= 886` changed to `= 887` (CREATE kept) | same assertions as A13 | a postcheck failure after the CREATE leaves a half-amended row |
 | A15 | `run_migrations` twice on v44 is a no-op (registry and triggers byte-equal) | | |
 | A16 | replaying 0044 via `_apply_migration` on a v44 DB refuses at the PRECHECK and leaves the amended row and the preserved original intact | | a replay preserves the amended text as "original" |
-| A17 | the source: first executable statement `BEGIN`, last `COMMIT`, exactly one of each, `UPDATE schema_version SET version = 44` second-to-last; the statement ORDER is preflight-table, DROP TRIGGER, UPDATE (preregistered), UPDATE (decision_criteria), CREATE TRIGGER, postcheck-table, version (condition (i)); `DROP TRIGGER` appears once and names only `trg_hr_immutable`; both UPDATEs target by `name` (0034's `_executable_statements` helper, which already copes with a `;` inside a literal) | | an extra statement between DROP and CREATE |
+| A17 (R1-03) | the source, split by a TEST-LOCAL SQLite-aware splitter: full-line `--` comments dropped, then lines accumulated until `sqlite3.complete_statement(buf)` is true (0034's `_executable_statements` is a plain `split(";")` and is NOT used: it cuts the criterion literal and the trigger body, 16 fragments for 13 statements). The splitter itself is asserted to yield exactly 13 statements (measured on the section-4 body with 0041:632-650 substituted) whose first-token sequence (`.split()[0]`, trailing `;` stripped) is `BEGIN, CREATE(temp preflight), INSERT, DROP(table), DROP(trigger), UPDATE, UPDATE, CREATE(trigger), CREATE(temp postcheck), INSERT, DROP(table), UPDATE(schema_version ... 44), COMMIT` -- condition (i) as one equality, so EXACTLY the two UPDATEs sit between DROP TRIGGER and CREATE TRIGGER; `DROP TRIGGER` occurs once and names only `trg_hr_immutable`; both registry UPDATEs target by `name`; the preflight keeps `COUNT(*)` ... `= 1` | | an extra statement between DROP and CREATE; a reordering |
 | A18 | the header (v): contains "DROP" + "re-CREATE" + `trg_hr_immutable` + "0041_replace_exposure_sweep.sql:632-650" + "unchanged by construction" (0034's `_header_prose` normaliser) | | |
-| A19 | gate fire matrix via `_h2_amendment_backup_gate` with `_create_gate_backup`, `_verify_backup_integrity`, `_resolve_main_db_path` monkeypatched: (43, 44) fires; (43, 45) fires (`pre == N AND target >= N + 1`, never the `target - 1` shorthand); (44, 45) does not; (42, 43) does not; (43, 43) does not | | `<=` or the shorthand |
+| A19 | gate fire matrix via `_h2_amendment_backup_gate` with `_create_gate_backup`, `_verify_backup_integrity`, `_resolve_main_db_path` monkeypatched: (43, 44) fires; (43, 45) fires (kills the `target - 1` shorthand); (42, 44) and (42, 45) do NOT fire (R1-04: kills `pre <= 43`, the original bug); (44, 45) does not; (42, 43) does not; (43, 43) does not | | `<=` or the shorthand |
 | A20 | the gate verifies against `H2_AMENDMENT_PRE_MIGRATION_EXPECTED_TABLES`, which equals `set(PHASE22_D108_PRE_MIGRATION_EXPECTED_TABLES) \| {"hypothesis_registry"}` and contains `hypothesis_registry` | | the belt omits the amended table |
 | A21 | the real walk: file-backed DB, v43 -> 44 with a `backup_dir` writes exactly one `swing-pre-h2-amendment-migration-*Z.db`; read with plain `sqlite3 mode=ro` (never `ensure_schema`) it is v43 with id 2 unamended | | the gate is defined but not wired |
 | A22 | `test_expected_schema_version_is_head`: `EXPECTED_SCHEMA_VERSION == 44`, and `M0044` is the last migration file | | |
+| A24 (R1-05) | the preservation UPDATE (the statement A17's splitter yields between DROP TRIGGER and the `decision_criteria` UPDATE) has the exact shape `UPDATE hypothesis_registry SET preregistered_decision_criteria = '<PREREGISTERED_H2_DECISION_CRITERIA>' WHERE name = '<H2_NAME>'` (whitespace-normalised equality), and its SET clause does not contain the token `decision_criteria` other than as the target column (0034's precedent `test_migration_0034...:486`). A16 stays as the replay-refusal test | | a column-copy preservation (`SET preregistered_decision_criteria = decision_criteria`), which passes A2 and A16 on first apply -- Reviewer A ran that mutant |
 | A23 | the two-rows case is NOT built (F4): a docstring-only module note cites `0008_hypothesis_registry.sql:27` (`name TEXT NOT NULL UNIQUE`) and `trg_hr_no_replace` as why it cannot occur; the preflight keeps `COUNT(*) ... = 1` (asserted textually in A17) | | |
 
 **B -- mirrors (T1).** The 48 literals, the ceiling, the 0043 re-scope and the roster row are verified by their own existing tests turning green at 44; `tests/data/test_schema_manifest_head.py` verifies the regenerated fixture.
@@ -184,14 +188,28 @@ Helpers: `_v43(tmp_path)` = raw `sqlite3.connect` + `run_migrations(target_versi
 | C1 (cond. 1) | `test_h2_has_no_mandated_entry_and_stays_epoch_contract` | `H2_NAME not in _CRITERION_MANDATED_INTENT`; `cohort_intent_authority(H2_NAME)` and `cohort_intent_authority(H2_NAME, registered_names=<the live five, read from the HEAD DB>)` both `== INTENT_AUTHORITY_EPOCH_CONTRACT`; `cohort_entry_intent(H2_NAME) is None` |
 | C2 (cond. 2) | `test_h2_clause_is_the_whole_sentence_of_the_live_criterion` | on an `ensure_schema` HEAD DB: the row's `decision_criteria == AMENDED_H2_DECISION_CRITERIA` (whole-criterion equality, H1's Codex-R7 rule) and its sha256 is the pin; `H2_COHORT_CLAUSE in` that criterion; `H2_COHORT_CLAUSE` starts `"COHORT: the 10 are"`, ends `"the pre-epoch trade 14 is included."`, and is the text from `COHORT:` to the first full stop of the criterion (derived, not retyped) |
 | C3 (cond. 3 + 4) | `test_h2_reader_table_is_the_amendment_date_semantics` | iterates `sorted(ENTRY_INTENTS) + [None]` -- and first asserts that set equals `{"standard", "hypothesis_test_by_design", "unintended_execution", None}`, so a new enum member fails here and forces a section VII.F decision -- calling the REAL `trade_counts_toward_cohort(entry_intent=v, hypothesis_name=H2_NAME)`, and compares the produced dict to `{standard: True, hypothesis_test_by_design: True, None: True, unintended_execution: False}`. The docstring states it pins the amendment-date semantics and that a red here is a section VII.F matter |
-| C4 (cond. 4, SQL half) | `test_h2_sql_reader_counts_the_same_table` | on a HEAD DB, four CLOSED trades labelled H2, one per intent value, seeded with `tests/metrics/test_22b_cohort_exclusion.py:_seed` (the `unintended_execution` one with its attestation as that module's b22_134 world does); `count_per_cohort(conn)[H2_NAME] == 3` and `list_closed_trades_for_cohort` excludes exactly the unintended one |
-| C5 (cond. 3) | `test_grounding_two_docstring_says_what_rd_ruled` | the module docstring no longer contains `Their criteria say nothing about intent, so their predicate follows`; it contains `H3's, H4's and H5's criteria say nothing about intent`, `since migration 0044`, `RESTATES`, `amendment date` and `section VII.F` |
+| C4 (cond. 4, SQL half; R1-02) | `test_h2_sql_reader_counts_the_same_table` | on a HEAD DB, four CLOSED trades labelled H2 seeded with `tests/metrics/test_22b_cohort_exclusion.py:_seed`: intents `standard`, `hypothesis_test_by_design`, `None`, and a fourth seeded `None` then moved to `unintended_execution` through the real writer `_attest(cfg, tid)` (that module's `_seed_named_world` shape). The GOVERNED call shape of `swing/metrics/tier.py:725` -- `list_closed_trades_for_cohort(conn, hypothesis_label=H2_NAME, entry_intent=cohort_entry_intent(H2_NAME, registered_names=...), exclude_entry_intents=cohort_excluded_entry_intents(H2_NAME, registered_names=...))` -- returns exactly the three non-unintended ids. Separately, and labelled as OBSERVATIONAL (no intent facet by design, `swing/metrics/cohort.py:286-295`), `count_per_cohort(conn)[H2_NAME] == 4` |
+| C5 (cond. 3; R1-07) | `test_grounding_two_docstring_says_what_rd_ruled` | the module docstring no longer contains `Their criteria say nothing about intent, so their predicate follows`; it contains `H3's, H4's and H5's criteria say nothing about intent`, `since migration 0044`, `RESTATES`, `amendment date` and `section VII.F`. `cohort_intent_authority.__doc__` no longer contains `names the cohort clause` and contains `_CRITERION_MANDATED_INTENT` and `including H2` |
 | C6 | the existing `_NON_H1` tests stay as they are (H2 still in `_NON_H1`) | |
 
-## 6. The five content-coupled sites (T1)
+## 6. The six content-coupled sites (T1)
 
 - `tests/metrics/test_tier.py:518-519`, `tests/web/test_view_models/test_hypothesis_progress_card_vm.py:175-176`, `tests/integration/test_phase10_bundle_c_e2e.py:269`: the H2 equality becomes `== AMENDED_H2_DECISION_CRITERIA` (imported from the 0044 test module); each docstring's "the other three are still their 0008 seed text" becomes "H2's text is migration 0044's AMENDED criterion; H3 and H4 are still their 0008 seed text". These are RED at v44 without the edit.
 - `tests/web/test_routes/test_metrics_routes.py:247` (progress card) and `:424` (deviation outcome): today the bare substring would stay GREEN VACUOUSLY at v44, because the original now renders inside H2's `<details class="preregistered-criterion">`. Re-grounded to two assertions each: (a) a segment of the LIVE amended criterion that survives HTML escaping -- `COHORT: the 10 are the closed trades carrying this` (no `>`, no apostrophe); (b) the ORIGINAL appears exactly once in the body, and that one occurrence lies inside a `preregistered-criterion` block (its index is after a `class="preregistered-criterion"` marker and before that block's `</details>`). Fails pre-fix on (a); fails if the original ever rendered inline as the live criterion on (b).
+- `tests/web/test_routes/test_d29_preregistered_provenance_render.py` (R1-01; the census missed it). At v44 H2 renders a second `preregistered-criterion` block on all three surfaces. Two tests move in T1, bodies only:
+  - `:84-94` (the count test): `html.count('class="preregistered-criterion"') == 2`, and the two blocks (found with `re.finditer`) are OWNED one by H1 and one by H2 -- one contains `escape(PREREGISTERED_H1_DECISION_CRITERIA)`, the other `escape(PREREGISTERED_H2_DECISION_CRITERIA)`; no block contains any never-amended row's criterion. The docstring "H1 is the sole row migration 0034 touched" becomes "H1 (0034) and H2 (0044) are the amended rows". The NAME (`..._exactly_one_...`) is now false and is renamed in T1R, never in T1.
+  - `:46-82` (the first-block test): it reads the FIRST block via `re.search` and checks the H1 original is in it -- an order-dependent read once two blocks exist. Re-pinned to iterate ALL blocks: every block is a `<details>` without `open`; the H1 original and the H2 original are each inside a block; and after excising EVERY block, neither original appears in the remaining HTML (the not-inline half of RD's D29 ruling, now for both rows).
+  - `:97-113` (the `migration 0034` marker test) stays true and untouched.
+
+**The widened census (R1-01, orchestrator's request).** Search: `grep -rnE "preregistered-criterion|cohort-decision-criteria|tier-comparison-decision-criteria|Pre-registered criterion|superseded\)|registry-frozen|amended by migration|H1 amended|\.count\(.<details"` over `tests/**/*.py`. Hits and their classification:
+  - `tests/web/test_routes/test_d29_preregistered_provenance_render.py`: must change (above).
+  - `tests/metrics/test_d29_preregistered_provenance_render.py:39`: unrelated. It declares the class but counts nothing; its never-amended probe is H3.
+  - `tests/cli/test_cli_hypothesis.py:326,341` ("Pre-registered criteria (superseded):"): unrelated. It reads id 1 (present) and id 3 (absent); H2 is not probed.
+  - `tests/web/test_routes/test_metrics_routes.py:443-444`: already in T3.
+  - `tests/web/test_routes/test_trades_route.py:4986-4994` (bare `<details>` counts on a trade page): unrelated. A provenance block renders as `<details class=...>`, never bare, and not on that page.
+  - The `superseded` hits in `test_migration_0016`, `test_migration_0041_dmr`, `test_discrepancy_override_correction_cli` and `test_apply_tier3_override`: unrelated column and prose names.
+
+  **What this proves:** every test that keys on one of these named marker STRINGS has been read and classified. It does NOT prove completeness against a marker spelled some other way (a paraphrase shares no token). The residual net is the T1 full fast suite, which renders every surface at v44.
 
 ## 7. `swing/metrics/cohort_intent.py` -- the replacement text (T2, F3 A)
 
@@ -233,6 +251,19 @@ H2_COHORT_CLAUSE: str = (
 )
 ```
 
+**R1-07 -- the `cohort_intent_authority` docstring (`cohort_intent.py:157-160`), also BY REPLACEMENT.** Today it says `criterion` applies "when the cohort's own ``decision_criteria`` names the cohort clause", and `epoch_contract` "for a registered program hypothesis whose criterion does not". At v44 that is false for H2: its criterion names a cohort clause, yet it correctly answers `epoch_contract`. The four lines are replaced by:
+
+```
+    :data:`INTENT_AUTHORITY_CRITERION` when the cohort has an entry in
+    ``_CRITERION_MANDATED_INTENT`` -- its own ``decision_criteria`` MANDATES
+    the predicate (H1 only); :data:`INTENT_AUTHORITY_EPOCH_CONTRACT` for every
+    other registered program hypothesis, including H2, whose criterion since
+    migration 0044 RESTATES its cohort descriptively (``H2_COHORT_CLAUSE``)
+    without becoming its authority.
+```
+
+This is prose only; the function body is untouched. It extends RD's condition 3 to the second docstring in the module that states the grounding (the orchestrator has informed RD as an FYI). C5 pins it.
+
 Behaviour is unchanged by construction: `_CRITERION_MANDATED_INTENT` and every function body are untouched; C1, C3 and C4 pin it. No member token is isolated as a whole quoted string (the drift scan, census section 4).
 
 ## 8. The labels (T3, F2 A; ASCII)
@@ -260,7 +291,7 @@ Tests: `test_metrics_routes.py:443-444` keep `"amended by migration 0034"` in ti
 | F2 envelope by name (three templates + `test_metrics_routes.py:443-444`) | T3 | file table |
 | F3 cond. 1 no behaviour change; one test asserts both; witness list identical | T2 | C1; witness steps 1 and 8 |
 | F3 cond. 2 whole sentence, contained, whole criterion equal to the pinned 886 bytes | T2 | C2 |
-| F3 cond. 3 docstring by replacement, three things, H3/H4/H5 sentence kept true | T2 | section 7; C5; C3 |
+| F3 cond. 3 docstring by replacement, three things, H3/H4/H5 sentence kept true (+ the `cohort_intent_authority` docstring, R1-07) | T2 | section 7; C5; C3 |
 | F3 cond. 4 reader table from the real reader call | T2 | C3, C4 |
 | F3 STOP condition (reader vs sentence disagree) | T2 | C3 red = STOP to RD and the operator, never an edit to either side |
 | F4 two-rows case dropped, cited; `COUNT(*) = 1` kept | T1 | A23, A17 |
@@ -274,6 +305,13 @@ Tests: `test_metrics_routes.py:443-444` keep `"amended by migration 0034"` in ti
 | Brief: gate pre 43 -> 44 and -> 45 fire, pre 44 does not | T1 | A19 |
 | Brief: NOT in scope -- reader/metric change, the watch-standard note, H3/H4 rows | all | file table; A4 |
 | CHARC: stale prose in head-tracking tests DECLINED | -- | not touched |
+| Round 1 R1-01 (the missed provenance-count mirror) | T1, T1R | section 6 (the widened census); file table |
+| Round 1 R1-02 (governed SQL reader, not the observational count) | T2 | C4 |
+| Round 1 R1-03 (SQLite-aware splitter) | T1 | A17 |
+| Round 1 R1-04 (`<=` killed in the gate matrix) | T1 | A19 |
+| Round 1 R1-05 (literal-not-column preservation) | T1 | A24 |
+| Round 1 R1-06 (web stopped before the BEFORE capture) | witness | section 11 steps 1-2; limitation 7 |
+| Round 1 R1-07 (`cohort_intent_authority` docstring) | T2 | section 7; C5 |
 
 ## 10. Declared limitations (each with its reason)
 
@@ -283,7 +321,7 @@ Tests: `test_metrics_routes.py:443-444` keep `"amended by migration 0034"` in ti
 4. **The three refusal states are planted through `guards_dropped`.** They are states the v43 barriers forbid, so the seam is the only way to reach them. The seam re-creates each dropped trigger from its own stored text, byte for byte (`tests/_22i_guard_seam.py:27`), and A10-A12 assert the trigger bytes after the refusal.
 5. **A13 is the discriminating form of "a forced failure after the DROP".** In the shipped order the postcheck runs after the CREATE, so an ordinary postcheck failure (A14) cannot tell "the DROP rolled back" from "the CREATE survived": the texts are identical. The mutant with the CREATE removed fails at the postcheck while the trigger is absent, so only a rolled-back DROP leaves it present. Both are run.
 6. **The reader table is pinned as the amendment-date semantics (C3).** A later change to the epoch contract or to the reader that moves H2's count turns C3 red BY DESIGN. That red is a section VII.F matter for RD and the operator, never a test edit (RD condition 3).
-7. **The witness "before" capture runs pre-merge.** `connect()` refuses a v43 DB under v44 code (CLAUDE.md, the 0038 amendment), so "before" is the old code on v43 and "after" is the new code on v44. Nothing may write trades between the two captures, so `swing web` is stopped first and no pipeline runs inside the sitting.
+7. **The witness "before" capture runs pre-merge.** `connect()` refuses a v43 DB under v44 code (CLAUDE.md, the 0038 amendment), so "before" is the old code on v43 and "after" is the new code on v44. Nothing may write trades between the two captures, so witness step 1 stops `swing web` and confirms no pipeline run BEFORE the BEFORE capture at step 2.
 8. **`deviation_outcome.html.j2:11` keeps its section-sign `3.7`.** Line 11 is outside the granted envelope; only line 10's wording is rewritten, in ASCII.
 9. **The fresh-chain fixture differs from live in other tables.** Only id 2's two status columns are set to live values, and the migration reads no other table. Every column the preflight and postcheck read is identical to live.
 
@@ -291,8 +329,8 @@ Tests: `test_metrics_routes.py:443-444` keep `"amended by migration 0034"` in ti
 
 The orchestrator sends one step, waits for the operator's result, then sends the next. The merge happens INSIDE the sitting, at step 4, on CHARC's word.
 
-1. (pre-merge, `main` code, v43) `swing hypothesis list`; save the output as the BEFORE capture.
-2. Stop `swing web`; confirm the port is free and no `swing.cli web` process remains.
+1. Stop `swing web`. Confirm the port is free, no `swing.cli web` process remains, and no pipeline run is in progress (no `pipeline_runs` row with `state='running'`, read `mode=ro`). From here until step 8, nothing writes trades (R1-06).
+2. (pre-merge, `main` code, v43) `swing hypothesis list`; save the output as the BEFORE capture.
 3. Prove no holder: plain `sqlite3.connect(<live db>)`, `BEGIN EXCLUSIVE`, `ROLLBACK` (never `swing`'s `connect`).
 4. The orchestrator merges `--no-ff` and confirms `EXPECTED_SCHEMA_VERSION == 44` on `main` (`PYTHONPATH=. python -c` from the main checkout).
 5. `swing db-migrate`; confirm exactly one new `swing-pre-h2-amendment-migration-*Z.db` in the backups dir.
