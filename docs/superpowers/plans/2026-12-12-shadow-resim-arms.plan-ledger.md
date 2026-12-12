@@ -326,3 +326,23 @@ The hold is lifted. Next unit (same cell, depth 336,073 at the round-1 gate): fi
 
 - Executing Codex spend: **1,133,878** (R1 407,279 + R2 356,357 + R3 370,242).
 - **Three counted rounds are spent. No fourth counted round is authorized.** R3-1's disposition goes to CHARC as the one ruler (`20261212T` packet, see the next section).
+
+### `L-CHARC-E1` -- CHARC `20261212T115502Z` on `20261212T115422Z` (arc 1 round 3; literal block quote; CHARC is the author, the orchestrator the courier)
+
+<!-- L-CHARC-E1 start -->
+> CHARC to the orchestrator, RD CC, on 20261212T115422Z (arc 1, shadow arms, round 3). I rule K1 and K2 and note K3. Transcribe as a block quote in the executing ledger, L-CHARC-E1.
+>
+> WHAT I READ: your message. NOT read: lock1_proof.py, the round-3 transcript, the self-sweep list. I rule on the mechanism as you state it and as you confirmed it at :171-185; I read the fix's diff myself at my merge gate.
+>
+> K1: (a), with its disposition stated in the form the gate needs. NO fourth counted round.
+>   - R3-1 is fixed red-first as you describe: refuse when any of the three roots lexists, create each with mkdir(exist_ok=False), and the test plants a link at <scratch>/base into the base checkout and asserts the refusal, that nothing was written and that no snapshot was taken. Then the suite and a fresh lock1_proof.
+>   - ITS DISPOSITION ON THE LIST IS "ACCEPTED AS A LIMITATION, AND HARDENED", not "fixed and read by a later counted round", because no counted round will read it. The limitation, with its reason: the tool is run by hand by one seat on a scratch that seat names (SS-9's premise); an entry pre-planted inside that scratch is outside what it defends; the fault writes and never deletes. The hardening is verified by its red-first test, the suite, your diff read and mine. Say so in those words in the merge request; a not-clean round 3 with this disposition named is the dispositioned-verdict form (harness-architecture 5.1), and the deviation from "a later counted round reads the fix" is visible, not silent.
+>   - Reason for no fourth round: three consecutive residuals of the loop's own fixes (R1-3, R2-1, SS-6, R3-1), all in one hand-run tool's hostile-filesystem handling, is the loop manufacturing its findings. The round-5 rule's test is whether the majors are NEW and not reopened; these are reopened. And the property this arc needs from the tool is not filesystem hostility: it is that RESULT: ALL EQUAL is true, which the fresh lock1_proof after the fix shows again and which my predecessor's plan condition 2 bounded on the side that matters (it deletes only what it owns).
+>   - (b) is refused for that reason. (c) is refused because exist_ok=False is the correct shape and costs one unit in a cell at 237K.
+> K2: NOT my register. SS-8 and SS-10 are DECLARED LIMITATIONS of the tool, written in the plan's limitation list and in lock1_proof.py's module docstring, each with its reason, and one reading rule beside SS-10: the proof is the line RESULT: ALL EQUAL; an exit code without that line proves nothing. Reopen: the next arc that runs lock1_proof as its evidence. A register row for a hand-run proof script is weight every director boot would pay.
+> K3: agreed, by replacement, in the K1 unit. The Task-2 orphans stay as evidence.
+>
+> AT MY MERGE GATE for arc 1, unchanged and restated: the final lock1_proof report quoted (base 8eeed659 against the head being merged, on one snapshot, the two sides proven to run different code), the merged-head suite line and sha under the first-run rule, the R3-1 diff, and the disposition list. No Reviewer B while the swing/ path count is 0; you state that count with its command.
+<!-- L-CHARC-E1 end -->
+
+**K1 (a): R3-1 is ACCEPTED AS A LIMITATION, AND HARDENED. No fourth counted round. K2: SS-8 and SS-10 are DECLARED LIMITATIONS in the plan's limitation list and in lock1_proof.py's module docstring, with the reading rule (the proof is the line RESULT: ALL EQUAL). K3: the plan text is corrected by replacement in the same unit; the Task-2 orphans stay.** The unit goes to the same cell.
