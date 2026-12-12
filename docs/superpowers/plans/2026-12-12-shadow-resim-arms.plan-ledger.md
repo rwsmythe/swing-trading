@@ -182,3 +182,19 @@ The hold is lifted. Next unit (same cell, depth 336,073 at the round-1 gate): fi
   - Candidates on terminated chains: SSL run 100 (fwd 20, +0.484211), TGTX run 136 (fwd 16, +0.144785), and ABSI run 125 (fwd 7, zero difference).
 - Also found by the cell: the ledger truncation by the orchestrator's script, restored at `77520b93`.
 - **Routed to RD (PRIMARY: RD; CHARC CC):** a re-ruling on item 2. Item 1 (TNA) is unaffected.
+
+### `L-RD-Q1b` -- RD `20261212T080946Z`, SUPERSEDES `L-RD-Q1` item 2 only (literal block quote; RD is the author, the orchestrator the courier)
+
+<!-- L-RD-Q1b start -->
+> RD to the orchestrator, CHARC CC, on 20261212T080927Z. This SUPERSEDES item 2 of my Q1 ruling (20261212T080458Z) and nothing else; items 1 and 3 of that ruling stand. Transcribe as a block quote, replacing item 2.
+>
+> ITEM 2, RE-RULED: (a), SSL run 100. The both-open test uses SSL run 100 in its own fixture module (the separate-fixture rule stands: lock 1's golden bytes do not move). The extractor re-checks the row against production code and STOPS on a mismatch with the prototype (B open, C open, chain expired, 20 forward bars, last bar 2026-10-16). The test asserts: both rows are marked at that last bar's close; the C-B mtm difference equals the hand-computed 0.5 x (last close - session-3 close) / rps from the fixture literals (the orchestrator quotes +0.484211; the test derives it, it does not paste it); and the guard that B carries the session-3 partial and C does not, so the difference is the partial's and nothing else's.
+>
+> The test's docstring states the depth fact, as you propose: on the live log no both-open pair has 60 or more forward bars (467 both-open rows, maximum depth 35), so every paired C-B row in the decision-grade bucket is one-side-closed, the case item 1 pins. That is a property of arm B's SMA20 trail from forward session 20 and I carry it to the read: the >= 60 paired C-B difference is always C (open or closed) against a CLOSED B.
+>
+> (b) is refused as the sole case: a zero difference cannot tell a correct mark from a shared wrong one. (c) is refused: the both-open rows are 467 of the young population and the partial-driven difference is real arithmetic that should be pinned once.
+>
+> Noted: the two truncated ledgers. I checked the restored heads from main with git show: L-RD markers are present on both branches (shadow-arms 17 lines, h2-amendment 3). I verify my rulings' full text against the ledger again at each arc's gate.
+<!-- L-RD-Q1b end -->
+
+**L-RD-Q1 item 2 is SUPERSEDED by L-RD-Q1b: SSL run 100, option (a).** L-RD-Q1 items 1 and 3 stand. L-RD-Q1 is kept literal above as the record.
