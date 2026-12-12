@@ -1,9 +1,10 @@
 """Lock 1, instrument (B): the live-snapshot byte-equality proof (CHARC 16 (i)-(iv); plan 3 B).
 
 One sqlite3-backup snapshot of the live DB; the flag-off harness run from a BASE checkout and from
-a HEAD checkout, each proven to run its own code; the four nightly files compared as BYTES after
-ONE named step that drops the manifest's `started_iso_utc` line; and, on the head side, arm A's
-rows of an `--arms` run projected onto RESULTS_HEADER against `results.csv` (brief 1.4).
+a HEAD checkout, each proven to run its own (committed, clean) code; the four nightly files
+compared as BYTES after ONE named step that drops the manifest's `started_iso_utc` line; and, on
+the head side, arm A's rows of an `--arms` run projected onto RESULTS_HEADER against `results.csv`
+(brief 1.4) and its legs projected onto PER_SESSION_HEADER against `per_session.csv` (R1-4).
 
 Checkouts are the RUNNER's, never the tool's (L-CHARC-PLAN condition 2): both must already exist,
 and the tool never creates, moves or removes either one. The ONLY path it deletes is
@@ -30,7 +31,7 @@ import sys
 from pathlib import Path
 
 from research.harness.shadow_expectancy import constants as c
-from research.harness.shadow_expectancy.output import RESULTS_HEADER
+from research.harness.shadow_expectancy.output import PER_SESSION_HEADER, RESULTS_HEADER
 
 SNAPSHOT_NAME = "lock1-proof-snapshot.db"
 PRE_IMAGE_GLOB = "swing-pre-*.db"        # a migration pre-image; the snapshot must never match it
@@ -175,17 +176,19 @@ def compare_files(base_dir: Path, head_dir: Path) -> list[tuple]:
     return out
 
 
-def arm_a_projection(results_csv: Path, arms_results_csv: Path) -> tuple[bool, int, int]:
-    """Brief 1.4: arm A's rows, projected onto RESULTS_HEADER in order, equal results.csv's data
-    rows (string equality per field, same row order). Returns (equal, nightly n, arm-A n)."""
-    with open(results_csv, encoding="utf-8", newline="") as fh:
+def arm_a_projection(nightly_csv: Path, arms_csv: Path, *,
+                     header=RESULTS_HEADER) -> tuple[bool, int, int]:
+    """Brief 1.4: arm A's rows of an arms file, projected onto `header` in order, equal the
+    nightly file's data rows (string equality per field, same row order). RESULTS_HEADER for
+    results.csv; PER_SESSION_HEADER for per_session.csv (Codex R1-4). Returns (equal, nightly n,
+    arm-A n)."""
+    with open(nightly_csv, encoding="utf-8", newline="") as fh:
         reader = csv.reader(fh)
-        if tuple(next(reader)) != RESULTS_HEADER:
-            raise ProofError(f"{results_csv} header is not RESULTS_HEADER")
+        if tuple(next(reader)) != tuple(header):
+            raise ProofError(f"{nightly_csv} header is not the expected header")
         nightly = [tuple(r) for r in reader]
-    with open(arms_results_csv, encoding="utf-8", newline="") as fh:
-        arm_a = [tuple(r[k] for k in RESULTS_HEADER) for r in csv.DictReader(fh)
-                 if r["arm"] == "A"]
+    with open(arms_csv, encoding="utf-8", newline="") as fh:
+        arm_a = [tuple(r[k] for k in header) for r in csv.DictReader(fh) if r["arm"] == "A"]
     return nightly == arm_a, len(nightly), len(arm_a)
 
 
@@ -251,6 +254,13 @@ def main(argv=None) -> int:
         ok &= eq
         _say(f"arm-A field equality: results.csv rows={n_nightly} arm-A rows={n_arm_a} -> "
              f"{'EQUAL' if eq else 'DIFFER'} ({arms_dir})")
+        # (5b) arm A's per_session legs == per_session.csv, field for field (Codex R1-4)
+        eq, n_nightly, n_arm_a = arm_a_projection(
+            dirs["head"] / "per_session.csv", arms_dir / "arms_per_session.csv",
+            header=PER_SESSION_HEADER)
+        ok &= eq
+        _say(f"arm-A per_session equality: per_session.csv rows={n_nightly} "
+             f"arm-A rows={n_arm_a} -> {'EQUAL' if eq else 'DIFFER'}")
         _say("RESULT: " + ("ALL EQUAL" if ok else "DIFFER"))
         return 0 if ok else 1
     except ProofError as exc:

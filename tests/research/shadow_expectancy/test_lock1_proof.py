@@ -13,10 +13,11 @@ from pathlib import Path
 import pytest
 
 from research.harness.shadow_expectancy import lock1_proof as lp
-from research.harness.shadow_expectancy.output import RESULTS_HEADER
+from research.harness.shadow_expectancy.output import PER_SESSION_HEADER, RESULTS_HEADER
 
 _SAMPLE = b'{\n  "source": "pipeline",\n  "started_iso_utc": "20261212T000000Z",\n}\n'
 _ROW = "GTX,2026-06-05,1,Broad-watch baseline,watch,-1.0000,-1.0000,initial_stop,False,True,True"
+_LEG = "GTX,Broad-watch baseline,exit,100.0000,33.3600,33.3600,2026-06-23"
 
 
 def _live_db(path: Path) -> Path:
@@ -64,21 +65,26 @@ def _patch_checkouts(monkeypatch, *, same_sha=False, outside=None, dirty=None):
     monkeypatch.setattr(lp, "_git_status", fake_status)
 
 
-def _patch_runs(monkeypatch, *, differ=False):
-    """Child runs that write the four files (and, with arms=True, arms_results.csv)."""
+def _patch_runs(monkeypatch, *, differ=False, arms_ledger_differ=False):
+    """Child runs that write the four files (and, with arms=True, arms_results.csv and
+    arms_per_session.csv). `arms_ledger_differ` makes ONLY arm A's per_session leg differ."""
     def fake_run(checkout, snapshot, out_root, *, arms=False):
         assert Path(snapshot).name == lp.SNAPSHOT_NAME and Path(snapshot).exists()
         side = Path(checkout).name
         d = out_root / (("shadow-arms-" if arms else "shadow-expectancy-") + "20261212T000000Z")
         d.mkdir(parents=True)
         header = ",".join(RESULTS_HEADER)
+        pheader = ",".join(PER_SESSION_HEADER)
         if arms:
             (d / "arms_results.csv").write_text(
                 f"arm,{header}\nA,{_ROW}\nB,{_ROW}\n", encoding="utf-8")
+            a_leg = _LEG.replace("33.3600,2026", "33.3700,2026") if arms_ledger_differ else _LEG
+            (d / "arms_per_session.csv").write_text(
+                f"arm,{pheader}\nA,{a_leg}\nB,{_LEG}\n", encoding="utf-8")
             return d
-        tag = b"head" if (differ and side == "co-head") else b"same"
+        leg = _LEG.replace("100.0000", "99.0000") if (differ and side == "co-head") else _LEG
         (d / "results.csv").write_text(f"{header}\n{_ROW}\n", encoding="utf-8")
-        (d / "per_session.csv").write_bytes(b"ticker\n" + tag + b"\n")
+        (d / "per_session.csv").write_text(f"{pheader}\n{leg}\n", encoding="utf-8")
         (d / "summary.md").write_bytes(b"# s\n")
         (d / "manifest.json").write_bytes(_SAMPLE.replace(b"000000Z", b"00000" + (
             b"1Z" if side == "co-head" else b"0Z")))
@@ -168,6 +174,7 @@ def test_run_deletes_only_the_snapshot(tmp_path, monkeypatch, capsys):
     assert lp.main(_argv(live, base, head, scratch)) == 0
     out = capsys.readouterr().out
     assert "RESULT: ALL EQUAL" in out and "arm-A rows=1 -> EQUAL" in out
+    assert "arm-A per_session equality: per_session.csv rows=1 arm-A rows=1 -> EQUAL" in out
     for co in (base, head):
         assert co.is_dir() and (co / "SENTINEL").is_file()
     assert live.is_file()
@@ -236,3 +243,19 @@ def test_snapshot_failure_removes_its_partial_file(tmp_path, monkeypatch, capsys
     assert "injected backup failure" in out and "REFUSED" in out
     assert not (scratch / lp.SNAPSHOT_NAME).exists()
     assert not [p for p in scratch.iterdir() if p.name.startswith(lp.SNAPSHOT_NAME)]
+
+
+def test_arm_a_per_session_mismatch_alone_exits_1(tmp_path, monkeypatch, capsys):
+    """Codex R1-4: step 5 also projects arm A's per_session legs onto per_session.csv; a mismatch
+    there ALONE (the four files and the results projection all EQUAL) fails the proof."""
+    base, head = _checkouts(tmp_path)
+    _patch_checkouts(monkeypatch)
+    _patch_runs(monkeypatch, arms_ledger_differ=True)
+    assert lp.main(_argv(_live_db(tmp_path / "live.db"), base, head, tmp_path / "s")) == 1
+    out = capsys.readouterr().out
+    assert "arm-A field equality: results.csv rows=1 arm-A rows=1 -> EQUAL" in out
+    assert "arm-A per_session equality: per_session.csv rows=1 arm-A rows=1 -> DIFFER" in out
+    assert "RESULT: DIFFER" in out
+    assert all(ln.endswith("EQUAL") for ln in out.splitlines()
+               if ln.split(":")[0] in ("results.csv", "per_session.csv", "summary.md",
+                                       "manifest.json"))

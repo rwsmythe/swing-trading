@@ -21,6 +21,7 @@ from research.harness.shadow_expectancy.funnel import (
     build_funnel,
 )
 from research.harness.shadow_expectancy.run import (
+    _ledger_row,
     _results_row,
     _signal_groups,
     _sim_params,
@@ -222,15 +223,10 @@ def _arm_row(arm, rs, hyp, outcome: ArmOutcome) -> ArmRow:
 
 
 def _ledger_rows(arm, ticker, hyp, sim):
-    # per_session.csv's expressions (run_harness), with the arm column.
-    out = []
-    for leg in sim.legs:
-        fav = (sim.terminal_fill["favorable_reprice"]
-               if (sim.terminal_fill is not None and leg.action == "exit") else leg.price)
-        out.append({"arm": arm, "ticker": ticker, "hypothesis": hyp, "action": leg.action,
-                    "qty": f"{leg.qty:.4f}", "price": f"{leg.price:.4f}",
-                    "price_favorable": f"{fav:.4f}", "session": leg.session})
-    return out
+    # run._ledger_row is the ONE per_session leg serializer (Codex R1-4, CHARC 15); this adds only
+    # the arm column, so arm A's legs ARE per_session.csv's rows.
+    return [{"arm": arm, **_ledger_row(ticker=ticker, hypothesis=hyp, sim=sim, leg=leg)}
+            for leg in sim.legs]
 
 
 def _check_reconciles(funnel, unique_signals, arm):

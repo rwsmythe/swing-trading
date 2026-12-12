@@ -225,6 +225,24 @@ def test_arm_a_rows_equal_results_csv_field_for_field(fixture_db, arms_all, tmp_
     assert projected == nightly and len(nightly) == 10
 
 
+def test_arm_a_per_session_equal_per_session_csv_field_for_field(fixture_db, arms_all, tmp_path):
+    """Codex R1-4 (unit-1 note 7): arm A's per_session legs, in memory AND as written to
+    arms_per_session.csv, projected onto PER_SESSION_HEADER, equal the nightly per_session.csv
+    rows field for field, same order. The fixture has 13 legs, among them TVTX's partial and an
+    exit whose favorable price differs from the realistic one."""
+    from research.harness.shadow_expectancy.output import PER_SESSION_HEADER
+    _r, per_session, *_ = run_harness(db_path=fixture_db, output_dir=tmp_path)
+    with open(per_session, encoding="utf-8", newline="") as fh:
+        nightly = list(csv.DictReader(fh))
+    mem = [{k: r[k] for k in PER_SESSION_HEADER} for r in arms_all.per_session_rows
+           if r["arm"] == "A"]
+    with open(arms_all.paths["arms_per_session.csv"], encoding="utf-8", newline="") as fh:
+        written = [{k: r[k] for k in PER_SESSION_HEADER} for r in csv.DictReader(fh)
+                   if r["arm"] == "A"]
+    assert mem == nightly and written == nightly and len(nightly) == 13
+    assert any(r["action"] == "exit" and r["price"] != r["price_favorable"] for r in nightly)
+
+
 def test_entries_identical_across_arms(arms_all):
     by_signal = defaultdict(list)
     for r in arms_all.rows:
