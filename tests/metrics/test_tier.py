@@ -7,7 +7,8 @@ Covers spec §3.3 + §3.7 computation behavior + the binding LOCKs:
 - spec §3.7 R1 M4 LOCK: ``cohort_decision_criterion_evaluation_text``
   renders the ``hypothesis_registry`` text verbatim — NO automated
   evaluation in V1. (A+ baseline's text is the migration-0034 AMENDED
-  criterion; the other three are still their 0008 seed text.)
+  criterion, H2's text is the migration-0044 AMENDED criterion; H3 and H4
+  are still their 0008 seed text.)
 - dispatch brief §0.9 LOCK: ``cohort_relative_to_aplus_pct`` is PERCENT
   raw ratio (``cohort/aplus * 100``); ``cohort_expectancy_relative_to_aplus_pct``
   is PERCENT delta (``(cohort - aplus) / aplus * 100``).
