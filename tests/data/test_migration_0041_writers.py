@@ -190,15 +190,22 @@ def test_rc_split_into_partials_end_to_end(tmp_path: Path) -> None:
                 {"qty": 19, "price": 7.59, "fill_datetime": "2026-04-27T14:23:42"},
             ],
             operator_reason="two partial executions")
-        rows = conn.execute(
-            "SELECT correction_id, correction_set_id FROM reconciliation_corrections "
+        every = conn.execute(
+            "SELECT correction_id, correction_set_id, affected_table, field_name "
+            "FROM reconciliation_corrections "
             "WHERE discrepancy_id = ? ORDER BY correction_id",
             (world["discrepancy_id"],)).fetchall()
     finally:
         conn.close()
+    # D113 C-1 (B): splitting an ENTRY fill also writes ONE D113 sync row
+    # (trades / entry_price), which is NOT a member of the split's set.
+    rows = [r[:2] for r in every if r[2] == "fills"]
+    sync = [r for r in every if (r[2], r[3]) == ("trades", "entry_price")]
+    assert len(every) == 4
     assert len(rows) == 3
     anchor = rows[0][0]
     assert {r[1] for r in rows} == {anchor}
+    assert len(sync) == 1 and sync[0][1] is None
 
 
 # ---------------------------------------------------------------------------

@@ -150,14 +150,21 @@ def _correction_row(db_path: Path, correction_id: int) -> tuple[Any, ...]:
         conn.close()
 
 
-def _count_corrections_for_discrepancy(db_path: Path, did: int) -> int:
+def _count_corrections_for_discrepancy(
+    db_path: Path, did: int, *, table: str | None = None,
+) -> int:
+    """Rows on the discrepancy; ``table`` narrows to one ``affected_table``
+    (D113: a write on an entry fill adds a ``trades`` / ``entry_price``
+    sync row beside the act's own ``fills`` row)."""
     conn = sqlite3.connect(db_path)
     try:
-        return conn.execute(
-            "SELECT COUNT(*) FROM reconciliation_corrections "
-            "WHERE discrepancy_id = ?",
-            (did,),
-        ).fetchone()[0]
+        sql = ("SELECT COUNT(*) FROM reconciliation_corrections "
+               "WHERE discrepancy_id = ?")
+        params: list[Any] = [did]
+        if table is not None:
+            sql += " AND affected_table = ?"
+            params.append(table)
+        return conn.execute(sql, params).fetchone()[0]
     finally:
         conn.close()
 
@@ -187,8 +194,14 @@ def test_override_correction_force_happy_path(cli_workspace) -> None:
     # No confirmation prompt fired with --force.
     assert "Override this correction" not in r.output
 
-    # End-state: 2 correction rows for the discrepancy; chain pointer set.
-    assert _count_corrections_for_discrepancy(db_path, did) == 2
+    # End-state: 2 FILL correction rows for the discrepancy (tier-1 +
+    # override); chain pointer set. D113 C-1 (B): fill 9 is an ENTRY fill, so
+    # each act also wrote one D113 sync row (trades / entry_price): 4 in all.
+    assert _count_corrections_for_discrepancy(db_path, did) == 4
+    assert _count_corrections_for_discrepancy(
+        db_path, did, table="fills") == 2
+    assert _count_corrections_for_discrepancy(
+        db_path, did, table="trades") == 2
     prior = _correction_row(db_path, tier1_id)
     assert prior is not None
     # superseded_by_correction_id points to the new row.
@@ -261,8 +274,13 @@ def test_override_correction_prompt_accept_applies(cli_workspace) -> None:
     )
     assert r.exit_code == 0, r.output
     assert "override applied" in r.output
-    # Verify mutation persisted.
-    assert _count_corrections_for_discrepancy(db_path, did) == 2
+    # Verify mutation persisted: the two FILL rows, plus (D113 C-1 (B)) one
+    # D113 sync row per act on this ENTRY fill.
+    assert _count_corrections_for_discrepancy(db_path, did) == 4
+    assert _count_corrections_for_discrepancy(
+        db_path, did, table="fills") == 2
+    assert _count_corrections_for_discrepancy(
+        db_path, did, table="trades") == 2
     prior = _correction_row(db_path, tier1_id)
     assert prior[5] is not None
 
@@ -431,9 +449,16 @@ def test_multi_chain_head_emits_warning_and_picks_highest_id(
     ``superseded_by_correction_id IS NULL``. Invoke override-correction
     with --force; the CLI MUST:
       (a) emit a WARNING naming both chain_head correction_ids;
-      (b) pick the highest correction_id as the deterministic chain head
-          (service-layer will raise AlreadySupersededError unless the
-          supplied id IS that highest one).
+      (b) pick a deterministic chain head.
+
+    D113 re-baseline (C-1 (B), SF-1; plan T10): the tier-1 on ENTRY fill 9
+    also writes a D113 sync row (trades / entry_price), a third unsuperseded
+    row that is NOT a corruption -- it targets the trade, not the fill. The
+    CLI now scopes the head to the discrepancy's own target (the C-7
+    selector shared with the idempotent replay), so the WARNING names the
+    two FILL heads and the pick is the selector's head, the last in applied
+    order -- the seeded tier-1 row, since the planted row's ``applied_at``
+    is older -- rather than the highest id.
     """
     runner, cfg, db_path = cli_workspace
     seed = _seed_cvgi_with_tier1_correction(db_path)
@@ -468,25 +493,34 @@ def test_multi_chain_head_emits_warning_and_picks_highest_id(
     finally:
         conn.close()
 
-    # Verify both rows are chain-heads.
+    # Verify both FILL rows are chain-heads on the discrepancy's target, and
+    # that the third unsuperseded row is the D113 sync row on the TRADE.
     conn = sqlite3.connect(db_path)
     try:
         heads = conn.execute(
             "SELECT correction_id FROM reconciliation_corrections "
-            "WHERE discrepancy_id = ? "
+            "WHERE discrepancy_id = ? AND affected_table = 'fills' "
             "AND superseded_by_correction_id IS NULL "
             "ORDER BY correction_id ASC",
             (did,),
         ).fetchall()
         assert len(heads) == 2
         chain_head_ids = [row[0] for row in heads]
+        sync_heads = conn.execute(
+            "SELECT correction_id FROM reconciliation_corrections "
+            "WHERE discrepancy_id = ? AND affected_table = 'trades' "
+            "AND field_name = 'entry_price' "
+            "AND superseded_by_correction_id IS NULL",
+            (did,),
+        ).fetchall()
+        assert len(sync_heads) == 1
     finally:
         conn.close()
 
     # Invoke override against the LOWER-id chain head (the one
-    # `_seed_cvgi_with_tier1_correction` created). The CLI's
-    # `list_corrections_by_discrepancy` should find both + pick the
-    # HIGHER one as the "deterministic chain head" advisory.
+    # `_seed_cvgi_with_tier1_correction` created). The CLI's target selector
+    # finds both FILL heads and picks the selector's head (the last in
+    # applied order) as the "deterministic chain head" advisory.
     r = runner.invoke(main, [
         "--config", str(cfg),
         "journal", "discrepancy", "override-correction", str(tier1_id),
@@ -494,16 +528,16 @@ def test_multi_chain_head_emits_warning_and_picks_highest_id(
         "--reason", "Multi-chain-head defensive probe",
         "--force",
     ])
-    # Output must mention the multi-chain-head warning + both IDs.
+    # Output must mention the multi-chain-head warning + both IDs, in the
+    # selector's (applied) order: the planted row is older.
     assert "MULTIPLE chain heads" in r.output, r.output
-    # Both correction_ids appear in the warning.
-    for cid in chain_head_ids:
-        assert str(cid) in r.output
-    # The "Picking the highest correction_id (N)" advisory names the
-    # higher id as the deterministic chain head.
-    higher = max(chain_head_ids)
-    assert f"Picking the highest correction_id ({higher})" in r.output
-    # And the lower id was NOT the supplied target.
+    assert (f"correction_ids=[{spurious_head_id}, {tier1_id}]"
+            in r.output), r.output
+    assert sorted(chain_head_ids) == sorted([spurious_head_id, tier1_id])
+    # The advisory names the selector's head deterministically.
+    assert (f"Picking the last in applied order ({tier1_id})"
+            in r.output), r.output
+    # And the lower id was the supplied target.
     assert tier1_id < spurious_head_id
     # Output emitted to stderr — operator audit gate.
     assert "audit the corrupt state" in r.output

@@ -187,13 +187,19 @@ def test_apply_tier2_resolution_split_into_partials_writes_set(
     assert len(fills) == 2
     assert fills[0] == (20.0, 7.57)
     assert fills[1] == (19.0, 7.59)
-    # 3 correction rows in same correction_set:
-    rcs = conn.execute(
-        "SELECT correction_id, correction_set_id, field_name "
+    # 3 correction rows in same correction_set (the split's FILL rows); D113
+    # C-1 (B): splitting this ENTRY fill also writes ONE D113 sync row
+    # (trades / entry_price, its own row, not a member of the set).
+    every = conn.execute(
+        "SELECT correction_id, correction_set_id, field_name, affected_table "
         "FROM reconciliation_corrections WHERE discrepancy_id = ? "
         "ORDER BY correction_id ASC",
         (dhc_world["discrepancy_id"],),
     ).fetchall()
+    assert len(every) == 4
+    rcs = [r[:3] for r in every if r[3] == "fills"]
+    sync = [r for r in every if (r[3], r[2]) == ("trades", "entry_price")]
+    assert len(sync) == 1 and sync[0][1] is None
     assert len(rcs) == 3
     anchor_id = rcs[0][0]
     # All three share the same correction_set_id = anchor_id (spec §3.1.1
@@ -441,10 +447,15 @@ def test_apply_tier2_resolution_split_emits_one_event_per_inserted_fill(
         operator_reason="x",
     )
     events = conn.execute(
-        "SELECT event_type FROM trade_events WHERE trade_id = ? "
+        "SELECT event_type, json_extract(payload_json, '$.field_name') "
+        "FROM trade_events WHERE trade_id = ? "
         "AND event_type = 'reconciliation_auto_correct'",
         (dhc_world["trade_id"],),
     ).fetchall()
     # spec §9.3 — one event per resulting fill (the deletion sentinel
-    # does NOT emit; only the N __insert__ rows do).
-    assert len(events) == 2
+    # does NOT emit; only the N __insert__ rows do). D113 C-1 (B): the sync
+    # that follows the split of this ENTRY fill emits its own ONE event
+    # (field entry_price).
+    assert len(events) == 3
+    assert sorted(f for _t, f in events) == [
+        "__insert__", "__insert__", "entry_price"]

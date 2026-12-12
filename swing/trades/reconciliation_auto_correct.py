@@ -52,6 +52,7 @@ from swing.data.repos.reconciliation_corrections import (
     list_corrections_by_discrepancy,
     update_superseded_by,
 )
+from swing.trades.entry_price_sync import SYNC_COMMAND as _ENTRY_PRICE_SYNC_SURFACE
 from swing.trades.reconciliation_classifier import ClassificationResult
 from swing.trades.reconciliation_validators import default_validator_chain
 
@@ -249,7 +250,68 @@ _RESERVED_JOURNAL_FIELDS: dict[tuple[str, str], str] = {
     # have their own review-time writer. Live corrector writes to this column:
     # 0, so no replay breaks.
     ("trades", "entry_intent"): _ENTRY_INTENT_OWNING_SURFACE,
+    # D113 (C-5 (A), CHARC 2026-12-12): entry_price is DERIVED -- the entry-
+    # fill VWAP (RD's ruling) -- so a free-typed value contradicting that must
+    # not stay reachable. Its refusal is NOT the coupled-surface message above
+    # (that sentence would be false here); `_reserved_field_refusal` gives it
+    # its own class and text. Live corrector writes to this column: 0.
+    ("trades", "entry_price"): _ENTRY_PRICE_SYNC_SURFACE,
 }
+
+_ENTRY_PRICE_DERIVED_MESSAGE = (
+    "trades.entry_price is DERIVED: it follows the trade's entry fills (their "
+    "VWAP; RD 2026-12-12) and cannot be written through the generic "
+    "correction path. To change it, correct the entry FILL (the sync follows "
+    f"automatically), or run '{_ENTRY_PRICE_SYNC_SURFACE} <trade_id>' to "
+    "bring it back to the entry-fill VWAP. Nothing was written."
+)
+
+
+class EntryPriceDerivedFieldError(ValueError):
+    """D113 (C-5 (A)): a generic correction path tried to write
+    ``trades.entry_price``, which is DERIVED from the trade's entry fills.
+
+    A ``ValueError`` -- the ``ImmutableJournalFieldError`` precedent -- so the
+    CLI tier-2 / tier-3 handlers' ``except ValueError`` (``UsageError``, exit
+    2) and the web resolve route's ``except ValueError`` (the 400 form band)
+    reach it as a typed message with NO caller edit (C-5 (ii); D34).
+    """
+
+
+def _reserved_field_refusal(affected_table: str, field_name: str) -> Exception:
+    """The refusal for a reserved ``(table, field)``: ``entry_price`` gets its
+    own class and truthful text (C-5 (i)); every other member keeps today's
+    ``ReservedJournalFieldError`` and today's coupled-surface text, so no other
+    member's behaviour changes."""
+    if (affected_table, field_name) == ("trades", "entry_price"):
+        return EntryPriceDerivedFieldError(_ENTRY_PRICE_DERIVED_MESSAGE)
+    return ReservedJournalFieldError(
+        f"{affected_table}.{field_name} cannot be written through the "
+        f"generic correction path: it is coupled to other rows and must "
+        f"move through `{_RESERVED_JOURNAL_FIELDS[(affected_table, field_name)]}`"
+        ", which updates all of them in one transaction. Nothing was written."
+    )
+
+
+def _refuse_entry_price_in_payload(
+    affected_table: str, field_names: Iterable[str],
+) -> None:
+    """C-5 (iii): refuse a payload that carries ``trades.entry_price`` ANYWHERE
+    in it, before any field is selected or written -- on the single-field
+    path (which otherwise picks the FIRST key and silently drops the rest),
+    at the tier-3 head, and in the multi-field preflight before its per-field
+    reserved walk (which otherwise answers with the FIRST reserved key it
+    meets, Codex executing R1-02). Each site calls it after the byte-exact and
+    immutable whole-payload gates. Scoped to this member only (L14): the seven
+    pre-existing reserved members keep their current position."""
+    if affected_table == "trades" and "entry_price" in set(field_names):
+        raise _reserved_field_refusal("trades", "entry_price")
+
+
+def _is_entry_price_sync_row(row: Any) -> bool:
+    """THE IDENTITY MARK of a D113 sync row (L-CHARC-R1, R1-02 condition 2):
+    ``affected_table = 'trades' AND field_name = 'entry_price'``."""
+    return row.affected_table == "trades" and row.field_name == "entry_price"
 
 # ---------------------------------------------------------------------------
 # 22-A4 Task 1b -- THE IMMUTABLE SET. A SIBLING of the reserved dict above,
@@ -540,18 +602,18 @@ def _preflight_reserved_transitions(
     # field's UPDATE execute before `attempt_id` was discovered second -- the
     # JSON-key-order dependence this preflight exists to eliminate.
     _refuse_immutable_journal_fields(affected_table, proposed.keys())
+    # D113 C-5 (ii)-(iii), Codex executing R1-02: trades.entry_price over the
+    # WHOLE payload, BEFORE the per-field walk below. The walk raises for the
+    # FIRST reserved key it meets, so `{entry_intent, entry_price}` answered
+    # with entry_intent's bare `ReservedJournalFieldError` (a web 500) while
+    # the reversed order got the typed refusal. Same position as the single-
+    # field and tier-3 heads: after the byte-exact and immutable gates.
+    _refuse_entry_price_in_payload(affected_table, proposed.keys())
     for field_name, new_value in proposed.items():
         if _reservation_applies(
             conn, affected_table, affected_row_id, field_name, new_value,
         ):
-            raise ReservedJournalFieldError(
-                f"{affected_table}.{field_name} cannot be written through the "
-                f"generic correction path: it is coupled to other rows and "
-                f"must move through "
-                f"`{_RESERVED_JOURNAL_FIELDS[(affected_table, field_name)]}`, "
-                "which updates all of them in one transaction. Nothing was "
-                "written."
-            )
+            raise _reserved_field_refusal(affected_table, field_name)
     if affected_table != _AFFECTED_TABLE_FILLS:
         return
     # The row would BECOME an entry fill: its datetime is then coupled too, and
@@ -1637,6 +1699,21 @@ def _apply_tier1_correction_inner(
             applied_value=target_value,
         )
 
+    # D113 R1 (C-1 (B)): a tier-1 on an ENTRY fill moves the entry-fill VWAP,
+    # so trades.entry_price follows it inside this same savepoint/transaction.
+    if (
+        affected_table == _AFFECTED_TABLE_FILLS
+        and _is_entry_fill(conn, affected_row_id)
+    ):
+        _sync_entry_price_after_entry_fill_write(
+            conn,
+            trade_id=_get_fill_trade_id(conn, affected_row_id),
+            discrepancy_id=discrepancy_id,
+            run_id=disc.run_id,
+            applied_by="auto",
+            act_correction_id=correction_id,
+        )
+
     return CorrectionResult(
         correction_id=correction_id,
         affected_table=affected_table,
@@ -1839,6 +1916,19 @@ def _apply_tier3_override_inner(
     """
     target = _select_correction_row(conn, correction_id)
 
+    # D113 (C-5 (A); SF-2 (i); L18): a D113 sync row is never a tier-3 target,
+    # WHATEVER the payload, and BEFORE the already-superseded check. A payload
+    # reservation alone would admit `{"current_stop": X}` against a sync row
+    # and supersede it with a non-sync row, crossing the sync chain's key
+    # `(trades, trade_id, entry_price)`. The operator's undo for a sync is to
+    # correct the entry FILL (the sync follows) or to run sync-entry-price.
+    if _is_entry_price_sync_row(target):
+        raise EntryPriceDerivedFieldError(
+            f"correction {correction_id} is a D113 entry_price sync row and "
+            "is never a tier-3 override target. "
+            + _ENTRY_PRICE_DERIVED_MESSAGE
+        )
+
     # 22-A4 Task 1b -- ORDERING, on the surface `_preflight_reserved_transitions`
     # never reached. That preflight is called from exactly ONE place
     # (`_handle_multi_field_correction`) and NOT from here, yet this is a
@@ -1875,6 +1965,10 @@ def _apply_tier3_override_inner(
         conn, target.affected_table, operator_truth_value.keys(),
     )
     _refuse_immutable_journal_fields(
+        target.affected_table, operator_truth_value.keys(),
+    )
+    # D113 C-5 (iii): the whole tier-3 payload, before steps 4-6 write.
+    _refuse_entry_price_in_payload(
         target.affected_table, operator_truth_value.keys(),
     )
 
@@ -2035,6 +2129,22 @@ def _apply_tier3_override_inner(
             applied_value=operator_truth_value.get(field_name),
         )
 
+    # D113 R2 (C-1 (B); C-1 (iv) as clarified by L-CHARC-R1): the sync row is
+    # written inside the tier-3 act's transaction and cites the tier-3
+    # TARGET's discrepancy and run; its act is the tier-3 row.
+    if (
+        target.affected_table == _AFFECTED_TABLE_FILLS
+        and _is_entry_fill(conn, target.affected_row_id)
+    ):
+        _sync_entry_price_after_entry_fill_write(
+            conn,
+            trade_id=_get_fill_trade_id(conn, target.affected_row_id),
+            discrepancy_id=target.discrepancy_id,
+            run_id=target.reconciliation_run_id,
+            applied_by="operator",
+            act_correction_id=new_correction_id,
+        )
+
     return CorrectionResult(
         correction_id=new_correction_id,
         affected_table=target.affected_table,
@@ -2175,13 +2285,74 @@ def _read_discrepancy_resolved_by(
     return row[0]
 
 
+@dataclass(frozen=True)
+class TargetHeads:
+    """D113 C-7 (A): a discrepancy's chain head, scoped to its OWN target.
+
+    ``matching`` -- the unsuperseded rows whose ``(affected_table,
+    affected_row_id)`` equal the discrepancy's target, in the repo's order
+    (``applied_at``, then ``correction_id``); ``head`` -- the last of them;
+    ``fell_back`` -- True when no row matches the target, in which case
+    ``head`` is TODAY's answer, the discrepancy's last row (``None`` when it
+    has none)."""
+
+    matching: tuple[ReconciliationCorrection, ...]
+    head: ReconciliationCorrection | None
+    fell_back: bool
+
+
+def discrepancy_target_heads(
+    conn: sqlite3.Connection, discrepancy_id: int,
+) -> TargetHeads:
+    """D113 C-7 (A), (i), (iii) -- the ONE head selector the idempotent
+    replay and ``swing journal discrepancy override-correction`` share (SF-1).
+
+    A discrepancy's rows need not all target the discrepancy's own row: a
+    D113 sync row targets the TRADE while its act's discrepancy targets the
+    FILL, a split writes N insertion sentinels on NEW fills beside its anchor
+    on the original, and a ``correct_entry_date`` row targets the trade. So
+    the head is chosen among HEADS (``superseded_by_correction_id IS NULL``,
+    C-7 (i): a tier-3 chain still resolves to its chain head) that match the
+    target. When none matches -- a ``correct_entry_date`` discrepancy, or a
+    target that cannot be resolved -- the answer FALLS BACK to today's, the
+    last row (C-7 (iii)).
+
+    L9 (declared): a ``split_into_partials`` DELETEs the original fill and
+    the discrepancy's ``fill_id`` FK is ``ON DELETE SET NULL`` (0035:81), so
+    afterwards the discrepancy's own target is the TRADE: an entry-fill
+    split that moves the VWAP has the D113 sync row as its head, while an
+    exit-fill split, or an entry-fill split that keeps the VWAP (no sync row
+    is written), matches no row and falls back. That is a DECLARED
+    LIMITATION (CHARC K1 (a)), not the contract: the sync-row answer is the
+    one C-7 exists to prevent, and neither answer is the split's anchor; it
+    is re-ruled at the first live split. Live incidence 0 splits."""
+    disc = _select_discrepancy(conn, discrepancy_id)
+    existing = list_corrections_by_discrepancy(conn, discrepancy_id)
+    try:
+        target: tuple[str, int] | None = _resolve_affected_target(disc)
+    except ValueError:
+        target = None
+    matching = tuple(
+        c for c in existing
+        if target is not None
+        and c.superseded_by_correction_id is None
+        and (c.affected_table, c.affected_row_id) == target
+    )
+    if matching:
+        return TargetHeads(matching=matching, head=matching[-1],
+                           fell_back=False)
+    return TargetHeads(matching=(), head=existing[-1] if existing else None,
+                       fell_back=True)
+
+
 def _idempotent_result_for(
     conn: sqlite3.Connection, discrepancy_id: int,
 ) -> CorrectionResult:
-    """Spec §5.3 idempotent return — look up the most recent correction
-    row for this discrepancy and return its shape without writing."""
-    existing = list_corrections_by_discrepancy(conn, discrepancy_id)
-    if not existing:
+    """Spec §5.3 idempotent return — the discrepancy's chain head, chosen by
+    the D113 C-7 target selector (:func:`discrepancy_target_heads`), returned
+    by shape without writing."""
+    head = discrepancy_target_heads(conn, discrepancy_id).head
+    if head is None:
         # Terminal resolution without a corresponding correction row.
         # This is legal for legacy resolutions like 'manual_override' that
         # pre-date the auto-correct service. Return a no-op result.
@@ -2197,8 +2368,6 @@ def _idempotent_result_for(
                 f"with no correction row; idempotent no-op"
             ),
         )
-    # Pick the current chain head (max applied_at, then max correction_id).
-    head = existing[-1]
     return CorrectionResult(
         correction_id=head.correction_id,
         affected_table=head.affected_table,
@@ -2331,19 +2500,10 @@ def _update_journal_field(
         if affected_table == _AFFECTED_TABLE_CASH else field_name,
     )
     _refuse_immutable_journal_fields(affected_table, (field_name,))
-    reserved = (
-        _RESERVED_JOURNAL_FIELDS.get((affected_table, field_name))
-        if _reservation_applies(
-            conn, affected_table, affected_row_id, field_name, new_value,
-        ) else None
-    )
-    if reserved is not None:
-        raise ReservedJournalFieldError(
-            f"{affected_table}.{field_name} cannot be written through the "
-            f"generic correction path: it is coupled to other rows and must "
-            f"move through `{reserved}`, which updates all of them in one "
-            "transaction. Nothing was written."
-        )
+    if _reservation_applies(
+        conn, affected_table, affected_row_id, field_name, new_value,
+    ):
+        raise _reserved_field_refusal(affected_table, field_name)
     if affected_table == _AFFECTED_TABLE_FILLS:
         sql = f"UPDATE fills SET {field_name} = ? WHERE fill_id = ?"
     elif affected_table == _AFFECTED_TABLE_TRADES:
@@ -2473,6 +2633,58 @@ def _emit_trade_events_correction(
             trade_id, _utc_now_iso_ms(), "reconciliation_auto_correct",
             json.dumps(payload, sort_keys=True, default=str),
         ),
+    )
+
+
+def _is_entry_fill(conn: sqlite3.Connection, fill_id: int) -> bool:
+    """D113 C-1 (B) fire condition, decided AFTER the act's write by reading
+    ``fills.action`` (the generic path cannot change an entry fill's
+    ``action``, it is reserved). A deleted fill reads False."""
+    row = conn.execute(
+        "SELECT action FROM fills WHERE fill_id = ?", (fill_id,),
+    ).fetchone()
+    return row is not None and row[0] == "entry"
+
+
+def _sync_entry_price_after_entry_fill_write(
+    conn: sqlite3.Connection,
+    *,
+    trade_id: int,
+    discrepancy_id: int,
+    run_id: int,
+    applied_by: str,
+    act_correction_id: int,
+) -> None:
+    """D113 C-1 (B) -- THE ROOT. Every corrector path that writes an ENTRY
+    fill calls this once, inside its own transaction or savepoint, after its
+    own correction row, discrepancy flip and ``trade_events`` row exist, and
+    before it returns. It runs the ONE operation in ROOT mode, citing the
+    act's OWN discrepancy and run and naming the act's correction row (C-1
+    (iv); R1-01).
+
+    It catches NOTHING (L-CHARC-PLAN condition 1): a raise leaves the
+    handler, and the caller's existing rollback undoes the act's own fill
+    correction together with every partial write of the sync, so there is
+    never a corrected fill without its sync. A gate (voided, no entry fill,
+    non-finite, not diverging) is a no-op inside the inner, never a refusal.
+
+    The inner is imported HERE, at call time: ``schwab_reconciliation``
+    imports this module at its top, so ``entry_price_sync`` (which reads the
+    A-5 helpers from ``schwab_reconciliation``) is reached lazily."""
+    from swing.trades.entry_price_sync import _sync_entry_price_inner
+
+    _sync_entry_price_inner(
+        conn,
+        trade_id=trade_id,
+        discrepancy_id=discrepancy_id,
+        run_id=run_id,
+        applied_by=applied_by,
+        act_correction_id=act_correction_id,
+        correction_reason=(
+            f"D113 sync after correction {act_correction_id} of an entry "
+            f"fill on trade {trade_id} (discrepancy {discrepancy_id})"
+        ),
+        mode="root",
     )
 
 
@@ -2814,6 +3026,8 @@ def _handle_single_field_correction(
     # `_apply_tier3_override_inner`): deciding over the whole payload first is
     # what makes the answer independent of JSON key order.
     _refuse_immutable_journal_fields(affected_table, correction_target.keys())
+    # D113 C-5 (iii): the same whole-payload ordering for trades.entry_price.
+    _refuse_entry_price_in_payload(affected_table, correction_target.keys())
 
     field_name = next(iter(correction_target.keys()))
 
@@ -2895,6 +3109,20 @@ def _handle_single_field_correction(
             field_name=field_name,
             pre_value=pre_value,
             applied_value=target_value,
+        )
+
+    # D113 R3 (C-1 (B)): the single-field tier-2 write on an ENTRY fill.
+    if (
+        affected_table == _AFFECTED_TABLE_FILLS
+        and _is_entry_fill(conn, affected_row_id)
+    ):
+        _sync_entry_price_after_entry_fill_write(
+            conn,
+            trade_id=_get_fill_trade_id(conn, affected_row_id),
+            discrepancy_id=disc.discrepancy_id,
+            run_id=disc.run_id,
+            applied_by=effective_applied_by,
+            act_correction_id=correction_id,
         )
 
     return CorrectionResult(
@@ -3035,6 +3263,20 @@ def _handle_multi_field_correction(
             field_name=canonical_field,
             pre_value=pre_values.get(canonical_field),
             applied_value=correction_target.get(canonical_field),
+        )
+
+    # D113 R4 (C-1 (B)): the multi-field tier-2 write on an ENTRY fill.
+    if (
+        affected_table == _AFFECTED_TABLE_FILLS
+        and _is_entry_fill(conn, affected_row_id)
+    ):
+        _sync_entry_price_after_entry_fill_write(
+            conn,
+            trade_id=_get_fill_trade_id(conn, affected_row_id),
+            discrepancy_id=disc.discrepancy_id,
+            run_id=disc.run_id,
+            applied_by=effective_applied_by,
+            act_correction_id=correction_id,
         )
 
     return CorrectionResult(
@@ -3388,6 +3630,20 @@ def _handle_split_into_partials(
         resolution_reason=operator_reason,
         resolved_by=effective_resolved_by,
     )
+
+    # D113 R5 (C-1 (B); R1-01): splitting an ENTRY fill replaces it with N
+    # entry fills whose VWAP is the new basis. The split's act IS the anchor
+    # (the row this call returns); the N sub rows are its members. Under the
+    # multi-leg auto-redirect `effective_applied_by` is 'auto'.
+    if original_action == "entry":
+        _sync_entry_price_after_entry_fill_write(
+            conn,
+            trade_id=trade_id,
+            discrepancy_id=disc.discrepancy_id,
+            run_id=disc.run_id,
+            applied_by=effective_applied_by,
+            act_correction_id=anchor_id,
+        )
 
     return CorrectionResult(
         correction_id=anchor_id,

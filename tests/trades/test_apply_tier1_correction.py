@@ -227,12 +227,20 @@ def test_apply_tier1_correction_cvgi_41_happy_path(
     ).fetchone()
     assert d[0] == "auto_corrected_from_schwab"
     assert d[1] == "auto"
-    # 5. trade_events row emitted.
-    te = conn.execute(
+    # 5. trade_events row emitted. D113 C-1 (B): fill 9 is an ENTRY fill, so
+    # the act's event is followed by the D113 sync's own event (trades /
+    # entry_price); the act's is the second-to-last.
+    events = conn.execute(
         "SELECT event_type, payload_json FROM trade_events "
-        "WHERE trade_id = ? ORDER BY id DESC LIMIT 1",
+        "WHERE trade_id = ? ORDER BY id DESC LIMIT 2",
         (cvgi_world["trade_id"],),
-    ).fetchone()
+    ).fetchall()
+    sync_event = json.loads(events[0][1])
+    assert events[0][0] == "reconciliation_auto_correct"
+    assert (sync_event["affected_table"], sync_event["field_name"]) == (
+        "trades", "entry_price")
+    assert sync_event["correction_id"] != result.correction_id
+    te = events[1]
     assert te[0] == "reconciliation_auto_correct"
     payload = json.loads(te[1])
     assert payload["correction_id"] == result.correction_id
@@ -401,12 +409,19 @@ def test_apply_tier1_correction_is_idempotent_on_terminal_state(
         risk_policy_id=cvgi_world["active_policy_id"],
         environment="production",
     )
-    # Same correction_id returned; no second row.
+    # Same correction_id returned; no second row. D113 C-1 (B): the first
+    # apply's ONE D113 sync row (trades / entry_price) sits beside the fill
+    # row; the replay adds neither.
     assert second.correction_id == first.correction_id
     n = conn.execute(
         "SELECT COUNT(*) FROM reconciliation_corrections WHERE discrepancy_id = 41"
+        " AND affected_table = 'fills'"
     ).fetchone()[0]
     assert n == 1
+    assert conn.execute(
+        "SELECT COUNT(*) FROM reconciliation_corrections WHERE discrepancy_id = 41"
+        " AND affected_table = 'trades' AND field_name = 'entry_price'"
+    ).fetchone()[0] == 1
 
 
 def test_apply_tier1_correction_is_idempotent_with_stale_classification(
@@ -461,12 +476,18 @@ def test_apply_tier1_correction_is_idempotent_with_stale_classification(
     )
     assert third.correction_id == first.correction_id
 
-    # No extra correction rows persisted.
+    # No extra correction rows persisted (D113 C-1 (B): the first apply's
+    # one fill row and its one D113 sync row; the replays add neither).
     n = conn.execute(
         "SELECT COUNT(*) FROM reconciliation_corrections "
-        "WHERE discrepancy_id = 41"
+        "WHERE discrepancy_id = 41 AND affected_table = 'fills'"
     ).fetchone()[0]
     assert n == 1
+    assert conn.execute(
+        "SELECT COUNT(*) FROM reconciliation_corrections WHERE "
+        "discrepancy_id = 41 AND affected_table = 'trades' "
+        "AND field_name = 'entry_price'"
+    ).fetchone()[0] == 1
 
 
 # ---------------------------------------------------------------------------
@@ -500,7 +521,17 @@ def test_apply_tier1_correction_supersedes_review_log_when_trade_closed_in_perio
         "WHERE review_id = ?",
         (world["review_id"],),
     ).fetchone()
-    assert rl_row[0] == result.correction_id
+    # D113 (RD-3 (a); plan L11): the tier-1 points the review at its fill row
+    # (step 9), then the D113 sync that follows the ENTRY-fill write points
+    # the same review at the sync row -- the row that moved the R basis. Both
+    # rows cite discrepancy 41.
+    (sync_id,) = conn.execute(
+        "SELECT correction_id FROM reconciliation_corrections WHERE "
+        "discrepancy_id = 41 AND affected_table = 'trades' "
+        "AND field_name = 'entry_price'"
+    ).fetchone()
+    assert sync_id != result.correction_id
+    assert rl_row[0] == sync_id
 
 
 def test_apply_tier1_correction_does_not_supersede_review_log_for_open_trade(

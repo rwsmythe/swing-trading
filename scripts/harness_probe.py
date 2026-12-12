@@ -20,21 +20,46 @@ from __future__ import annotations
 import argparse
 import math
 import os
+import subprocess
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 # v1 thresholds -- keep in sync with tool-director-context.md section 4.2.
-CLAUDE_MD_TOTAL_CHARS_MAX = 100_000
-# Reconciled 2026-09-14 to the orchestrator-context trigger table (was 9,000;
+# 100,000 -> 40,000 (2026-12-12, the boot-weight rider: the code gotchas moved to
+# path-scoped .claude/rules/*.md files and the root keeps only the index).
+CLAUDE_MD_TOTAL_CHARS_MAX = 40_000
+# Reconciled 2026-09-14 to the size-check trigger table, now in
+# docs/retention-discipline.md (was 9,000;
 # the probe read OK on 09-08 while the operative trigger was OVER).
 CLAUDE_MD_LINE3_CHARS_MAX = 2_000
 # The Gotchas section (## Gotchas -> next top-level "## " header or EOF) and
-# its per-bullet cap -- added 2026-09-14, the orchestrator-context caps, now
+# its per-bullet cap -- added 2026-09-14, the size-check trigger table's caps
+# (docs/retention-discipline.md), now
 # MEASURED (previously invisible to the probe entirely).
 CLAUDE_MD_GOTCHAS_CHARS_MAX = 55_000
 CLAUDE_MD_GOTCHA_BULLET_CHARS_MAX = 700
 CONTEXT_DOC_CHARS_MAX = 120_000
+# Per-document caps that override CONTEXT_DOC_CHARS_MAX (the boot-weight rider
+# package 1, 2026-12-12: orchestrator-context.md cost one seat ~48K tokens a boot).
+# orchestrator-context.md 60,000 -> 65,000 (L-CHARC-P1A: the cap moved to the
+# measurement, 63,324, so it now protects growth). The two use-time docs package 1
+# created are measured so neither becomes the next unmeasured place that grows:
+# review-disciplines.md (L-CHARC-P1 cond 4) and retention-discipline.md
+# (L-CHARC-P1D cond 3).
+CONTEXT_DOC_CHARS_MAX_BY_DOC = {
+    "docs/orchestrator-context.md": 65_000,
+    "docs/review-disciplines.md": 30_000,
+    "docs/retention-discipline.md": 15_000,
+}
+# The path-scoped rules files (the boot-weight rider, 2026-12-12), relative to root.
+CLAUDE_RULES_DIR = ".claude/rules"
+# A rules file loads WHOLE when a matching path is read, so its row reports
+# whole-file chars, frontmatter included, ATTENTION over this (L-CHARC-P2: the
+# load meter; the CLAUDE_MD_GOTCHAS_CHARS_MAX bullet-sum row is the growth meter).
+RULES_FILE_CHARS_MAX = 15_000
+# Seconds allowed for each git call of the rules-tracking check (L-CHARC-R0).
+GIT_TIMEOUT_SECONDS = 30
 # The state pointer cap (docs/harness-architecture.md section 6, operator-directed
 # 2026-12-11): every docs/*-state.md, measured in CHARACTERS, ATTENTION over it.
 STATE_POINTER_CHARS_MAX = 20_000
@@ -60,6 +85,8 @@ CONTEXT_DOCS = (
     "docs/tool-director-context.md",
     "docs/research-director-watch-standard.md",
     "docs/harness-architecture.md",
+    "docs/review-disciplines.md",
+    "docs/retention-discipline.md",
 )
 SESSION_ARTIFACT_GLOBS = (".copowers*", ".codex-review*")
 
@@ -131,9 +158,12 @@ def _claude_md_checks(root: Path) -> list[tuple[str, str]]:
     Gotchas section (from the "## Gotchas" line to the next top-level "## "
     header, or EOF) additionally reports its own char total and its
     top-level bullet ("- " line) count, naming the five largest bullets over
-    CLAUDE_MD_GOTCHA_BULLET_CHARS_MAX as INFO lines. A missing "## Gotchas"
-    header reports INFO "section not found" and skips the section-specific
-    rows -- never a crash.
+    CLAUDE_MD_GOTCHA_BULLET_CHARS_MAX as INFO lines. Every top-level
+    .claude/rules/*.md file adds a row of its own (its WHOLE-file chars,
+    ATTENTION over RULES_FILE_CHARS_MAX), and then the combined bullet chars
+    and the bullet count span the section PLUS the rules files. A missing
+    "## Gotchas" header reports INFO "section not found" and skips the
+    root-section row (the rules rows still run) -- never a crash.
     """
     claude_md = root / "CLAUDE.md"
     if not claude_md.is_file():
@@ -161,28 +191,82 @@ def _claude_md_checks(root: Path) -> list[tuple[str, str]]:
             gotchas_end = i
             break
 
+    bullets: list[str] = []
     if gotchas_start is None:
         rows.append(("INFO", "CLAUDE.md Gotchas section not found"))
+    else:
+        section_lines = lines[gotchas_start:gotchas_end]
+        section_chars = len("\n".join(section_lines))
+        level = "ATTENTION" if section_chars > CLAUDE_MD_GOTCHAS_CHARS_MAX else "OK"
+        rows.append((
+            level,
+            f"CLAUDE.md Gotchas section chars: {section_chars:,} "
+            f"(max {CLAUDE_MD_GOTCHAS_CHARS_MAX:,})",
+        ))
+        # Top-level bullets only: a line starting with "- " inside the section.
+        # "###" subheaders and blockquote ("> ") lines are not bullets.
+        bullets = [ln for ln in section_lines if ln.startswith("- ")]
+
+    # The path-scoped rules files hold the gotchas that left the root (the
+    # boot-weight rider, 2026-12-12): a row per file, and the over-cap bullet
+    # count spans the root section PLUS every rules file, so the standing
+    # compression list does not vanish with the move. A rules file's bullets
+    # are counted in its BODY only, never in its YAML frontmatter.
+    # Across the split the 55,000 cap measures the gotcha TEXT -- the bullet
+    # lines, root + rules -- because the move adds its own overhead
+    # (frontmatter, headings, the root's index table: 54,752 section chars at
+    # the base read 63,144 as section + whole rules files at the move's head),
+    # and moving text verbatim must not by itself fire the cap.
+    rules = _rules_files(root)
+    for path in rules:
+        try:
+            rtext = path.read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:
+            # Unreadable or gone since the listing: name it and carry on, never
+            # abort the probe (Codex R2-2).
+            rows.append((
+                "ATTENTION",
+                f"{CLAUDE_RULES_DIR}/{_printable_ascii(path.name)}: unreadable "
+                f"({type(exc).__name__})",
+            ))
+            continue
+        # Body only: an indentless frontmatter list ("- x" at column 0) is valid
+        # YAML and is not a gotcha (Codex R1-3).
+        rbullets = [ln for ln in _split_frontmatter(rtext)[1] if ln.startswith("- ")]
+        rover = sum(len(ln) > CLAUDE_MD_GOTCHA_BULLET_CHARS_MAX for ln in rbullets)
+        # The load meter: WHOLE-file chars, frontmatter included (L-CHARC-P2).
+        level = "ATTENTION" if len(rtext) > RULES_FILE_CHARS_MAX else "OK"
+        rows.append((
+            level,
+            f"{CLAUDE_RULES_DIR}/{_printable_ascii(path.name)}: {len(rtext):,} chars "
+            f"(max {RULES_FILE_CHARS_MAX:,}), "
+            f"{len(rbullets)} bullets, over {CLAUDE_MD_GOTCHA_BULLET_CHARS_MAX}: {rover}",
+        ))
+        bullets.extend(rbullets)
+        if not _has_paths_frontmatter(rtext):
+            rows.append((
+                "ATTENTION",
+                f"{CLAUDE_RULES_DIR}/{_printable_ascii(path.name)}: no paths: frontmatter "
+                "-- it loads at launch for every session",
+            ))
+    scope = f" (CLAUDE.md section + {len(rules)} rules files)" if rules else ""
+    if rules:
+        bullet_chars = sum(len(ln) for ln in bullets)
+        level = "ATTENTION" if bullet_chars > CLAUDE_MD_GOTCHAS_CHARS_MAX else "OK"
+        rows.append((
+            level,
+            f"Gotchas bullet chars{scope}: {bullet_chars:,} "
+            f"(max {CLAUDE_MD_GOTCHAS_CHARS_MAX:,})",
+        ))
+    if gotchas_start is None and not rules:
         return rows
 
-    section_lines = lines[gotchas_start:gotchas_end]
-    section_chars = len("\n".join(section_lines))
-    level = "ATTENTION" if section_chars > CLAUDE_MD_GOTCHAS_CHARS_MAX else "OK"
-    rows.append((
-        level,
-        f"CLAUDE.md Gotchas section chars: {section_chars:,} "
-        f"(max {CLAUDE_MD_GOTCHAS_CHARS_MAX:,})",
-    ))
-
-    # Top-level bullets only: a line starting with "- " inside the section.
-    # "###" subheaders and blockquote ("> ") lines are not bullets.
-    bullets = [ln for ln in section_lines if ln.startswith("- ")]
     over = [ln for ln in bullets if len(ln) > CLAUDE_MD_GOTCHA_BULLET_CHARS_MAX]
     level = "ATTENTION" if over else "OK"
     rows.append((
         level,
         f"CLAUDE.md Gotchas bullets: {len(bullets)}, "
-        f"over {CLAUDE_MD_GOTCHA_BULLET_CHARS_MAX}: {len(over)}",
+        f"over {CLAUDE_MD_GOTCHA_BULLET_CHARS_MAX}: {len(over)}{scope}",
     ))
     if over:
         for b in sorted(over, key=len, reverse=True)[:5]:
@@ -193,6 +277,165 @@ def _claude_md_checks(root: Path) -> list[tuple[str, str]]:
             rows.append(("INFO", f"{len(b)} {preview}"))
 
     return rows
+
+
+def _has_paths_frontmatter(text: str) -> bool:
+    """True when text opens with a YAML frontmatter block whose `paths:` key has
+    at least one value (an inline non-empty value, or one or more "- " items).
+
+    Stdlib only, no YAML parser: the frontmatter is the lines between a first
+    line of exactly "---" and the next line of exactly "---". A `paths:` in the
+    body, an empty `paths:`, `paths: []`, `paths: ~` and a value that is only a
+    YAML comment all count as NO paths -- each of them leaves the file loading
+    at launch for every session (Codex R1-1). Blank and comment-only lines
+    inside the list are skipped, never read as the next key (Codex R1-2).
+    """
+    block, _body = _split_frontmatter(text)
+    if block is None:
+        return False
+    for i, ln in enumerate(block):
+        rest = ln[len("paths:"):]
+        if not ln.startswith("paths:") or (rest and rest[0] not in " \t"):
+            # Not the paths key: YAML needs whitespace or end of line after the
+            # colon, so `paths:["x"]` is a scalar (Codex R2-1).
+            continue
+        inline = _strip_yaml_comment(rest)
+        if inline:
+            # All whitespace out, so "[ ]" and "[\t]" read as "[]" (Codex R3-1).
+            return "".join(inline.split()) not in _YAML_EMPTY
+        for item in block[i + 1:]:
+            value = _strip_yaml_comment(item)
+            if not value:
+                continue  # a blank or comment-only line
+            if value == "-" or value.startswith("- "):
+                if _strip_yaml_comment(value[1:]) not in _YAML_EMPTY:
+                    return True
+                continue  # an empty item
+            if not item.startswith((" ", "\t")):
+                break  # the next top-level key: paths: had no items
+        return False
+    return False
+
+
+# YAML scalars that mean "no value" for the paths check.
+_YAML_EMPTY = ("", "[]", "''", '""', "~", "null", "Null", "NULL")
+
+
+def _strip_yaml_comment(s: str) -> str:
+    """s without a trailing YAML comment, whitespace-stripped. A comment starts
+    at a "#" that opens the string or follows whitespace, outside quotes."""
+    quote: str | None = None
+    for i, ch in enumerate(s):
+        if quote:
+            if ch == quote:
+                quote = None
+        elif ch in ("'", '"'):
+            quote = ch
+        elif ch == "#" and (i == 0 or s[i - 1] in " \t"):
+            return s[:i].strip()
+    return s.strip()
+
+
+def _split_frontmatter(text: str) -> tuple[list[str] | None, list[str]]:
+    """(frontmatter lines, body lines). No opening "---" line, or no closing
+    one, means no frontmatter: (None, every line)."""
+    lines = text.splitlines()
+    if lines and lines[0].strip() == "---":
+        for i in range(1, len(lines)):
+            if lines[i].strip() == "---":
+                return lines[1:i], lines[i + 1:]
+    return None, lines
+
+
+def _context_doc_checks(root: Path) -> list[tuple[str, str]]:
+    """Report rows (level, line) for the live charter / context docs.
+
+    Pure + testable (root explicit). Each doc's cap is its entry in
+    CONTEXT_DOC_CHARS_MAX_BY_DOC, else CONTEXT_DOC_CHARS_MAX; ATTENTION only
+    when the character count STRICTLY exceeds it. A missing doc -> INFO.
+    """
+    rows: list[tuple[str, str]] = []
+    for rel in CONTEXT_DOCS:
+        doc = root / rel
+        if not doc.is_file():
+            rows.append(("INFO", f"{rel}: missing (skipped)"))
+            continue
+        size = _chars(doc)
+        cap = CONTEXT_DOC_CHARS_MAX_BY_DOC.get(rel, CONTEXT_DOC_CHARS_MAX)
+        level = "ATTENTION" if size > cap else "OK"
+        rows.append((level, f"{rel}: {size:,} chars (max {cap:,})"))
+    return rows
+
+
+def _rules_tracking_checks(root: Path) -> list[tuple[str, str]]:
+    """Report rows (level, line): is every .claude/rules/*.md on disk tracked by git?
+
+    L-CHARC-R0 F1 (2026-12-12): .claude/rules was once gitignored, and a rules
+    file git does not track exists in ONE checkout only -- every clone and
+    worktree silently lacks it. An untracked file -> one ATTENTION row each; all
+    tracked -> one OK row. No rules files -> no row. "Tracked" means in git's
+    index (`git ls-files`). A root with no `.git` entry is not a git work-tree
+    root and gets a single INFO row (the question does not apply); on a root
+    that HAS one, any failure to answer it (git missing, a timeout, a non-zero
+    exit, a top level that is not root) is a single ATTENTION row, because an
+    unknown is not a pass -- never a crash.
+    """
+    rules = _rules_files(root)
+    if not rules:
+        return []
+    if not (root / ".git").exists():
+        return [("INFO", f"{CLAUDE_RULES_DIR}: git tracking not checked "
+                         "(root is not a git work-tree root)")]
+    unknown = f"{CLAUDE_RULES_DIR}: git tracking unknown"
+    # GIT_DIR, GIT_WORK_TREE and GIT_INDEX_FILE override `-C root` (set inside a
+    # git hook, or exported by a review runner): without them removed the check
+    # can answer about another repository or index -- a false OK (Codex R1-1).
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_")}
+    try:
+        top = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "--show-toplevel"],
+            capture_output=True, timeout=GIT_TIMEOUT_SECONDS, env=env,
+        )
+        # Only git's line terminator goes: trailing whitespace can be part of a
+        # (POSIX) path (Codex R2-1).
+        top_dir = top.stdout.decode("utf-8", errors="replace")
+        top_dir = top_dir.removesuffix("\n").removesuffix("\r")
+        if top.returncode != 0 or not top_dir:
+            return [("ATTENTION", f"{unknown} (git rev-parse exit {top.returncode})")]
+        if not os.path.samefile(top_dir, root):
+            return [("ATTENTION", f"{unknown} (root is not the top of its git work tree)")]
+        listed = subprocess.run(
+            ["git", "-C", str(root), "ls-files", "-z", "--", CLAUDE_RULES_DIR],
+            capture_output=True, timeout=GIT_TIMEOUT_SECONDS, env=env,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        return [("ATTENTION", f"{unknown} ({type(exc).__name__})")]
+    if listed.returncode != 0:
+        return [("ATTENTION", f"{unknown} (git ls-files exit {listed.returncode})")]
+    tracked = {
+        os.path.normcase(p)
+        for p in listed.stdout.decode("utf-8", errors="replace").split("\0") if p
+    }
+    untracked = [
+        p for p in rules
+        if os.path.normcase(f"{CLAUDE_RULES_DIR}/{p.name}") not in tracked
+    ]
+    if not untracked:
+        return [("OK", f"{CLAUDE_RULES_DIR}: {len(rules)} of {len(rules)} rules files "
+                       "tracked by git")]
+    return [(
+        "ATTENTION",
+        f"{CLAUDE_RULES_DIR}/{_printable_ascii(p.name)}: not tracked by git -- "
+        "every other clone and worktree lacks it",
+    ) for p in untracked]
+
+
+def _rules_files(root: Path) -> list[Path]:
+    """The top-level .claude/rules/*.md FILES under root, sorted (none -> [])."""
+    rules_dir = root / CLAUDE_RULES_DIR
+    if not rules_dir.is_dir():
+        return []
+    return sorted(p for p in rules_dir.glob("*.md") if p.is_file())
 
 
 def _dir_size_bytes(path: Path) -> int:
@@ -293,15 +536,13 @@ def main() -> int:
     for level, line in _claude_md_checks(root):
         report(level, line)
 
-    # Live charter / context docs
-    for rel in CONTEXT_DOCS:
-        doc = root / rel
-        if not doc.is_file():
-            report("INFO", f"{rel}: missing (skipped)")
-            continue
-        size = _chars(doc)
-        level = "ATTENTION" if size > CONTEXT_DOC_CHARS_MAX else "OK"
-        report(level, f"{rel}: {size:,} chars (max {CONTEXT_DOC_CHARS_MAX:,})")
+    # Every rules file on disk is tracked by git (L-CHARC-R0) -- pure helper.
+    for level, line in _rules_tracking_checks(root):
+        report(level, line)
+
+    # Live charter / context docs -- pure helper, the per-document caps.
+    for level, line in _context_doc_checks(root):
+        report(level, line)
 
     # State pointers (docs/*-state.md) -- pure helper, the 20,000-char cap.
     for level, line in _state_pointer_checks(root):

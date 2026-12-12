@@ -1,0 +1,205 @@
+{
+  "funnel": {
+    "detection_level": {
+      "collapsed_duplicate_detection": 0,
+      "total_detections": 11,
+      "unique_signals": 11
+    },
+    "per_hypothesis": {
+      "Broad-watch baseline": {
+        "closed": 10,
+        "excluded": {
+          "degenerate_risk": 1
+        },
+        "never_triggered": 0,
+        "open_at_horizon": 0
+      }
+    },
+    "unattributed": {}
+  },
+  "harness_version": "0.1.0",
+  "l2_lock_preserved": true,
+  "ohlc_clamp": {
+    "clamped_bar_count": 25,
+    "clamped_bar_events": 25,
+    "max_pct_threshold": 1.0,
+    "samples": [
+      {
+        "clamp_pct": 0.1589,
+        "session": "2026-08-19",
+        "ticker": "ARMK"
+      },
+      {
+        "clamp_pct": 0.1421,
+        "session": "2026-08-31",
+        "ticker": "ARMK"
+      },
+      {
+        "clamp_pct": 0.0305,
+        "session": "2026-08-14",
+        "ticker": "CXW"
+      },
+      {
+        "clamp_pct": 0.125,
+        "session": "2026-08-19",
+        "ticker": "CXW"
+      },
+      {
+        "clamp_pct": 0.3392,
+        "session": "2026-06-10",
+        "ticker": "DINO"
+      },
+      {
+        "clamp_pct": 0.4186,
+        "session": "2026-06-18",
+        "ticker": "DINO"
+      },
+      {
+        "clamp_pct": 0.3377,
+        "session": "2026-07-01",
+        "ticker": "DINO"
+      },
+      {
+        "clamp_pct": 0.1908,
+        "session": "2026-07-08",
+        "ticker": "DINO"
+      },
+      {
+        "clamp_pct": 0.172,
+        "session": "2026-08-07",
+        "ticker": "DINO"
+      },
+      {
+        "clamp_pct": 0.2608,
+        "session": "2026-08-28",
+        "ticker": "DINO"
+      },
+      {
+        "clamp_pct": 0.2739,
+        "session": "2026-07-28",
+        "ticker": "LTH"
+      },
+      {
+        "clamp_pct": 0.0221,
+        "session": "2026-08-17",
+        "ticker": "LTH"
+      },
+      {
+        "clamp_pct": 0.1982,
+        "session": "2026-08-18",
+        "ticker": "LTH"
+      },
+      {
+        "clamp_pct": 0.0569,
+        "session": "2026-08-24",
+        "ticker": "LTH"
+      },
+      {
+        "clamp_pct": 0.248,
+        "session": "2026-08-27",
+        "ticker": "LTH"
+      },
+      {
+        "clamp_pct": 0.8772,
+        "session": "2026-09-22",
+        "ticker": "LTH"
+      },
+      {
+        "clamp_pct": 0.3133,
+        "session": "2026-10-14",
+        "ticker": "LTH"
+      },
+      {
+        "clamp_pct": 0.7712,
+        "session": "2026-06-29",
+        "ticker": "TLYS"
+      },
+      {
+        "clamp_pct": 0.4651,
+        "session": "2026-07-06",
+        "ticker": "TLYS"
+      },
+      {
+        "clamp_pct": 0.2416,
+        "session": "2026-07-09",
+        "ticker": "TLYS"
+      }
+    ]
+  },
+  "params": {
+    "breakeven_r": 1.0,
+    "horizon_sessions": 126,
+    "ma_staging": [
+      10,
+      20
+    ],
+    "partial_session_n": 3,
+    "risk_floor_adr_ratio": 0.15
+  },
+  "scorecard": {
+    "Broad-watch baseline": {
+      "ambiguous_count": 10,
+      "avg_loss_r": -1.0,
+      "avg_win_r": 4.421914696494933,
+      "entry_bar_weak_close_count": 8,
+      "headline_realistic_closed_only": 0.62657440894848,
+      "median_holding_sessions": 6.0,
+      "payoff_ratio": 4.421914696494933,
+      "per_signal_expectancy": {
+        "favorable_reprice": 0.63688879415619,
+        "realistic": 0.62657440894848
+      },
+      "profit_factor": {
+        "suppressed": false,
+        "value": 1.8951062984978286
+      },
+      "same_bar_adverse_mean_r": {
+        "favorable_reprice": -1.0,
+        "realistic": -1.0
+      },
+      "scenarios": {
+        "closed_only": {
+          "favorable_reprice": 0.63688879415619,
+          "n": 10,
+          "realistic": 0.62657440894848,
+          "suppressed": false
+        },
+        "forced_exit_at_horizon_open": {
+          "favorable_reprice": 0.63688879415619,
+          "n": 10,
+          "realistic": 0.62657440894848,
+          "suppressed": false
+        },
+        "mtm_at_horizon": {
+          "favorable_reprice": 0.63688879415619,
+          "n": 10,
+          "realistic": 0.62657440894848,
+          "suppressed": false
+        },
+        "stop_level_adverse": {
+          "favorable_reprice": 0.63688879415619,
+          "n": 10,
+          "realistic": 0.62657440894848,
+          "suppressed": false
+        }
+      },
+      "trigger_rate": {
+        "rate": 1.0,
+        "signals": 10,
+        "triggered": 10
+      },
+      "win_rate": {
+        "k": 3,
+        "n": 10,
+        "suppressed": false,
+        "wilson": {
+          "lower": 0.10779126740630099,
+          "point": 0.3,
+          "upper": 0.6032218525388546
+        }
+      }
+    }
+  },
+  "source": "pipeline",
+  "started_iso_utc": "20261212T081509Z"
+}
