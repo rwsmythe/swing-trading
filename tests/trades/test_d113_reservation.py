@@ -165,3 +165,36 @@ def test_d_res_t3_target_a_sync_row_is_refused_whatever_the_payload(
                              operator_truth_value={"current_stop": 200.0},
                              operator_reason="r")
     assert dump_tables(conn, AFFECTED_TABLES) == superseded
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [{"current_stop": 206.0, "entry_price": 1.0},
+     {"entry_price": 1.0, "current_stop": 206.0}],
+    ids=["stop-first", "entry-first"],
+)
+def test_d_res_order_tier3_inner_refuses_before_any_write(
+    conn: sqlite3.Connection, payload: dict,
+) -> None:
+    """D-RES-ORDER on the module's COMPOSITION surface (the 22-A4 precedent):
+    the caller owns the rollback here, so "nothing written" must be true
+    INSIDE the open transaction -- the refusal fires at the tier-3 head,
+    before steps 4-5 insert the row and advance the chain pointer. Through
+    the public outer the rollback would hide a late (backstop) refusal."""
+    from swing.trades.reconciliation_auto_correct import (
+        EntryPriceDerivedFieldError,
+        _apply_tier3_override_inner,
+    )
+
+    _trade_id, did = trade_scoped_pending(conn, kind="unknown_schwab_subtype")
+    head = _head_on(conn, did)
+    before = dump_tables(conn, AFFECTED_TABLES)
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        with pytest.raises(EntryPriceDerivedFieldError):
+            _apply_tier3_override_inner(
+                conn, correction_id=head, operator_truth_value=payload,
+                operator_reason="r")
+        assert dump_tables(conn, AFFECTED_TABLES) == before
+    finally:
+        conn.rollback()
