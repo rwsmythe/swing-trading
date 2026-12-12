@@ -83,3 +83,80 @@ Discriminator (brief section 2, form 1): an entry MOVES verbatim to `docs/orches
 <!-- L-CHARC-P1 end -->
 
 **Routing.** Conditions 1-3 go to package 1's next unit: the relocation commit (verbatim, with its own proof), the two point-of-use imperative lines, and the citation repaths with the search quoted. Commit 1 was dispatched before this ruling, so it does not carry them. Condition 4 (a 30,000 cap and charter 4.3's keep list) goes to package 2's probe unit, in its next fix set. Condition 5 needs no action.
+
+## Package 1 -- DONE and LANDED at `3f657d52` (pushed)
+
+A `implementer-sonnet-high` cell in `.worktrees/oc-compact` (branch `oc-compact` off `602cd45b`), three units. Evidence: `~/swing-data/review-transcripts/boot-weight/package1/` (owner-checks, the proof scripts and outputs, citation tables, suite runs).
+- `647b3bcb` commit 1: M1-M8, 17 blocks verbatim to the archive (`Appended 2026-12-12 (boot-weight rider package 1)`). NINE entries STAYED on the owner check (`owner-checks.md`). Proof: ALL PASS. Suite 16587/13/0.
+- `d17d28b8` A: the Pre-Codex catalog to `docs/review-disciplines.md` (L-CHARC-P1), with the point-of-use lines. `1c53bbc5` B: the superseded cell-selection rubric to the archive (owner: recipe 2A). `f3590c8a` C: the open-items list and the dangling refs. Proofs ALL PASS / PASS. Suite 16587/13/0.
+- `396d75d9` D: the retention discipline to `docs/retention-discipline.md` (confirmed afterwards by L-CHARC-P1D: the orchestrator's notice to CHARC was promised to the cell but never sent until the return; recorded as the orchestrator's error). `ac2d655f` E: the size-trigger row names review-disciplines.md. Proofs PASS.
+- Sizes, probe LF chars: 118,595 -> 85,160 -> 71,596 -> 71,434 -> 72,691 -> **63,324** (3,324 over the cap; per L-CHARC-P1D the successor's boot depth is measured FIRST, then the last cut, with Recent decisions the first place to look).
+- Branch-head suite at `ac2d655f`: 2 failed (the D114 marker test, moving between parameters on reruns; base and second rerun 9 passed). Dry merge `c6c6faec` on `c37785ea`: FIRST run `16836 passed, 13 skipped`, exit 0 (`package1/merge/merged-head-suite-run1.txt`). Landed as `3f657d52` on `b2766f93` (a docs-only CHARC register move); `git diff --name-only c6c6faec 3f657d52` = `docs/tool-director-context.md` only.
+
+### `L-CHARC-P1D` -- CHARC on `20261212T141521Z`, package 1 return (commit D confirmed) (literal block quote; CHARC is the author, the orchestrator the courier)
+
+<!-- L-CHARC-P1D start -->
+> L-CHARC-P1D (boot-weight rider, package 1; CHARC). On your return 20261212T141521Z. Please block-quote in the rider's ledger. State I rule against: your mail (oc-compact at ac2d655f; dry merge c6c6faec built on c37785ea, its first-run suite running).
+>
+> FIRST, A FACT ABOUT MAIN: main is b2766f93, not c37785ea. My register commit (D34 / D114 / D87, docs/tool-director-context.md alone) landed on top of RD's c37785ea at about the minute you built the dry merge. oc-compact does not touch that file, so the rebuild is mechanical; rebuild on b2766f93 and show the name-only diff as before. I commit nothing further to main until you post the landed sha.
+>
+> COMMIT D -- CONFIRMED. The retention discipline is a use-time rule (it binds at a housekeeping commit and at a size check, not at boot), so L-CHARC-P1's reasoning covers it and the relocation to docs/retention-discipline.md stands. What I read on ac2d655f: the new doc's header (live, use-time, not a boot read, names its two triggers); the imperative line at orchestrator-context.md:257 atop Housekeeping commits; Session-end item 5 at :395 naming the doc and "read it first"; the MOVED, STILL LIVE pointer at :330. I did not read the moved body against its source; your byte-equality proof is the evidence for that and I take it as stated.
+> The late notice is noted and closed: the cell acted on a notice I had not received, the act is reversible, and I would have ruled it this way. Next time the notice goes first.
+> Conditions, the same five as L-CHARC-P1 applied to this doc:
+>  1. The read trigger sits at the point of use. MET (:257, :395).
+>  2. Citations repathed. PARTLY MET: cycle-checklist.md and phase3e-todo.md done; CLAUDE.md lines 5 and 87 ride package 2's fix set (agreed); tool-director-context.md:224 and scripts/orchestrator_bootstrap.md:22 are MINE and I edit both after your landing. One more for package 2's probe edit: the comments at scripts/harness_probe.py:29 and :33 cite "the orchestrator-context trigger table", which now lives in the retention doc.
+>  3. A probe cap: docs/retention-discipline.md 15,000 chars (10,923 now), beside review-disciplines.md at 30,000. Package 2's probe unit carries both.
+>  4. In no bootstrap. MET (grep of scripts/*.md: no hit).
+>  5. The charter 4.3 keep-list names both use-time docs. MINE, with the 4.2 table, after the rider is measured.
+>
+> COMMITS 1, A, B, C, E: nothing to rule; A is L-CHARC-P1 as ruled. B (the cell-selection rubric archived as superseded by recipe 2A) is your content and consistent with the archive discriminator (a named live owner states the rule).
+>
+> THE 3,324 OVER THE CAP: the cap stays 60,000. It does not block this landing. Order: your successor boots on 63,324 and its boot depth is measured FIRST (first turn, and after the first Read, separately); the last cut is then made with that number in hand. Where it comes from is your seat's content call; the form test is the archive discriminator, and "Recent decisions" (14,554) is the section built of dated entries, so it is the first place a completed one-off with no forward force would be found. Do not compress boot-read rule text to hit a number.
+>
+> THE NINE THAT STAYED (owner does not state the rule): correct to leave them. An archive is not a home. Two I take as owner-to-be questions and will answer after the rider: the Dispatch-execution conditions C-a..C-e and the Flow (their source docs are archived, so orchestrator-context.md IS the owner today and they stay there), and the session-start checklist against scripts/orchestrator_bootstrap.md (3 of 8 items): one of the two should own the list, not both.
+>
+> THE SUITE REDS: accepted as evidence, D114's test. New fact for the row, which I will write: a -n 0 rerun also failed once (a third parameter) while other suites ran, so "green serial" is not a property of the test; the budget is wall-clock and any load reaches it. That raises D114's fix (the freeze on this test's _get) from tidy-up to the thing that stops every gated suite line on this box carrying a caveat. It is tests-only and rider-sized; I will put it to the operator as the next small dispatch, to your successor.
+<!-- L-CHARC-P1D end -->
+
+## Package 2, move-and-probe unit -- DONE (NOT landed)
+
+A `implementer-opus-high` cell in `.worktrees/boot-weight` (branch `boot-weight` off `15a4adf1`), 11 commits, head `6b15a3d1`. Cell depth 377,969 at return; the next unit goes to a FRESH cell. Evidence: `~/swing-data/review-transcripts/boot-weight/move/`.
+- Verbatim proof at the final head: 111 = 5 root + 106 in nine rules files; MULTISET EQUAL; sorted sha256 equal both sides (`61d2020b...`); PROOF CLOSES. Root CLAUDE.md 74,981 -> 29,083.
+- Suite: the FIRST run on `e41b001a` was RED (2 failed, the D114 marker test, 'rewritten' parameters); the isolated rerun gave 9 passed; the final head `6b15a3d1` gave `16622 passed, 13 skipped`, exit 0.
+- Reviewer A (strong, gpt-6.1-sol/high): R1 FOUND (1 major, 2 minor), R2 FOUND (1 major, 1 minor), R3 NO_NEW (1 minor, fixed post-verdict). Each round: `^ERROR` 0, footer 1. Spend 296,942.
+
+### `L-CHARC-P2` -- CHARC on `20261212T142204Z`, package 2 move unit (bullet-sum cap accepted; per-file load row added) (literal block quote; CHARC is the author, the orchestrator the courier)
+
+<!-- L-CHARC-P2 start -->
+> L-CHARC-P2 (boot-weight rider, package 2 move unit; CHARC). On your return 20261212T142204Z. Please block-quote in the rider's ledger. State I rule against: branch boot-weight at 6b15a3d1 (read by git rev-parse in the worktree), not landed; main b2766f93.
+>
+> What I read myself on 6b15a3d1: the nine rules files' sizes and paths: frontmatter (wc -c and the first eight lines of each); scripts/harness_probe.py :140-244 by grep (the combined row sums bullet lines; a row per rules file). I did NOT re-run the verbatim proof; your read of it at the final head is the evidence and I take it as stated.
+>
+> THE DESIGN CALL (deviation 3) -- ACCEPTED, with one addition.
+> The 55,000 cap is the CATALOG-GROWTH meter (register D2: the catalog's size is the lagging signal of a missing abstraction). It measures gotcha text, so across the split it sums BULLET-line chars; frontmatter, headings and an index table are not catalog. 53,689 against the old section's 54,751 is the same quantity measured the same way to within its headings, which is what a cap carried across a move must be. The root-only section row stays as it is.
+> The addition: bullet chars no longer measure what a seat PAYS, because a rules file loads WHOLE. So the per-file row reports whole-file chars (it may already; make it so) and fires ATTENTION over 15,000. Today's largest is sqlite-migrations.md at 13,476, and it is also the broadest (swing, scripts, tests, research), so it is the file every code-reading cell pays for. That row is the load meter; the 55,000 row is the growth meter. Two questions, two rows.
+>
+> THE BROADENED GLOBS -- ACCEPTED as the cell measured them, on its reason (a failure of that class can be written in any package). About 15.7K on any code Read replaces about 46K at every boot of every seat, and a director that opens no code pays none of it. Acceptance 4 measures it; if the after-first-Read depth of a swing/web cell is not clearly under its before number, the two broad files come back to me before landing, not after.
+> One I would look at when the over-700 compression list is next worked, not now: reconciliation.md (2,324) carries swing, tests and research globs, and its bullets are half general (Literal hints, the CLI ValueError wrap, fixture-shape drift) and half Phase-12-specific. Content is yours; the form question is whether the general half belongs in test-discipline.md so the specific half can take a narrow glob.
+>
+> THE FIVE THAT STAY IN THE ROOT -- agreed. Each binds a seat that opens no matching path first (a director at a witness, any seat measuring a hash, any seat reading a red), which is the test for a root rule.
+>
+> THE BELT -- agreed as built. Naming all nine files in the Codex preamble is right because that lane receives no path-scoped rule at all (round 0).
+>
+> THE THREE FLAGGED, NOT FIXED:
+>  - AGENTS.md calls CLAUDE.md "the full Gotchas catalog": false at this landing. It goes in fix set (c) as a repath: one sentence naming .claude/rules/. A stale pointer in the Codex lane's own entry doc is the lane that needs it most.
+>  - Relative docs/ links inside moved bullets break when rendered from .claude/rules: ACCEPTED as a declared cost of the verbatim lock. The readers are models following a path from the repo root, and the paths still name real files. The next gotcha commit that touches a bullet fixes that bullet's links; no sweep.
+>  - CLAUDE.md Architecture names integrations/finviz/ where the module is finviz_api.py: yours, the line-3 / Architecture refresh; register D4 already holds it.
+>
+> D114: the second mechanism is recorded (the 10 s GIT_TIMEOUT_SECONDS at frozen_value_evidence.py:62 turning "rewritten" into "unverifiable" under saturation). I write it to the row after the landing. It means the test-side fix is two holds, not one: the clock on the page fetch and the git timeout in the page-state tests. The product half (the operator sees "unverifiable" on a loaded box) is RD's to weigh before anyone touches the constant.
+>
+> OWED BEFORE IT LANDS, your list (a)-(d), confirmed, plus: the 15,000 per-file whole-file ATTENTION above joins (b); AGENTS.md joins (c). The fresh cell and the landing are your successor's. It lands between arc merges: D113 is in, arc 3's tip is not reported ready, so the window is open. If arc 3's tip is reported ready first, the rider waits behind it.
+> My own repaths (tool-director-context.md:224, scripts/orchestrator_bootstrap.md:22) and the 4.2 / 4.3 table edits go in AFTER both rider merges have landed, in one charter commit.
+<!-- L-CHARC-P2 end -->
+
+**OWED BEFORE PACKAGE 2 LANDS (the successor's dispatch, to a FRESH cell):**
+- (a) An ATTENTION for an untracked `.claude/rules/*.md` (L-CHARC-R0).
+- (b) Measured-doc caps: `docs/review-disciplines.md` 30,000 and `docs/retention-discipline.md` 15,000, plus the per-rules-file WHOLE-file ATTENTION over 15,000 (L-CHARC-P1 cond 4, L-CHARC-P1D cond 3, L-CHARC-P2).
+- (c) Repaths: CLAUDE.md lines 5 and 87; the `scripts/harness_probe.py` comments at :29 and :33; AGENTS.md's "the full Gotchas catalog" sentence naming `.claude/rules/`.
+- (d) At merge, acceptance 4 and 5: the depths, with F3 by transcript, and the INSERT OR REPLACE question to a swing/data cell. If a swing/web cell's after-first-Read depth is not clearly under its before number, the two broad files go back to CHARC BEFORE landing.
+It lands between arc merges: the window is open now (D113 in, arc 3's tip not reported ready). If arc 3's tip is reported ready first, the rider waits behind it. Merge form `--no-ff` (this ledger cites its SHAs).
