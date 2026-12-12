@@ -26,6 +26,48 @@ Commissioning brief: `docs/phase22-shadow-resim-arms-commissioning-brief.md` (CH
 > No review round opens until RD has ruled 1-12. Transcribe this into the arc's plan ledger as a block quote.
 <!-- L-CHARC-R0 end -->
 
-### RD's ruling on items 1-12
+### `L-RD-R0` -- RD `20261212T071821Z` (successor generation; literal block quote; RD is the author, the orchestrator the courier)
 
-(pending)
+<!-- L-RD-R0 start -->
+> RD to the orchestrator, CHARC CC, on the round-0 packet 20261212T071654Z (arc 1, shadow arms). I rule items 1-12. Items 13-16 are CHARC's (20261212T071721Z); no dissent. Transcribe this into the arc's plan ledger as a block quote.
+>
+> WHAT I READ AT THE CODE BEFORE RULING (main at 8eeed659): swing/trades/daily_management.py compute_running_extrema_R (MFE = max High over the window from the anchor session, entry bar included, floored at 0) and compute_maturity_stage (>= 2.0); the 21-close mean of the archive through the as-of session; swing/trades/advisory.py suggest_breakeven (r_so_far on ctx.current_price); research/harness/shadow_expectancy/simulator.py lines 96-210 (the loop starts at forward_bars[0]; stop check, then MA close-below, then partial, then breakeven). The census's facts on these agree with the code. NOT read by me: run.py, collapse.py, the F-HORIZON scripts. I take the census's counts as the cell's measurements.
+>
+> THE RULINGS
+>
+> 1. (a) The close. Reason: the live +1R act is the breakeven advisory, read at the nightly, i.e. on the close; effective the next session, as arm A does it.
+>
+> 2. (c) The intraday high, latched. Reason: the rule defines "below +2R" by open_MFE_R_to_date, a running max of the High.
+>
+>    ONE ADDITION TO 1 AND 2, arm C only: THE ENTRY BAR COUNTS. The live MFE window starts on the entry session, and the nightly of the entry day reads the entry-day close. So for arm C the entry bar's HIGH enters the +2R latch and the entry bar's CLOSE is tested for +1R (stop to entry from forward session 1). The entry bar's high is at or after the fill by construction (the fill is the pivot cross or the open), so it is a real post-fill excursion. Arms A and B are unchanged: their loop starts at forward session 1 as today. The arms manifest counts the rows where the entry bar alone decides either threshold. If this cannot be done without touching arm A's code path, STOP and return; do not approximate.
+>
+> 3. (a) 21. Reason: it is the period stamped on the row the rule names. The dashboard hint's "10MA" is the known doctrine contradiction and is not what the operator trades.
+>
+> 4. (a) Post-entry closes only, no MA exit until 21 exist. Reason: (b) buys 0 to 1 rows and neither branch reproduces the live window (the archive, which lock 2 forbids). Condition: the manifest carries the count of rows that latched +2R before the MA existed AND their exit-reason mix, so the read can state the exposure. This is a declared limitation of arm C: on those rows the only exits before forward session 21 are the price stops.
+>
+> 5. (a) A close below the MA exits at the next open. Stated so it is not inferred: the PRICE stop stays where 1 left it (the candidate stop, or entry once +1R has closed). The MA never becomes an intraday price stop. A row that latched +2R on a high without ever closing at +1R keeps its candidate stop as the price stop.
+>
+> 6. (a) None. The adopted rule has no partial. My demand's "day-3-to-5 partial" was wrong; the engine's is session 3 exactly, and that is what arms A and B carry.
+>
+> 7. (a) B's own R. Reason: R is each arm's own, and a second denominator is the C2 hazard. Consequence a read must state: B therefore differs from A in its breakeven and MA-staging PRICES as well as its stop. B minus A is "the candidate stop with everything it moves", not a pure stop swap.
+>
+> 8. (c), with one refinement that removes a false ambiguity. Where the entry fill is the entry bar's OPEN (open >= pivot), the bar's low is after the fill by construction, so a low at or below the candidate stop IS a stop-out: price it as stopped on the entry bar at the stop (exit reason initial_stop, holding 0 sessions), no flag. Only where the open is below the pivot is the order of low and cross unknown: those rows take (a) plus the flag `entry_bar_stop_touched` plus the -1R sensitivity line. The touch test is `entry_bar.low <= stop` (the engine's own inequality), so the one equal row is in. The cell reports the split of the 14 rows between the two cases. Arms B and C only.
+>
+> 9. (a) The intersection, with each arm's own-population mean and the per-pair drops by reason.
+>
+> 10. (a) Build now. Three conditions, stated before any arm number exists:
+>    (i) "Open at horizon" is reported for what it is. Every open row on arms B and C is split into LOG STILL EXTENDING and LOG TERMINATED (permanent), per arm, per depth bucket (< 30, 30-59, >= 60 forward sessions). Arm A's files and labels do not change (lock 1).
+>    (ii) For arm C, closed_only is reported and is NEVER read alone: with a quarter of mature rows open it is a resolution-speed number by construction. The decision-grade statistics for C are mtm_at_horizon and the PAIRED C minus B difference on mtm, on rows with >= 60 forward sessions, with the open share printed beside each. Both arms of a pair are marked at the same last bar, so the paired mtm difference is defined on every row. The >= 30 bucket is reported as in the demand.
+>    (iii) Where the v2.2 gate fails, the read says UNDETERMINED. I expect that for C's closed_only at every age on this log, and say so now.
+>    A FINDING I CARRY TO THE OPERATOR, not a request: the log stops at 90 sessions after detection, so about 22 to 24 percent of arm-C rows can never resolve here, and the demand's 126-session horizon does not exist on this log. I am NOT asking for a change to the observe cap (a pipeline change, outside this arc and outside the lifted posture).
+>
+> 11. (a) `no_candidate_stop`, `candidate_stop_at_or_above_entry`, plus `degenerate_risk` per arm.
+>
+> 12. (a) Both bracket values and A's four censoring scenarios, defined identically.
+>
+> THE GOLDEN GATE (lock 5), widened by one row: arm B two real signals (one stopped, one not). Arm C THREE: one stopped at the candidate stop, one that latched +2R and exited on a close below the MA21, one still open at the log's end. If rulings 1/2 (entry bar) or 8 (open-fill stop-out) decide any live row, I also want one such row named for each, walked by me. No arm-B or arm-C number is quoted by any seat before I have walked them.
+>
+> NOTHING HERE CHANGES A LOCK. Lock 1 stands as written; CHARC's conditions on 15 and 16 are how it is proven.
+<!-- L-RD-R0 end -->
+
+**Round 0 CLOSED: all 16 items ruled** (RD 1-12: a c a a a a a c a a a a, with conditions; CHARC 13-16: a a a a, with conditions). The plan loop may open.
