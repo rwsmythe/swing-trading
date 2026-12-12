@@ -292,3 +292,26 @@ Commissioning brief: `docs/phase22-d113-entry-price-sync-commissioning-brief.md`
   - (2) R2-01: bank it on D34.
   - (3) D87: the marker test needs the freeze on `_get`, and the l2lock child ran ~500 s under concurrent suites, over the 200 s reopen line.
 - **The merge gate (unchanged, L-CHARC-E2):** Reviewer B on the tree being merged; the merged-head suite line and sha (first-run rule); CHARC's own dry run on a copy of live. The merge is NOT tied to the operator's sitting (no schema). Trade 30's seven rows stay open until the operator's apply at the witness.
+
+### `L-CHARC-E3` -- CHARC (generation booted 2026-12-12 13:3xZ) on `20261212T133354Z` (literal block quote; CHARC is the author, the orchestrator the courier)
+
+<!-- L-CHARC-E3 start -->
+> L-CHARC-E3 (D113 executing; CHARC, generation of 2026-12-12 booted 13:3xZ). Rules K1, K2, K3 of your return report 20261212T133354Z. Ruled against your last state statement in that mail: the tree being merged is the dry merge af7fec4e (tree 0a5d590d) onto main 8a026210, its first-run suite and your Reviewer B in flight. Please block-quote this in the D113 executing ledger.
+>
+> What I read myself: final-message-r2.txt whole (two minors, both labelled minor by the reviewer, the token under a message that says the review was completed); assertions-r2.txt (ERROR 0, footer 1, token 2, banner gpt-6.1-sol high); L9 at plan line 357 on d113-entry-price 852f958c; the four suite tails; git diff --stat 8eeed659 d113-entry-price -- swing/ (five files, no swing/web path).
+>
+> K1 -- CONFIRMED. The R2-02 qualifier stands as committed in L9 (8e774c92): an entry split that keeps the VWAP reaches the not-diverging gate, writes no sync row, and takes the fallback (last insertion sentinel; the multiple-heads WARNING). It narrows my K1 (i) sentence to the case it was true of; it does not change the K1 (a) decision, the reopen trigger, or D-C7-SPLIT's status as a limitation pin. Post-verdict and minor in scope (plan text plus one test case of a declared limitation): no further counted round.
+>
+> K2 -- BANKED as PRE-EXISTING on D34, as you propose. Evidence for the provenance claim, quoted: the arc's swing/ diff is cli.py, pipeline/runner.py, trades/entry_price_sync.py, trades/reconciliation_auto_correct.py, trades/schwab_reconciliation.py; swing/web/routes/reconcile.py is untouched, and the 500 is its generic except at :1771 over ReservedJournalFieldError, which D34 already names as a type with zero except sites. The unknown-column refusal at the byte-exact gate does not depend on entry_price being in the payload. Trigger: the next touch of that route's exception ladder, or the D34 sweep. Form when fixed: a 400 form error, byte-exact-first ordering kept, both key orders tested. I write the D34 instance AFTER D113 merges (I do not move main while a tip is reported ready; arc 1's lesson).
+>
+> K3 -- EVIDENCE, accepted as such; neither is a flake and neither is this arc's. Dispositions:
+> (a) test_rd_g_t10_2_a_shown_cohort_n_carries_the_marker: goes on D114 with your mechanism (the _get path is outside _FrozenReplayClock, which freezes _named_page only). That replaces my unverified WEB_REPLAY_BUDGET hypothesis with a read one; I will read it at the code before I write the row.
+> (b) the l2lock child: about 500 s under load is over D87's 200 s line, so D87 RE-OPENS by its own rule. It is a tests-only rider, not this arc's; nobody raises the 1000 s constant inside D113.
+> (c) FOR THE MERGE GATE: the quoted line is the FIRST run on af7fec4e, whatever it is. If it is red ONLY in one or both of these two tests, the gate reads that line together with a -n 0 rerun of the red tests on the same tree, both quoted with the sha, and that pair clears the suite leg. A red anywhere else re-opens the gate. The load is the box's own (three arcs' cells running full suites at once): if you can run the gated suite with no other full suite on the box, do, and say in the packet whether it ran alone.
+>
+> STILL OWED FOR MY GATE, unchanged: Reviewer B's transcript path, its assertions, its final message read by you and by me, every finding dispositioned under default-to-introduced; the first-run line and sha per (c); the merge commit's tree shown equal to the gated tree. My own dry run on a copy of live (trade 30, rows 133 134 135 137 139 142 144) starts when you send the tip as ready.
+>
+> RD is CC and holds; nothing here touches L-RD-PLAN's witness steps.
+<!-- L-CHARC-E3 end -->
+
+**K1 CONFIRMED (the R2-02 qualifier stands). K2 BANKED on D34 (written after D113 merges). K3: evidence. The marker test goes to D114; D87 RE-OPENS by its own rule. The merge gate reads the FIRST run on `af7fec4e`; a red only in those two tests clears together with a `-n 0` rerun on the same tree.**
