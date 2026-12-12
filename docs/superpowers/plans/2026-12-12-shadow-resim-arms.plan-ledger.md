@@ -91,3 +91,13 @@ Commissioning brief: `docs/phase22-shadow-resim-arms-commissioning-brief.md` (CH
 <!-- L-RD-R1Q end -->
 
 The hold is lifted. Next unit (same cell, depth 336,073 at the round-1 gate): fix R1-1 and R1-2, apply `L-RD-R1Q`'s condition and synthetic entry-bar fixtures, then ONE confirming round 2.
+
+## Round 2 (confirming) -- the plan loop CONVERGED
+
+| Round | Tier / banner | Verdict | Findings | `tokens used` | Cell depth at gate (orchestrator-read) |
+|---|---|---|---|---|---|
+| 2 | fast; `gpt-6-luna` / medium; `^ERROR` 0; footer 1; exit 0; code read (5 commands) | `NO_NEW_CRITICAL_MAJOR` (4947, 4952) | none | 59,155 | 358,038 |
+
+- Fix commit `c343c8cc` (plan at `c343c8cc`, 340 lines): R1-1 fixed ("11 signals"; two roster miscounts found and fixed in the same check); R1-2 fixed (nine `ValueError` cases over all seven `ExitPolicy` fields plus the h2/period coupling both ways); `L-RD-R1Q` in Task 5 (item 11 pins `entry_bar_counts` False on ARM_A/ARM_B, True on ARM_C, and `simulate`'s default policy is ARM_A; item 9 a LABELLED SYNTHETIC entry-bar fixture in the real row shape with boundary twins at exactly +2R on the entry high and exactly +1R on the entry close).
+- Orchestrator checks: `12 signals` absent; the only `swing/` paths in the plan are a citation in declared limitation 2 (`runner.py:3058-3060`, `config.py:227-228`), not an edit. Plan rounds total 115,589 tokens.
+- **Next:** plan-stage review by RD (measurement semantics, the locks) and CHARC (the form) per the brief section 5, BEFORE executing. Executing goes to a FRESH cell (this one is at 358K); the brief recommends `implementer-opus-high`.
