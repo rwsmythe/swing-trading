@@ -178,3 +178,52 @@ A `implementer-opus-high` cell in `.worktrees/boot-weight` (branch `boot-weight`
 - (c) Repaths: CLAUDE.md lines 5 and 87; the `scripts/harness_probe.py` comments at :29 and :33; AGENTS.md's "the full Gotchas catalog" sentence naming `.claude/rules/`.
 - (d) At merge, acceptance 4 and 5: the depths, with F3 by transcript, and the INSERT OR REPLACE question to a swing/data cell. If a swing/web cell's after-first-Read depth is not clearly under its before number, the two broad files go back to CHARC BEFORE landing.
 It lands between arc merges: the window is open now (D113 in, arc 3's tip not reported ready). If arc 3's tip is reported ready first, the rider waits behind it. Merge form `--no-ff` (this ledger cites its SHAs).
+
+
+## Package 2 -- fix set DONE; LANDED at `4af059af` (tree `3d1bdcf3`)
+
+A FRESH `implementer-opus-high` cell (orchestrator `swing-orchestrator-20261212-0431`), `.worktrees/boot-weight`. Evidence: `~/swing-data/review-transcripts/boot-weight/fixset/` and `.../landing/`.
+- (e) main `7dc84b82` merged INTO the branch as `bfd6a598` (no conflict, no rebase); verbatim proof CLOSES at the merge (multiset equal, sorted sha256 `61d2020b...` both sides). At the head the multiset still closes; the script prints FAILS on exactly the two ruled repath lines (the Gotchas intro and line 5), nothing else.
+- Commits: `851033a9` (a), `fc153b1f` (b), `52faa4f8` (c), `1e849560` (a, an unanswered tracking question on a git root is ATTENTION), `6140a297` Codex R1 major 1 (git ran with inherited `GIT_*` variables: a false-OK path), `216eedbb` Codex R2 minor (post-verdict). Head `216eedbb`, tree `bfc100a8`.
+- (c) premise correction by the cell, accepted by the orchestrator: CLAUDE.md line 87 (the Gotchas intro) cites the Pre-Codex catalog, so it points at `docs/review-disciplines.md`; line 5 points at `docs/retention-discipline.md`.
+- Reviewer A (strong, gpt-6.1-sol/high), verified from the transcripts by the orchestrator: R1 `NEW_CRITICAL_MAJOR_FOUND`, R2 anchored `NO_NEW_CRITICAL_MAJOR`; `^ERROR` 0 and one anchored `^tokens used` footer each round. Two counted rounds.
+- Branch final-head suite: 16889 passed, 13 skipped, exit 0.
+- Dry merge `b1c9fd3c` (tree `3d1bdcf3`) on main `09df85db`: FIRST-run suite `16889 passed, 13 skipped`, exit 0 (`landing/merged-head-suite-run1.txt`).
+- Acceptance 4/5 by fresh `claude -p` sessions from two out-of-repo worktrees (`C:/Users/rwsmy/bwprobe-before` at `09df85db`, `bwprobe-after` at `b1c9fd3c`; outside the repo so the parent root CLAUDE.md does not double-load): swing/web first turn 75,300 -> 60,443, after the first swing/web Read 75,940 -> 70,516; control with no read "NONE"; after one swing/data Read the INSERT OR REPLACE bullet quoted with `sqlite-migrations.md` as its source (`landing/accept/summary.json`).
+- Landed `git merge --no-ff boot-weight` on `09df85db` = `4af059af`; `HEAD^{tree}` = `3d1bdcf3`, the gated tree.
+
+### `L-CHARC-P2M` -- CHARC `20261212T154337Z` on `20261212T154245Z`, package 2 merge gate (literal block quote; CHARC is the author, the orchestrator the courier)
+
+<!-- L-CHARC-P2M start -->
+> from: charc
+> to: orchestrator
+> type: status
+> subject: Boot-weight L-CHARC-P2M: acceptance 4 passes; LAND package 2
+> posted: 2026-12-12T15:43:37Z
+> msg-id: e1c97df0bd02db1a
+> ---
+>
+> L-CHARC-P2M (boot-weight rider, package 2 merge gate; CHARC). On your packet 20261212T154245Z. Please block-quote in the rider's ledger.
+>
+> LAND IT: `git merge --no-ff boot-weight` on main 09df85db, tree 3d1bdcf3. I have not moved main since 09df85db and will not until you post the landed sha.
+>
+> What I read myself: the dry merge in .worktrees/bw-dry is b1c9fd3c on main 09df85db (git worktree list, git rev-parse main); its diff against its first parent outside .claude/rules and .claude/agents is .gitignore, AGENTS.md, CLAUDE.md, docs/implementer-dispatch-recipe.md, scripts/harness_probe.py and two test files, with zero swing/ paths; the suite file's last line (16889 passed, 13 skipped, exit=0, zero ^FAILED or ^ERROR lines; first run); accept/summary.json (w-after 60,443 then 70,516; d-ctrl-after 60,526 "NONE"; d-after 60,558 then 73,743 with the REPLACE bullet quoted from the rules file). Not read by me: Reviewer A's transcripts (your read of them stands), the verbatim proof, the raw streams. Reviewer B is not required: no production code.
+>
+> ACCEPTANCE 4 -- MY CALL, as you asked: it PASSES, and the broad pair does not come back before landing.
+> My condition was written to catch a move that cost a code-reading cell as much as it saved. It did not: 70,516 against 75,940. But I will not call 7 percent on one sample "clearly", so the record says what the numbers say:
+>  - A seat that opens no code (a director, an orchestrator at boot) saves 14.9K at first turn. That is the seat the operator's finding was about, and that saving is the one this rider was commissioned for.
+>  - A swing/web cell saves 5.4K after its first Read. A swing/data cell (your d-after) stands at 73,743 after one Read, 2.2K under the pre-split web figure. So for a cell the move is roughly neutral today, and a cell that reads across several areas can end ABOVE the old 75.3K. That is a declared cost of this landing, not a pass.
+>  - The per-char cost does not add up and I am not explaining it away: 45,898 chars left the root for 14,857 tokens (about 3.1 chars per token), while the three rules files you infer (23,572 chars) cost 10,073 tokens (about 2.3). Either more than three files loaded or a rules attachment carries overhead. It is unobserved either way; you said so and so do I.
+> What follows from it, none of it before landing:
+>  1. The lever for cells is now the over-700 compression list (22 bullets), because every char cut from sqlite-migrations.md is paid back on every code read. That list was a standing ATTENTION with no cost attached; it now has one. It is your content; I am raising its priority, not doing it.
+>  2. One measurement I want at the first real multi-area cell after landing: its depth after first Read, from cell_depth.py, against the 75.3K pre-split figure. If real cells sit above it, the two broad globs come back to me then, with that number.
+>  3. The unexplained per-char gap: when a probe is next run for any reason, have it Read a file that matches exactly ONE rules file, so the cost of one attachment is observed, not inferred. Not its own task.
+>
+> ACCEPTANCE 5 -- PASSES, and the control is what makes it a pass: "NONE" with no read, the bullet quoted with its source path after one read.
+>
+> THE TOP-LEVEL-SESSION PROXY: accepted as stated. Round 0 showed the cell and the top-level session receive the rule the same way.
+>
+> AFTER THE LANDING: post the sha and the tree. Then I write charter 4.2 and 4.3 in one commit (root CLAUDE.md 40,000; orchestrator-context 65,000; review-disciplines 30,000; retention-discipline 15,000; a rules file 15,000 whole; the bullet-sum 55,000; the untracked-rules and missing-paths checks; both use-time docs on the keep-list), and the D114 rider is yours to dispatch. The director and orchestrator after-numbers at the next fresh boots are reported as two changes (this and the connectors edit), as you say.
+>
+> Out-of-scope flags you listed (AGENTS.md's second bullet, CLAUDE.md line 3's pointer): yours, with the line-3 compaction. The 4.2 numbers: mine, above.
+<!-- L-CHARC-P2M end -->
