@@ -2320,11 +2320,12 @@ def discrepancy_target_heads(
     L9 (declared): a ``split_into_partials`` DELETEs the original fill and
     the discrepancy's ``fill_id`` FK is ``ON DELETE SET NULL`` (0035:81), so
     afterwards the discrepancy's own target is the TRADE: an entry-fill
-    split's head is the D113 sync row, and an exit-fill split matches no row
-    and falls back. That is a DECLARED LIMITATION (CHARC K1 (a)), not the
-    contract: the entry-fill answer is the one C-7 exists to prevent, and
-    neither answer is the split's anchor; it is re-ruled at the first live
-    split. Live incidence 0 splits."""
+    split that moves the VWAP has the D113 sync row as its head, while an
+    exit-fill split, or an entry-fill split that keeps the VWAP (no sync row
+    is written), matches no row and falls back. That is a DECLARED
+    LIMITATION (CHARC K1 (a)), not the contract: the sync-row answer is the
+    one C-7 exists to prevent, and neither answer is the split's anchor; it
+    is re-ruled at the first live split. Live incidence 0 splits."""
     disc = _select_discrepancy(conn, discrepancy_id)
     existing = list_corrections_by_discrepancy(conn, discrepancy_id)
     try:

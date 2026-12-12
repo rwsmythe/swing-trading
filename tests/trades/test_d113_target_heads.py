@@ -128,19 +128,22 @@ def test_d_c7_fallback_a_target_matching_no_row_keeps_todays_answer(
 
 
 def _split_world(conn: sqlite3.Connection, action: str):
-    """A split discrepancy on an ENTRY fill (T7 adds a sync row, last) or on
-    an EXIT fill (no sync row; its last row is an insertion sentinel)."""
+    """A split discrepancy on an ENTRY fill that moves the VWAP (T7 adds a
+    sync row, last), on an ENTRY fill that keeps the VWAP (the sync's
+    not-diverging gate: no sync row; R2-02), or on an EXIT fill (no sync row;
+    its last row is an insertion sentinel)."""
     from swing.trades.reconciliation_auto_correct import (
         apply_tier2_resolution,
         stamp_pending_ambiguity,
     )
 
-    if action == "entry":
+    if action in ("entry", "entry-vwap-kept"):
         _trade_id, fill_id = seed_trade30(conn, ticker="SPE")
         did, _run = pending_on_fill(
             conn, ticker="SPE", fill_id=fill_id, order_price=T30_BROKER,
             kind="multi_partial_vs_consolidated")
-        payload = _SPLIT
+        payload = _SPLIT if action == "entry" else [
+            {**part, "price": 240.47} for part in _SPLIT]
     else:
         _trade_id, fids = seed_trade(
             conn, ticker="SPX", entry_price=240.47,
@@ -173,7 +176,7 @@ def _split_world(conn: sqlite3.Connection, action: str):
     return did, res.correction_id, payload
 
 
-@pytest.mark.parametrize("action", ["entry", "exit"])
+@pytest.mark.parametrize("action", ["entry", "entry-vwap-kept", "exit"])
 def test_d_c7_split_pins_declared_limitation_l9_not_the_contract(
     conn: sqlite3.Connection, action: str,
 ) -> None:
@@ -185,11 +188,13 @@ def test_d_c7_split_pins_declared_limitation_l9_not_the_contract(
     the split DELETEs the original fill and the discrepancy's ``fill_id`` FK
     is ``ON DELETE SET NULL`` (0035:81), so afterwards the discrepancy's OWN
     target -- the one CHARC's C-7 (A) selects by -- resolves to the TRADE.
-    On an ENTRY-fill split the selector and the replay therefore name the
-    D113 sync row, which is the answer C-7 exists to prevent on every other
-    path; on an EXIT-fill split (no sync row) nothing matches and they fall
-    back to the last insertion sentinel. Neither is the split's anchor. This
-    pins today's answers so the re-ruling at the first live split reds it."""
+    On an ENTRY-fill split that moves the VWAP the selector and the replay
+    therefore name the D113 sync row, which is the answer C-7 exists to
+    prevent on every other path; an entry-fill split that keeps the VWAP
+    writes no sync row (the not-diverging gate; R2-02) and, like an EXIT-fill
+    split, matches nothing and falls back to the last insertion sentinel.
+    Neither answer is the split's anchor. This pins today's answers so the
+    re-ruling at the first live split reds it."""
     from swing.trades.reconciliation_auto_correct import apply_tier2_resolution
 
     did, anchor, payload = _split_world(conn, action)
@@ -197,13 +202,15 @@ def test_d_c7_split_pins_declared_limitation_l9_not_the_contract(
         "SELECT fill_id FROM reconciliation_discrepancies "
         "WHERE discrepancy_id = ?", (did,)).fetchone()[0] is None
     existing = corrections_of(conn, did)
+    synced = action == "entry"
+    assert [c.affected_table == "trades" and c.field_name == "entry_price"
+            for c in existing].count(True) == (1 if synced else 0)
     last = existing[-1]
     assert last.correction_id != anchor
     assert (last.affected_table, last.field_name) == (
-        ("trades", "entry_price") if action == "entry"
-        else ("fills", "__insert__"))
+        ("trades", "entry_price") if synced else ("fills", "__insert__"))
     heads = _heads(conn, did)
-    expected = (last.correction_id, action == "exit")
+    expected = (last.correction_id, not synced)
     assert (heads.head.correction_id, heads.fell_back) == expected
     replay = apply_tier2_resolution(
         conn, discrepancy_id=did, choice_code="split_into_partials",
