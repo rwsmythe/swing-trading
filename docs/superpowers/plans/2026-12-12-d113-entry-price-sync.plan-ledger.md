@@ -214,3 +214,26 @@ Commissioning brief: `docs/phase22-d113-entry-price-sync-commissioning-brief.md`
 <!-- L-CHARC-E1 end -->
 
 **Q1 CONFIRMED, no change.** Q2 goes to CHARC's register (owner CHARC; the D34 class), NOT this arc's. **Finding Q2 evidence:** unit 1 saved no pre-fix CLI-T3 output. The unit-2 cell is asked to write a minimal reproduction to `~/swing-data/review-transcripts/d113/exec/q2-tier3-integrityerror.txt`; this ledger names the path when it exists.
+
+## Executing unit 2 -- T7-T11 DONE; Reviewer A round 1 FINDINGS-FOUND
+
+- Fresh cell `implementer-opus-max`, depth at the gate **666,567 (PAST CAP; retired)**, orchestrator-read. Commits `3e54da14` (T7), `c7ba1173` (T7b), `eff11317` (T8), `752a9981` (docs(plan): L9 and the D-C7-SPLIT roster line, pending CHARC), `de016666` (T9), `4c4a1c2c` (T10). Worktree clean. Production paths: cli.py, pipeline/runner.py (the one predicate, 3 lines), trades/entry_price_sync.py, trades/reconciliation_auto_correct.py, trades/schwab_reconciliation.py, all in the envelope (checked).
+- 40 tests added in 5 files. D-R1-PIVOT red by restore was recorded before the checkout: `(240.47, [fills/price], 1)` vs expected `(240.7, [fills/price, trades/entry_price], 0)`. D-ROOT-RAISE equals a real failed-tier-1 control field for field. D-ROOT-LEFTOPEN gives one WARNING naming 3 rows. T7b: 2/3/3 unfiltered, 1/2/2 ruled; a one-column mutant reds the stop twin.
+- **Suite:** pass 1 gave 18 failed, all pre-existing tests moved by a ruling (16 C-1 (B), 1 RD-3 (a)/L11, 1 SF-1). They were re-baselined keeping each act's own count exact, with the sync row asserted beside it; none deleted, skipped or weakened. **Pass 2 on `4c4a1c2c`: 16706 passed, 13 skipped, exit 0.** Ruff clean.
+- **T11 artifacts** (`review-transcripts/d113/exec/`):
+  - G1 dry run on a copy of live: entry fill 61, 240.47 -> 240.7; WILL-RESOLVE 133, 134, 135, 137, 139, 142, 144, none open; risk/+1R/+2R 38.20/278.90/317.10.
+  - G2: selector 39 of 39 equal, CLI head 39 of 39 equal.
+  - Both copies deleted.
+- **Q2 evidence for CHARC's register:** `review-transcripts/d113/exec/q2-tier3-integrityerror.txt`. Reproduced on base `8eeed659` code, from `git archive`, on a temp DB: `sqlite3.IntegrityError: CHECK constraint failed` at the tier-3 flip, CLI exit 1, nothing written.
+
+| Round | Tier / banner | Verdict | Findings | `tokens used` | Cell depth at gate |
+|---|---|---|---|---|---|
+| 1 | strong (`gpt-6.1-sol` / high); `^ERROR` 0; footer 1; exit 0; 1,078,911 B | `NEW_CRITICAL_MAJOR_FOUND` (anchored 2; `NO_NEW` 0). The final message, READ, is complete, with two labelled majors. | R1-01 major (the dry run tracebacks when `_share_weighted_realized_r` returns None at rps 0: `trades.py:1225-1227`, formatted `:.4f` at `cli.py:3761-3764`); R1-02 major (`_preflight_reserved_transitions` raises for the FIRST reserved key, so `{entry_intent, entry_price}` gives a bare ReservedJournalFieldError and a web 500 at `reconcile.py:1771`). BOTH ACCEPTED, not fixed. | 265,480 | 666,567 |
+
+- Persistence note: the harness refused the cell's `findings-r1.md` ("Subagents should return findings as text"). The dispositions are in the cell's return, transcribed here. `copowers-findings-after-r1.md` in the evidence root holds the verbatim final message and the assertions.
+- **To CHARC:**
+  - (1) L9 / D-C7-SPLIT: a split deletes the fill and `fill_id` is ON DELETE SET NULL (0035:81), so an entry-fill split resolves to the sync row and an exit-fill split falls back; both equal the old `existing[-1]`; live splits are 0. Accept the measured behaviour, or rule a split clause.
+  - (2) SF-1 re-baseline: in the corrupted multi-head case, the CLI's pick moved from the highest id to the selector's head. Confirm.
+  - (3) The Q2 evidence path above.
+  - (4) PRE-EXISTING: a split's first partial reuses the deleted fill's rowid. For the register.
+- **NEXT (the successor's):** a FRESH cell. Fix R1-01 (print an undefined R with its reason, red first on both bases) and R1-02 (`_refuse_entry_price_in_payload` at the head of `_handle_multi_field_correction`, red first CLI and web in both key orders), apply CHARC's answers to (1) and (2), then round 2 at strong.
