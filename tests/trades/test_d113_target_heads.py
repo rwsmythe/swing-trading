@@ -174,20 +174,22 @@ def _split_world(conn: sqlite3.Connection, action: str):
 
 
 @pytest.mark.parametrize("action", ["entry", "exit"])
-def test_d_c7_split_the_ruled_selector_after_the_fk_null(
+def test_d_c7_split_pins_declared_limitation_l9_not_the_contract(
     conn: sqlite3.Connection, action: str,
 ) -> None:
-    """D-C7-SPLIT (L9; live incidence 0 splits) -- PREMISE CORRECTED IN
-    EXECUTING UNIT 2, pending CHARC. The plan predicted the ANCHOR. Measured:
+    """D-C7-SPLIT pins a DECLARED LIMITATION (L9), NOT the contract.
+
+    CHARC K1 (a), L-CHARC-E2: the measured behaviour is accepted as a
+    declared limitation; the split questions are re-ruled together at the
+    first live ``split_into_partials`` (live incidence 0 splits). Measured:
     the split DELETEs the original fill and the discrepancy's ``fill_id`` FK
     is ``ON DELETE SET NULL`` (0035:81), so afterwards the discrepancy's OWN
     target -- the one CHARC's C-7 (A) selects by -- resolves to the TRADE.
-    The ruled selector therefore names the D113 sync row on an ENTRY-fill
-    split (the only row on the trade) and, on an EXIT-fill split (no sync
-    row), matches nothing and falls back to today's answer, the last
-    insertion sentinel. The anchor is reachable only by a split-specific
-    rule nobody has ruled; this test pins what the ruled design does, so a
-    ruling either way reds it."""
+    On an ENTRY-fill split the selector and the replay therefore name the
+    D113 sync row, which is the answer C-7 exists to prevent on every other
+    path; on an EXIT-fill split (no sync row) nothing matches and they fall
+    back to the last insertion sentinel. Neither is the split's anchor. This
+    pins today's answers so the re-ruling at the first live split reds it."""
     from swing.trades.reconciliation_auto_correct import apply_tier2_resolution
 
     did, anchor, payload = _split_world(conn, action)
