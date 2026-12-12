@@ -43,7 +43,12 @@ def _argv(live, base, head, scratch):
             "--head-checkout", str(head), "--head-sha", "bbb2222", "--scratch", str(scratch)]
 
 
-def _patch_checkouts(monkeypatch, *, same_sha=False, outside=None):
+def _patch_checkouts(monkeypatch, *, same_sha=False, outside=None, dirty=None):
+    def fake_status(checkout):
+        if dirty is not None and Path(checkout).name == dirty:
+            return " M research/harness/shadow_expectancy/simulator.py\n"
+        return ""
+
     def fake_rev(checkout, rev):
         if same_sha:
             return "f" * 40
@@ -56,6 +61,7 @@ def _patch_checkouts(monkeypatch, *, same_sha=False, outside=None):
         return str(sim), str(Path(checkout) / "swing" / "__init__.py")
     monkeypatch.setattr(lp, "_git_rev", fake_rev)
     monkeypatch.setattr(lp, "_child_paths", fake_paths)
+    monkeypatch.setattr(lp, "_git_status", fake_status)
 
 
 def _patch_runs(monkeypatch, *, differ=False):
@@ -171,3 +177,62 @@ def test_run_deletes_only_the_snapshot(tmp_path, monkeypatch, capsys):
     assert f"deleted snapshot: {scratch / lp.SNAPSHOT_NAME}" in out
     assert not fnmatch.fnmatch(lp.SNAPSHOT_NAME, "swing-pre-*.db")
     assert sorted(p.name for p in scratch.iterdir()) == ["base", "head", "head-arms"]
+
+
+@pytest.mark.parametrize("dirty", ["co-base", "co-head"])
+def test_dirty_checkout_is_refused(tmp_path, monkeypatch, capsys, dirty):
+    """R1-2: HEAD and the import paths do not bind the EXECUTED source; an uncommitted edit would
+    run under the quoted sha. Either checkout with a non-empty `git status --porcelain
+    --untracked-files=all` is refused before any snapshot is taken."""
+    base, head = _checkouts(tmp_path)
+    _patch_checkouts(monkeypatch, dirty=dirty)
+    _patch_runs(monkeypatch)
+    scratch = tmp_path / "s"
+    assert lp.main(_argv(_live_db(tmp_path / "live.db"), base, head, scratch)) == 2
+    out = capsys.readouterr().out
+    assert "not clean" in out and "simulator.py" in out
+    assert not (scratch / lp.SNAPSHOT_NAME).exists()
+
+
+def test_git_status_argv_and_clean_line_quoted(tmp_path, monkeypatch, capsys):
+    """The real _git_status asks git for exactly the porcelain form named in R1-2 (ignored files
+    excluded); a clean run quotes the result per side."""
+    seen = []
+
+    class _R:
+        returncode, stdout, stderr = 0, "", ""
+
+    def fake_run(cmd, **kw):
+        seen.append(cmd)
+        return _R()
+    monkeypatch.setattr(lp.subprocess, "run", fake_run)
+    assert lp._git_status(tmp_path) == ""
+    assert seen == [["git", "-C", str(tmp_path), "status", "--porcelain",
+                     "--untracked-files=all"]]
+    monkeypatch.undo()
+    base, head = _checkouts(tmp_path)
+    _patch_checkouts(monkeypatch)
+    _patch_runs(monkeypatch)
+    assert lp.main(_argv(_live_db(tmp_path / "live.db"), base, head, tmp_path / "s")) == 0
+    out = capsys.readouterr().out
+    assert out.count("status=clean (git status --porcelain --untracked-files=all: empty)") == 2
+
+
+def test_snapshot_failure_removes_its_partial_file(tmp_path, monkeypatch, capsys):
+    """R1-3: a failure inside the backup leaves no partial snapshot and returns the refusal code
+    (2), not an escaping sqlite3 error."""
+    base, head = _checkouts(tmp_path)
+    _patch_checkouts(monkeypatch)
+    _patch_runs(monkeypatch)
+
+    def failing_backup(src, dst):
+        dst.execute("CREATE TABLE partial (x)")      # the destination file now exists
+        dst.commit()
+        raise sqlite3.OperationalError("injected backup failure")
+    monkeypatch.setattr(lp, "_backup_into", failing_backup)
+    scratch = tmp_path / "s"
+    assert lp.main(_argv(_live_db(tmp_path / "live.db"), base, head, scratch)) == 2
+    out = capsys.readouterr().out
+    assert "injected backup failure" in out and "REFUSED" in out
+    assert not (scratch / lp.SNAPSHOT_NAME).exists()
+    assert not [p for p in scratch.iterdir() if p.name.startswith(lp.SNAPSHOT_NAME)]

@@ -85,16 +85,35 @@ def _git_rev(checkout, rev: str) -> str:
     return r.stdout.strip()
 
 
+def _git_status(checkout) -> str:
+    """`git status --porcelain --untracked-files=all` (ignored files excluded): the empty string
+    iff the working tree is exactly the committed tree (Codex R1-2)."""
+    r = subprocess.run(["git", "-C", str(checkout), "status", "--porcelain",
+                        "--untracked-files=all"],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode != 0:
+        raise ProofError(f"git status failed in {checkout}: {r.stderr.strip()}")
+    return r.stdout
+
+
 def _prove_checkout(side: str, checkout, expected_sha: str) -> dict:
     head = _git_rev(checkout, "HEAD")
     want = _git_rev(checkout, expected_sha)
     if head != want:
         raise ProofError(f"{side}: checkout HEAD {head} is not the expected sha {want}")
+    # HEAD names a commit, not the files that run: an uncommitted edit would run under the quoted
+    # sha. The executed source is bound to the commit only when the working tree is clean.
+    dirty = _git_status(checkout)
+    if dirty.strip():
+        raise ProofError(f"{side}: checkout {checkout} is not clean "
+                         f"(git status --porcelain --untracked-files=all): "
+                         f"{dirty.rstrip()!r}")
     simulator, swing_pkg = _child_paths(checkout)
     for p in (simulator, swing_pkg):
         if not _inside(p, checkout):
             raise ProofError(f"{side}: {p} resolves outside its checkout {checkout}")
-    return {"sha": head, "simulator": simulator, "swing": swing_pkg}
+    return {"sha": head, "simulator": simulator, "swing": swing_pkg,
+            "status": "clean (git status --porcelain --untracked-files=all: empty)"}
 
 
 def _take_snapshot(live_db, scratch: Path) -> Path:
@@ -103,17 +122,26 @@ def _take_snapshot(live_db, scratch: Path) -> Path:
     snap = scratch / SNAPSHOT_NAME
     if snap.exists():
         raise ProofError(f"{snap} already exists (not created by this run; remove it first)")
-    src = sqlite3.connect(Path(live_db).resolve().as_uri() + "?mode=ro", uri=True)
     try:
-        dst = sqlite3.connect(snap)
+        src = sqlite3.connect(Path(live_db).resolve().as_uri() + "?mode=ro", uri=True)
         try:
-            src.backup(dst)
-            dst.execute("PRAGMA journal_mode=DELETE")
+            dst = sqlite3.connect(snap)   # from here on the file is this run's (R1-3)
+            try:
+                _backup_into(src, dst)
+                dst.execute("PRAGMA journal_mode=DELETE")
+            finally:
+                dst.close()
         finally:
-            dst.close()
-    finally:
-        src.close()
+            src.close()
+    except sqlite3.Error as exc:
+        for suffix in ("", "-journal", "-wal", "-shm"):
+            Path(str(snap) + suffix).unlink(missing_ok=True)   # only this run's own files
+        raise ProofError(f"snapshot failed ({exc}); the partial {snap} was removed") from exc
     return snap
+
+
+def _backup_into(src: sqlite3.Connection, dst: sqlite3.Connection) -> None:
+    src.backup(dst)
 
 
 def _run_side(checkout, snapshot: Path, out_root: Path, *, arms: bool = False) -> Path:
@@ -191,6 +219,7 @@ def main(argv=None) -> int:
             _say(f"{side}: sha={pr['sha']}")
             _say(f"  simulator={pr['simulator']}")
             _say(f"  swing={pr['swing']}")
+            _say(f"  status={pr['status']}")
         if proofs["base"]["sha"] == proofs["head"]["sha"]:
             raise ProofError("base and head are the same sha")
         if Path(proofs["base"]["simulator"]).resolve() == Path(
