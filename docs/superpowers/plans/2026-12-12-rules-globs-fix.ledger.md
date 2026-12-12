@@ -60,11 +60,18 @@ RD's boot `dc8bcd11` carries the same five between its records 1 and 2. So the r
 
 ## Dispatch record
 
-- Worktree `.worktrees/rules-globs`, branch `rules-globs`, base = the commit that lands this ledger on main (recorded below at dispatch).
+- Worktree `.worktrees/rules-globs`, branch `rules-globs`, base `dc65b189` (this ledger's first commit on main), verified in the branch's own recipe copy.
 - Cell: `implementer-sonnet-high` (CHARC's pick, the executing default; effort high; no per-unit escalation).
 - Rules the dispatch depends on, verified in the base's own `docs/implementer-dispatch-recipe.md`: section 0 (rules files Read before the first edit), section 2 (TDD; full fast suite before Reviewer A), section 3 (Reviewer A `strong`, five assertions, per-round preservation, return at every round gate), the 2026-12-11 unit-boundary return rule.
 - Units: (0) census, no Codex, return; (1) TDD fix + pre-review suite, return; (2) Reviewer A to convergence, return per round; (3) acceptance measurement. Reviewer B not required (CHARC).
 
-## Round 0 -- census
+## Round 0 -- census DONE (no Codex, nothing written)
 
-(pending)
+Cell `implementer-sonnet-high` (`e5d207a306e2af93`), depth 149,724 at return (`cell_depth.py --live 1`, orchestrator-read), build 2.1.346. Worktree clean at `dc65b189`. Evidence: `~/swing-data/review-transcripts/rules-globs/round0/` (`per_glob_summary.txt`, `non_py_matches_per_glob.txt`, `non_py_union_per_rules_file.txt`, `matcher_disagreements.txt`, `census.py`, `report.py`, `nodematch.js`; each output headed by its command). Orchestrator QA on disk: files present; carriers re-grepped from the frontmatter (`"scripts/**"`: sqlite-migrations, test-discipline; `"research/**"`: market-data, reconciliation, research-parity, sqlite-migrations; `"research/harness/**"`: patterns, web-htmx).
+
+- **Method.** `git ls-files -z` at `dc65b189` (3,229 files) through all 77 distinct globs. Primary matcher: a gitignore/globstar regex. It agrees exactly with `PurePosixPath.full_match` (3.14) and with minimatch/picomatch at `dot:true`; at `dot:false` four dotfiles drop, none of them a doc.
+- **CHARC's premise HOLDS and the manifest is larger.** All three role bootstraps (`scripts/*_bootstrap*.md`) match sqlite-migrations + test-discipline. `scripts/**` also matches 4 `.ps1` files and a vendored `htmx.min.js`. No bullet in either file is about PowerShell, so no `.ps1` glob is warranted. `research/**` matches 130 non-.py files (51 `.md`); `research/harness/**` matches 31 (3 `.md`). An RD study `.md` Read pays four rules files today; a `research/harness/*/README.md` Read pays six.
+- **docs/ is clean:** 0 of 975 tracked docs files match any glob. `swing/**` matches 0 `.md`. `tests/**` matches 3 fixture `.md` files, none a boot read.
+- **Narrowing drops no protection** (bullets read in full: sqlite-migrations, test-discipline, research-parity, reconciliation, market-data; the rest grepped). The one judgment call is research-parity #24-#26: a parity claim written in a study `.md` would no longer auto-load them. They still load on any harness `.py` Read.
+- **Acceptance procedure finding.** The cell's own Reads of worktree files attached MAIN's `.claude/rules/`, because the session root decides it. The "with fix" arm must therefore run with the fixed tree as its project root. This joins the predecessor's lesson that a probe inside `.worktrees/` also double-loads main's root CLAUDE.md, so both arms run from out-of-repo worktrees.
+- **Forks routed to CHARC as one packet** (below, F1-F4).
