@@ -301,3 +301,28 @@ The hold is lifted. Next unit (same cell, depth 336,073 at the round-1 gate): fi
   - Fix R2-1 (refuse if the snapshot or any sidecar pre-exists; an ownership flag set only after the destination connect succeeds; unlink only when owned; a preservation test) and R2-2 (resolve both to absolute paths at the top of main, with a test).
   - R2-1 is a residual of the loop's own fix, so the recipe's remedy applies: a DEDICATED UNCOUNTED SELF-SWEEP of lock1_proof's cleanup and path handling first. Then the suite, a fresh lock1_proof, and round 3, the third and last default counted round.
   - A FOURTH counted round would need the orchestrator's written authorization naming the task-bearing finding.
+
+## Round-3 unit (R2 fixes + uncounted self-sweep) DONE; Reviewer A round 3 FINDINGS-FOUND
+
+- Fresh cell `implementer-opus-high`, dispatched by the successor generation. Its depth at the round-3 gate was **237,711** (orchestrator-read, `cell_depth --agent`). Commits:
+  - `af616a57` R2-1 (with SS-1, SS-2, SS-7)
+  - `61fe1bb4` SS-3
+  - `6ca00512` SS-4
+  - `f81977d1` R2-2 (SS-5)
+  - `800202bb` SS-6
+  - `a8c094b8` docstring.
+  12 new tests in `tests/research/shadow_expectancy/test_lock1_proof.py`.
+- **Self-sweep SS-1..SS-14** (uncounted; no round number). Method: a whole-file READ of `lock1_proof.py` at base and again over the changed regions; greps only bounded the read. Fixed: SS-1..SS-6. Covered: SS-7. Accepted: SS-9 (TOCTOU; one seat runs the tool by hand on a scratch it names) and SS-11. No change: SS-12..SS-14. **Flagged, not fixed:** SS-8 (the success teardown leaves sidecars, while the failure path deletes owned ones) and SS-10 (an uncaught exception exits 1, the same code as DIFFER; no `RESULT:` line is printed). The full table is in the cell's return, and the cell's adjudication is in `exec-r3/copowers-findings.md`.
+- Checked on disk by the orchestrator:
+  - head `a8c094b8`; porcelain 0; `swing/` paths 0.
+  - Suite at `a8c094b8`: `16692 passed, 13 skipped ... (0:12:22)`, exit=0 (`exec-r3/fast-suite.txt`, head in `suite-head.txt`).
+  - **lock1_proof at `a8c094b8`: `RESULT: ALL EQUAL`** (`lock1-r3/transcript.txt:24`). Both checkouts clean. Digests equal to lock1-r2. Arm-A 1599/1599 and per_session 2085/2085.
+  - **Golden-gate diff vs round 1: 0 lines** (`exec-r3/golden-gate-diff.txt`). No RD re-walk is owed.
+- Flagged by the cell: plan text "the only path it deletes is the snapshot" (plan lines 19, 94, 325) has been stale since R1-3.
+
+| Round | Tier / banner | Verdict | Findings | `tokens used` | Cell depth at gate |
+|---|---|---|---|---|---|
+| 3 | strong (`gpt-6.1-sol` / high); `^ERROR` 0 (two timestamp-prefixed `codex_models_manager` refresh timeouts, not anchored, not the review); footer 1; exit 0; 1,360,624 B | `NEW_CRITICAL_MAJOR_FOUND` (anchored 2; `NO_NEW` 0). The final message (`exec-r3/final-r3.txt`), READ by the cell, is complete and agrees with the token. | R3-1 major, a RESIDUAL of the self-sweep's own SS-6 fix. `_run_side` (`lock1_proof.py:173`) does `out_root.mkdir(parents=True, exist_ok=True)`, so a pre-existing link or junction at `<scratch>/base`, `head` or `head-arms` into a checkout lets the child write a run dir INTO that checkout. SS-6 compares the scratch ROOT only. The fault writes but never deletes, and it is reachable only through an entry pre-planted inside the runner's own scratch. Mechanism confirmed by the orchestrator's read of `:171-185`. NOT fixed. | 370,242 | 237,711 |
+
+- Executing Codex spend: **1,133,878** (R1 407,279 + R2 356,357 + R3 370,242).
+- **Three counted rounds are spent. No fourth counted round is authorized.** R3-1's disposition goes to CHARC as the one ruler (`20261212T` packet, see the next section).
