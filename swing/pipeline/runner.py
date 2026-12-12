@@ -4189,7 +4189,8 @@ def _step_export(*, cfg, lease: Lease, eval_run_id: int, action_session,
         reconciliation_tier1_recent_count = int(conn.execute(
             "SELECT COUNT(*) FROM reconciliation_corrections "
             "WHERE correction_action = 'auto_applied' "
-            "AND applied_at >= ?",
+            "AND applied_at >= ? "
+            "AND NOT (affected_table = 'trades' AND field_name = 'entry_price')",
             (cutoff_iso,),
         ).fetchone()[0])
         # Phase 12.5 #1 T-1.11 — multi-leg tier-1 auto-redirect counter.

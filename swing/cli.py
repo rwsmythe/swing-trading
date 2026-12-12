@@ -3730,6 +3730,168 @@ def journal_correct_entry_date_cmd(
     click.echo(f"  {result.follow_up_command}")
 
 
+def _fmt_basis(value: float) -> str:
+    """A price at >= 2 dp, never rounding away a digit it carries (13.0 ->
+    13.00, 12.305 -> 12.305). Display only; nothing compares on it."""
+    two = f"{value:.2f}"
+    return two if float(two) == value else repr(value)
+
+
+def _fmt_realized_r(value: float | None, undefined_reason: str | None) -> str:
+    """A realized R at 4 dp, or -- where the formula returned ``None`` --
+    ``undefined (<reason>)`` (R1-01): never a traceback, never a number the
+    formula did not produce."""
+    if value is None:
+        return f"undefined ({undefined_reason})"
+    return f"{value:.4f}"
+
+
+def _echo_entry_price_sync_view(view, anchor_id: int | None) -> None:
+    """The D113 dry run (ASCII only: cp1252 stdout)."""
+    from swing.trades.entry import ascii_safe
+
+    def line(text: str) -> None:
+        click.echo(ascii_safe(text))
+
+    line(f"DRY RUN -- nothing written. trade {view.trade_id} ({view.ticker}, "
+         f"state={view.state}, voided={'yes' if view.voided else 'no'})")
+    for fill_id, qty, price in view.entry_fills:
+        line(f"  entry fill {fill_id}: {qty!r} @ {price!r}")
+    line(f"  entry-fill VWAP: {view.vwap!r}")
+    line(f"  stored rule: {view.stored_rule}; stored value: {view.stored!r}")
+    line(f"  entry_price {view.pre!r} -> {view.stored!r}")
+    line(f"  A-5 difference: {view.diff_before!r} before -> "
+         f"{view.diff_after!r} after (tolerance {view.tolerance!r})")
+    line(f"  risk/share: {view.risk_old:.2f} -> {view.risk_new:.2f}")
+    line(f"  +1R: {view.plus1r_old:.2f} -> {view.plus1r_new:.2f}")
+    line(f"  +2R: {view.plus2r_old:.2f} -> {view.plus2r_new:.2f}")
+    if view.has_exit_fills:
+        old = "typed" if view.prior_sync_head is None else "prior"
+        line(f"  realized R ({old} basis {_fmt_basis(view.pre)}): "
+             + _fmt_realized_r(view.realized_R_old,
+                               view.realized_R_old_undefined_reason))
+        line(f"  realized R (position basis {_fmt_basis(view.stored)}): "
+             + _fmt_realized_r(view.realized_R_new,
+                               view.realized_R_new_undefined_reason))
+        line(f"  cohort label: hypothesis_label={view.hypothesis_label} "
+             f"entry_intent={view.entry_intent}")
+    line("  review_log rows that would be superseded: "
+         + (", ".join(str(i) for i in view.review_log_ids) or "none"))
+    line("  prior sync head that would be superseded: "
+         + ("none" if view.prior_sync_head is None
+            else str(view.prior_sync_head)))
+    line(f"  {view.seam_text}")
+    line("  WILL-RESOLVE: "
+         + (", ".join(str(i) for i in view.will_resolve) or "none"))
+    for row in view.stays_open:
+        line(f"  STAYS-OPEN {row.discrepancy_id}: {row.reason}; close it "
+             f"with: {row.resolve_command}")
+    line(f"  candidates (newest first): {list(view.candidate_anchor_ids)}")
+    if view.apply_command is not None:
+        line(f"  apply with: {view.apply_command}")
+    else:
+        line("  no apply command: no open divergence row on this trade is "
+             "answered by this write; the next reconciliation run produces "
+             "one: swing schwab fetch --orders, or the nightly pipeline")
+    if anchor_id is not None:
+        line(f"  anchor {anchor_id}: an open divergence row this write "
+             "answers")
+
+
+@journal_group.command("sync-entry-price")
+@click.argument("trade_id", type=int)
+@click.option(
+    "--discrepancy-id", "discrepancy_id", type=int, default=None,
+    help=(
+        "The open fills-vs-trades divergence row of this trade that the "
+        "write answers; the correction row cites it. Required to apply; "
+        "optional with --dry-run (validated when given). The dry run prints "
+        "the candidates and the exact apply command."
+    ),
+)
+@click.option(
+    "--reason", "reason", default=None,
+    help="Why (required to apply; recorded on the correction row).",
+)
+@click.option(
+    "--dry-run", "dry_run", is_flag=True, default=False,
+    help="Print exactly what would change; write nothing.",
+)
+@click.pass_context
+def journal_sync_entry_price_cmd(ctx, trade_id, discrepancy_id, reason,
+                                 dry_run):
+    """Set trades.entry_price to the trade's entry-fill VWAP (D113).
+
+    RD's ruling (2026-12-12): trades.entry_price is the POSITION's entry
+    price, the entry-fill VWAP. One audited write: the column, an
+    append-only reconciliation_corrections row (pre-image = the old price),
+    the fills-vs-trades divergence rows that the write answers resolved
+    (only those), and a trade_events row. Refuses, naming its reason: no
+    such trade; a voided trade; no entry fill; a non-finite VWAP; nothing to
+    do (and then names the open rows and the command that closes each); an
+    anchor that is not an open divergence row this write answers.
+    """
+    from swing.config_overrides import apply_overrides
+    from swing.data.db import connect
+    from swing.trades.entry import ascii_safe
+    from swing.trades.entry_price_sync import (
+        EntryPriceSyncRefused,
+        _check_anchor,
+        compute_entry_price_sync_view,
+        sync_entry_price,
+    )
+    from swing.trades.reconciliation_auto_correct import (
+        CallerHeldTransactionError,
+    )
+
+    cfg = apply_overrides(ctx.obj["config"])
+    conn = connect(cfg.paths.db_path)
+    durable = False
+    pending_refusal: click.ClickException | None = None
+    try:
+        if dry_run:
+            try:
+                view = compute_entry_price_sync_view(conn, trade_id=trade_id)
+                if discrepancy_id is not None:
+                    _check_anchor(conn, view, discrepancy_id)
+            except EntryPriceSyncRefused as exc:
+                raise click.ClickException(ascii_safe(str(exc))) from exc
+            _echo_entry_price_sync_view(view, discrepancy_id)
+            return
+        try:
+            result = sync_entry_price(
+                conn, trade_id=trade_id, discrepancy_id=discrepancy_id,
+                reason=reason or "",
+            )
+        except (EntryPriceSyncRefused, CallerHeldTransactionError) as exc:
+            raise click.ClickException(ascii_safe(str(exc))) from exc
+        durable = True
+    except click.ClickException as exc:
+        pending_refusal = exc
+        raise
+    finally:
+        _close_after_writes(conn, durable=durable,
+                            pending_refusal=pending_refusal)
+
+    def line(text: str) -> None:
+        click.echo(ascii_safe(text))
+
+    line(f"correction {result.correction_id} applied: trade "
+         f"{result.trade_id} entry_price {result.pre!r} -> "
+         f"{result.stored!r} (stored rule {result.stored_rule})")
+    line("  prior sync head superseded: "
+         + ("none" if result.prior_sync_head is None
+            else str(result.prior_sync_head)))
+    line("  resolved divergence rows: "
+         + (", ".join(str(i) for i in result.answered_ids) or "none"))
+    for row in result.left_open:
+        line(f"  STAYS-OPEN {row.discrepancy_id}: {row.reason}; close it "
+             f"with: {row.resolve_command}")
+    line("  review_log rows superseded: "
+         + (", ".join(str(i) for i in result.review_log_ids) or "none"))
+    line(f"  {result.seam_text}")
+
+
 # The display order for the three cohort keys. Spelled once so the dry-run
 # table and the apply summary cannot drift apart, and taken from the model's
 # own manifest so it cannot drift from what a correction may touch.
@@ -5688,7 +5850,9 @@ def discrepancy_override_correction_cmd(
         MultiRowCorrectionOverrideError,
         ReservedJournalFieldError,
         ValidatorRejectedError,
+        _is_entry_price_sync_row,
         apply_tier3_override,
+        discrepancy_target_heads,
     )
     from swing.trades.risk_policy import (
         NO_ACTIVE_POLICY_REFUSAL,
@@ -5745,35 +5909,64 @@ def discrepancy_override_correction_cmd(
         # tiebreaker; matches the most-recent-row heuristic the service
         # layer would attempt on insert) and surface a clear advisory to
         # the operator so they can audit the corrupt state independently.
-        sibling_rows = list_corrections_by_discrepancy(
-            conn, target.discrepancy_id,
-        )
-        chain_heads = [
-            r for r in sibling_rows
-            if r.superseded_by_correction_id is None
-        ]
+        #
+        # D113 SF-1 (C-7): a discrepancy's rows need not all target ITS row
+        # -- an entry-fill correction leaves the fill row AND the D113 sync
+        # row (which targets the trade), a split leaves its anchor and N
+        # insertion sentinels -- so several unsuperseded siblings are NOT a
+        # corrupted chain. The head is chosen by the ONE selector the
+        # idempotent replay uses, among the heads matching the discrepancy's
+        # own target; only a target matching no row keeps today's
+        # all-siblings computation below, unchanged (C-7 (iii)).
+        target_heads = discrepancy_target_heads(conn, target.discrepancy_id)
         chain_head_id: int | None = None
-        if len(chain_heads) > 1:
-            # Sort by correction_id DESC + pick the highest.
-            chain_heads.sort(
-                key=lambda r: r.correction_id, reverse=True,
+        if not target_heads.fell_back:
+            assert target_heads.head is not None  # matching is non-empty
+            chain_head_id = target_heads.head.correction_id
+            if len(target_heads.matching) > 1:
+                head_ids = [r.correction_id for r in target_heads.matching]
+                click.echo(
+                    f"WARNING: discrepancy {target.discrepancy_id} has "
+                    f"MULTIPLE chain heads on its own target "
+                    f"(correction_ids={head_ids}); this indicates "
+                    f"corrupted audit-chain state (expected exactly one "
+                    f"unsuperseded row per target). Picking the last in "
+                    f"applied order ({chain_head_id}) as the chain head; "
+                    f"audit the corrupt state via `swing journal "
+                    f"discrepancy show {target.discrepancy_id}` before "
+                    f"proceeding with the override.",
+                    err=True,
+                )
+        else:
+            # The fallback: today's all-siblings computation, unchanged.
+            sibling_rows = list_corrections_by_discrepancy(
+                conn, target.discrepancy_id,
             )
-            chain_head_id = chain_heads[0].correction_id
-            head_ids = [r.correction_id for r in chain_heads]
-            click.echo(
-                f"WARNING: discrepancy {target.discrepancy_id} has "
-                f"MULTIPLE chain heads (correction_ids={head_ids}); "
-                f"this indicates corrupted audit-chain state (expected "
-                f"exactly one row with superseded_by_correction_id "
-                f"IS NULL). Picking the highest correction_id "
-                f"({chain_head_id}) as the deterministic chain head; "
-                f"audit the corrupt state via `swing journal "
-                f"discrepancy show {target.discrepancy_id}` before "
-                f"proceeding with the override.",
-                err=True,
-            )
-        elif len(chain_heads) == 1:
-            chain_head_id = chain_heads[0].correction_id
+            chain_heads = [
+                r for r in sibling_rows
+                if r.superseded_by_correction_id is None
+            ]
+            if len(chain_heads) > 1:
+                # Sort by correction_id DESC + pick the highest.
+                chain_heads.sort(
+                    key=lambda r: r.correction_id, reverse=True,
+                )
+                chain_head_id = chain_heads[0].correction_id
+                head_ids = [r.correction_id for r in chain_heads]
+                click.echo(
+                    f"WARNING: discrepancy {target.discrepancy_id} has "
+                    f"MULTIPLE chain heads (correction_ids={head_ids}); "
+                    f"this indicates corrupted audit-chain state (expected "
+                    f"exactly one row with superseded_by_correction_id "
+                    f"IS NULL). Picking the highest correction_id "
+                    f"({chain_head_id}) as the deterministic chain head; "
+                    f"audit the corrupt state via `swing journal "
+                    f"discrepancy show {target.discrepancy_id}` before "
+                    f"proceeding with the override.",
+                    err=True,
+                )
+            elif len(chain_heads) == 1:
+                chain_head_id = chain_heads[0].correction_id
 
         if not force:
             click.echo(
@@ -5785,7 +5978,16 @@ def discrepancy_override_correction_cmd(
                 f"schwab_said={target.source_canonical_value_json}"
             )
             click.echo(f"proposed override: {parsed_truth!r}")
-            if chain_head_id == target.correction_id:
+            if _is_entry_price_sync_row(target):
+                # D113 (T6, L18): the service refuses a sync-row target
+                # whatever the payload; the chain-head line would mislead.
+                click.echo(
+                    f"correction {target.correction_id} is a D113 "
+                    "entry_price sync row: trades.entry_price is derived "
+                    "and cannot be overridden; correct the entry FILL's "
+                    "correction instead (the sync follows)."
+                )
+            elif chain_head_id == target.correction_id:
                 click.echo(
                     f"this correction (id={target.correction_id}) IS "
                     "the current chain head."

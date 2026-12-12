@@ -239,13 +239,21 @@ def test_pivot_loop_auto_redirect_recipe_present_dispatches_apply_tier2_resoluti
 
     # Counter incremented.
     assert counters["tier1_multi_leg_auto_redirected_count"] == 1
-    # 3 correction rows (1 delete anchor + 2 partial inserts).
+    # 3 FILL correction rows (1 delete anchor + 2 partial inserts).
     n = conn.execute(
         "SELECT COUNT(*) FROM reconciliation_corrections "
-        "WHERE discrepancy_id = ?",
+        "WHERE discrepancy_id = ? AND affected_table = 'fills'",
         (seed["discrepancy_id"],),
     ).fetchone()[0]
     assert n == 3
+    # D113 C-1 (B): the split of this ENTRY fill is followed by ONE D113
+    # sync row (trades / entry_price, the auto shape) beside the N+1 rows.
+    assert conn.execute(
+        "SELECT applied_by, correction_action, correction_choice "
+        "FROM reconciliation_corrections WHERE discrepancy_id = ? "
+        "AND affected_table = 'trades' AND field_name = 'entry_price'",
+        (seed["discrepancy_id"],),
+    ).fetchall() == [("auto", "auto_applied", None)]
     # Parent disc carries the auto resolved_by.
     drow = conn.execute(
         "SELECT resolution, resolved_by FROM reconciliation_discrepancies "
@@ -598,10 +606,19 @@ def test_pivot_loop_auto_redirect_writes_n_plus_1_correction_rows_all_hybrid_sha
 
     rcs = conn.execute(
         "SELECT applied_by, correction_action FROM reconciliation_corrections "
-        "WHERE discrepancy_id = ? ORDER BY correction_id ASC",
+        "WHERE discrepancy_id = ? AND affected_table = 'fills' "
+        "ORDER BY correction_id ASC",
         (seed["discrepancy_id"],),
     ).fetchall()
     assert len(rcs) == 4  # 1 anchor (delete) + 3 inserts
+    # D113 C-1 (B): the split of this ENTRY fill is followed by ONE D113
+    # sync row (trades / entry_price, the auto shape) beside the N+1 rows.
+    assert conn.execute(
+        "SELECT applied_by, correction_action, correction_choice "
+        "FROM reconciliation_corrections WHERE discrepancy_id = ? "
+        "AND affected_table = 'trades' AND field_name = 'entry_price'",
+        (seed["discrepancy_id"],),
+    ).fetchall() == [("auto", "auto_applied", None)]
     for applied_by, correction_action in rcs:
         assert applied_by == "auto"
         assert correction_action == "auto_applied"
@@ -814,13 +831,21 @@ def test_pivot_loop_n_eq_1_multi_leg_reroute_e2e(
     # Multi-leg auto-redirect counter == 1; tier-2 pending stays 0.
     assert counters["tier1_multi_leg_auto_redirected_count"] == 1
     assert counters.get("tier2_pending_count", 0) == 0
-    # N+1 correction rows.
+    # N+1 FILL correction rows.
     n = conn.execute(
         "SELECT COUNT(*) FROM reconciliation_corrections "
-        "WHERE discrepancy_id = ?",
+        "WHERE discrepancy_id = ? AND affected_table = 'fills'",
         (seed["discrepancy_id"],),
     ).fetchone()[0]
     assert n == 3  # 1 anchor (delete) + 2 inserts
+    # D113 C-1 (B): the split of this ENTRY fill is followed by ONE D113
+    # sync row (trades / entry_price, the auto shape) beside the N+1 rows.
+    assert conn.execute(
+        "SELECT applied_by, correction_action, correction_choice "
+        "FROM reconciliation_corrections WHERE discrepancy_id = ? "
+        "AND affected_table = 'trades' AND field_name = 'entry_price'",
+        (seed["discrepancy_id"],),
+    ).fetchall() == [("auto", "auto_applied", None)]
     # Parent disc in operator_resolved_ambiguity with auto resolved_by.
     drow = conn.execute(
         "SELECT resolution, resolved_by, ambiguity_kind "
