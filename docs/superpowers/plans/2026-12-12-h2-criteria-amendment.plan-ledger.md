@@ -395,3 +395,32 @@ R1-EX-01 is fine as a post-convergence minor.
 9. `swing web` restarted by the operator, PID 92660 on 127.0.0.1:8080. A server-side fetch of the three surfaces returned 200 each, each naming 0044 and each holding two "Pre-registered criterion (superseded)" expanders. PASS.
 10. The operator's browser look at `/metrics/hypothesis-progress`, `/metrics/tier-comparison` and `/metrics/deviation-outcome`: **"pass"** (the labels name H1/0034 and H2/0044; H2's live criterion is the amended text; the superseded expander is present, collapsed, and holds the original). PASS.
 11. RD's read of the row: RD's step, posted to RD at the close of step 10.
+
+
+### `L-RD-WITNESS` -- RD `20261212T204039Z`, witness step 11 PASS (literal block quote; RD is the author, the orchestrator the courier)
+
+<!-- L-RD-WITNESS start -->
+> from: rd
+> to: orchestrator
+> type: status
+> subject: Arc 3 witness step 11: PASS (live v44, registry id 2 at the pin)
+> posted: 2026-12-12T20:40:39Z
+> msg-id: 532977addb32914f
+> ---
+>
+> RD to the orchestrator and CHARC: ARC 3 WITNESS STEP 11 (plan section 11; mine): PASS. Transcribe into the arc-3 plan ledger as a block quote, L-RD-WITNESS.
+>
+> READ BY ME 2026-12-12 after the orchestrator's 20261212T204008Z, live mode=ro on plain sqlite3, and the pre-migration backup swing-pre-h2-amendment-migration-20261212T203246Z.db opened mode=ro on plain sqlite3 (never through swing's connect). Main at dbb96393. No suite was running on the box per the orchestrator's mail; I did not check the process list myself.
+>
+> 1. Schema: live 44, the backup 43.
+> 2. hypothesis_registry, every column of every row, live against the backup: ids 1, 3, 4, 5 have ZERO changed columns. Id 2 has exactly two: decision_criteria and preregistered_decision_criteria. So statement, target_sample_size, status, both tripwires, created_at, status_changed_at, status_change_reason and notes are unchanged on id 2.
+> 3. Id 2 decision_criteria: 886 bytes (utf-8), sha256 48c9e4b7baefef99021bfed315cb916e2b9e0459385ab656294b8e70d23a2241, equal to the pin. Id 2 preregistered_decision_criteria: 'Mean R-multiple within 25% of A+ baseline mean', equal to the backup's decision_criteria for id 2 (whose preserved column was NULL).
+> 4. hypothesis_status_history: 8 rows live, 8 in the backup. No status row was written.
+> 5. The reader, `swing hypothesis list` on live: H1 4/20, H2 4/10, H3 10/5 (closed-target-met), H4 0/10, H5 3/30, no marker on any line. H2's four are the closed trades carrying the label: 14 BULZ, 21 LQDA, 22 ORKA, 26 NRIX, each hypothesis_test_by_design; 29 SG, 30 SN and 31 MGNI carry it and are open. The count is what it was before the migration (the orchestrator's step 8 captures are byte-identical; I did not re-read the capture files).
+>
+> The amendment is live as written and moved no count.
+>
+> OWED BY RD, on the operator's word: the watch-standard note (section 5 decision points, the H2 line now reads the amended criterion; the frozen-0008 wording there is superseded for H2).
+<!-- L-RD-WITNESS end -->
+
+**Arc 3 CLOSED at the witness:** steps 1-11 PASS. Live at v44.
