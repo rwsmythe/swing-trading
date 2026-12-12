@@ -127,6 +127,18 @@ def seed_trade30(conn: sqlite3.Connection, *, ticker: str = "SN",
     return trade_id, fill_ids[0]
 
 
+def sell_order(ticker: str, *, price: float, quantity: float,
+               order_id: str = "ORD-d113-sell",
+               time: str = T30_LEG_TIME) -> SchwabOrder:
+    """One FILLED SELL order whose single execution leg carries ``price``."""
+    return SchwabOrder(
+        status="FILLED", price=price, quantity=quantity,
+        instrument_symbol=ticker, order_id=order_id, instruction="SELL",
+        executions=[leg(price=price, quantity=quantity, time=time)],
+        enter_time=time,
+    )
+
+
 def run_recon(conn: sqlite3.Connection, *, orders: list[Any] | None = None,
               environment: str | None = None,
               period_start: str = T30_ENTRY_DATE,
@@ -157,6 +169,69 @@ def a5_rows(conn: sqlite3.Connection, *, trade_id: int | None = None,
         sql += " AND run_id = ?"
         params.append(run_id)
     return conn.execute(sql + " ORDER BY discrepancy_id", params).fetchall()
+
+
+def fresh_a5_count(conn: sqlite3.Connection, trade_id: int) -> int:
+    """A FRESH reconciliation run (no Schwab orders: only the A-5 emitter's
+    verdict is read) -> the number of A-5 rows it emits for the trade."""
+    run = run_recon(conn)
+    return len(a5_rows(conn, trade_id=trade_id, run_id=run.run_id))
+
+
+def sandbox_mismatch(conn: sqlite3.Connection, *, ticker: str, fill_id: int,
+                     order_price: float,
+                     quantity: float = T30_QTY) -> tuple[int, int]:
+    """The real emitter's ``entry_price_mismatch`` ON the entry fill, left
+    ``unresolved``: a SANDBOX run, where the tier-1 inner short-circuits
+    before any write. Returns ``(discrepancy_id, run_id)``."""
+    run = run_recon(conn, orders=[
+        buy_order(ticker, price=order_price, quantity=quantity)],
+        environment="sandbox")
+    rows = conn.execute(
+        "SELECT discrepancy_id FROM reconciliation_discrepancies "
+        "WHERE run_id = ? AND fill_id = ? "
+        "AND discrepancy_type = 'entry_price_mismatch' "
+        "AND resolution = 'unresolved'", (run.run_id, fill_id),
+    ).fetchall()
+    assert len(rows) == 1, rows
+    return int(rows[0][0]), int(run.run_id)
+
+
+def pending_on_fill(conn: sqlite3.Connection, *, ticker: str, fill_id: int,
+                    order_price: float, kind: str) -> tuple[int, int]:
+    """A PENDING discrepancy on the entry fill: ``sandbox_mismatch`` stamped
+    ``pending_ambiguity_resolution`` by the production stamper. Returns
+    ``(discrepancy_id, run_id)``."""
+    from swing.trades.reconciliation_auto_correct import (
+        stamp_pending_ambiguity,
+    )
+    did, run_id = sandbox_mismatch(conn, ticker=ticker, fill_id=fill_id,
+                                   order_price=order_price)
+    stamp_pending_ambiguity(
+        conn, discrepancy_id=did, ambiguity_kind=kind,
+        resolution_reason="D113 fixture: pending on the entry fill",
+    )
+    return did, run_id
+
+
+def corrections_of(conn: sqlite3.Connection, discrepancy_id: int) -> list:
+    """The discrepancy's correction rows, in insertion order."""
+    from swing.data.repos.reconciliation_corrections import (
+        list_corrections_by_discrepancy,
+    )
+    return list_corrections_by_discrepancy(conn, discrepancy_id)
+
+
+def mark_rows(conn: sqlite3.Connection, trade_id: int | None = None) -> list:
+    """Rows carrying THE IDENTITY MARK (``trades`` / ``entry_price``)."""
+    sql = ("SELECT correction_id FROM reconciliation_corrections "
+           "WHERE affected_table = 'trades' AND field_name = 'entry_price'")
+    params: list[Any] = []
+    if trade_id is not None:
+        sql += " AND affected_row_id = ?"
+        params.append(trade_id)
+    return [int(r[0]) for r in conn.execute(
+        sql + " ORDER BY correction_id", params).fetchall()]
 
 
 def void_trade(conn: sqlite3.Connection, trade_id: int) -> None:

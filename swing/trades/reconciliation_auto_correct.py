@@ -1689,6 +1689,21 @@ def _apply_tier1_correction_inner(
             applied_value=target_value,
         )
 
+    # D113 R1 (C-1 (B)): a tier-1 on an ENTRY fill moves the entry-fill VWAP,
+    # so trades.entry_price follows it inside this same savepoint/transaction.
+    if (
+        affected_table == _AFFECTED_TABLE_FILLS
+        and _is_entry_fill(conn, affected_row_id)
+    ):
+        _sync_entry_price_after_entry_fill_write(
+            conn,
+            trade_id=_get_fill_trade_id(conn, affected_row_id),
+            discrepancy_id=discrepancy_id,
+            run_id=disc.run_id,
+            applied_by="auto",
+            act_correction_id=correction_id,
+        )
+
     return CorrectionResult(
         correction_id=correction_id,
         affected_table=affected_table,
@@ -2102,6 +2117,22 @@ def _apply_tier3_override_inner(
             field_name=field_name,
             pre_value=pre_values_for_event.get(field_name),
             applied_value=operator_truth_value.get(field_name),
+        )
+
+    # D113 R2 (C-1 (B); C-1 (iv) as clarified by L-CHARC-R1): the sync row is
+    # written inside the tier-3 act's transaction and cites the tier-3
+    # TARGET's discrepancy and run; its act is the tier-3 row.
+    if (
+        target.affected_table == _AFFECTED_TABLE_FILLS
+        and _is_entry_fill(conn, target.affected_row_id)
+    ):
+        _sync_entry_price_after_entry_fill_write(
+            conn,
+            trade_id=_get_fill_trade_id(conn, target.affected_row_id),
+            discrepancy_id=target.discrepancy_id,
+            run_id=target.reconciliation_run_id,
+            applied_by="operator",
+            act_correction_id=new_correction_id,
         )
 
     return CorrectionResult(
@@ -2536,6 +2567,58 @@ def _emit_trade_events_correction(
     )
 
 
+def _is_entry_fill(conn: sqlite3.Connection, fill_id: int) -> bool:
+    """D113 C-1 (B) fire condition, decided AFTER the act's write by reading
+    ``fills.action`` (the generic path cannot change an entry fill's
+    ``action``, it is reserved). A deleted fill reads False."""
+    row = conn.execute(
+        "SELECT action FROM fills WHERE fill_id = ?", (fill_id,),
+    ).fetchone()
+    return row is not None and row[0] == "entry"
+
+
+def _sync_entry_price_after_entry_fill_write(
+    conn: sqlite3.Connection,
+    *,
+    trade_id: int,
+    discrepancy_id: int,
+    run_id: int,
+    applied_by: str,
+    act_correction_id: int,
+) -> None:
+    """D113 C-1 (B) -- THE ROOT. Every corrector path that writes an ENTRY
+    fill calls this once, inside its own transaction or savepoint, after its
+    own correction row, discrepancy flip and ``trade_events`` row exist, and
+    before it returns. It runs the ONE operation in ROOT mode, citing the
+    act's OWN discrepancy and run and naming the act's correction row (C-1
+    (iv); R1-01).
+
+    It catches NOTHING (L-CHARC-PLAN condition 1): a raise leaves the
+    handler, and the caller's existing rollback undoes the act's own fill
+    correction together with every partial write of the sync, so there is
+    never a corrected fill without its sync. A gate (voided, no entry fill,
+    non-finite, not diverging) is a no-op inside the inner, never a refusal.
+
+    The inner is imported HERE, at call time: ``schwab_reconciliation``
+    imports this module at its top, so ``entry_price_sync`` (which reads the
+    A-5 helpers from ``schwab_reconciliation``) is reached lazily."""
+    from swing.trades.entry_price_sync import _sync_entry_price_inner
+
+    _sync_entry_price_inner(
+        conn,
+        trade_id=trade_id,
+        discrepancy_id=discrepancy_id,
+        run_id=run_id,
+        applied_by=applied_by,
+        act_correction_id=act_correction_id,
+        correction_reason=(
+            f"D113 sync after correction {act_correction_id} of an entry "
+            f"fill on trade {trade_id} (discrepancy {discrepancy_id})"
+        ),
+        mode="root",
+    )
+
+
 # ===========================================================================
 # Tier-2 handler registry — spec §6.2.1 LOCKED.
 # ===========================================================================
@@ -2959,6 +3042,20 @@ def _handle_single_field_correction(
             applied_value=target_value,
         )
 
+    # D113 R3 (C-1 (B)): the single-field tier-2 write on an ENTRY fill.
+    if (
+        affected_table == _AFFECTED_TABLE_FILLS
+        and _is_entry_fill(conn, affected_row_id)
+    ):
+        _sync_entry_price_after_entry_fill_write(
+            conn,
+            trade_id=_get_fill_trade_id(conn, affected_row_id),
+            discrepancy_id=disc.discrepancy_id,
+            run_id=disc.run_id,
+            applied_by=effective_applied_by,
+            act_correction_id=correction_id,
+        )
+
     return CorrectionResult(
         correction_id=correction_id,
         affected_table=affected_table,
@@ -3097,6 +3194,20 @@ def _handle_multi_field_correction(
             field_name=canonical_field,
             pre_value=pre_values.get(canonical_field),
             applied_value=correction_target.get(canonical_field),
+        )
+
+    # D113 R4 (C-1 (B)): the multi-field tier-2 write on an ENTRY fill.
+    if (
+        affected_table == _AFFECTED_TABLE_FILLS
+        and _is_entry_fill(conn, affected_row_id)
+    ):
+        _sync_entry_price_after_entry_fill_write(
+            conn,
+            trade_id=_get_fill_trade_id(conn, affected_row_id),
+            discrepancy_id=disc.discrepancy_id,
+            run_id=disc.run_id,
+            applied_by=effective_applied_by,
+            act_correction_id=correction_id,
         )
 
     return CorrectionResult(
@@ -3450,6 +3561,20 @@ def _handle_split_into_partials(
         resolution_reason=operator_reason,
         resolved_by=effective_resolved_by,
     )
+
+    # D113 R5 (C-1 (B); R1-01): splitting an ENTRY fill replaces it with N
+    # entry fills whose VWAP is the new basis. The split's act IS the anchor
+    # (the row this call returns); the N sub rows are its members. Under the
+    # multi-leg auto-redirect `effective_applied_by` is 'auto'.
+    if original_action == "entry":
+        _sync_entry_price_after_entry_fill_write(
+            conn,
+            trade_id=trade_id,
+            discrepancy_id=disc.discrepancy_id,
+            run_id=disc.run_id,
+            applied_by=effective_applied_by,
+            act_correction_id=anchor_id,
+        )
 
     return CorrectionResult(
         correction_id=anchor_id,
