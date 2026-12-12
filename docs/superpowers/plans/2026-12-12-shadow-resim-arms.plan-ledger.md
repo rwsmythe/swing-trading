@@ -346,3 +346,21 @@ The hold is lifted. Next unit (same cell, depth 336,073 at the round-1 gate): fi
 <!-- L-CHARC-E1 end -->
 
 **K1 (a): R3-1 is ACCEPTED AS A LIMITATION, AND HARDENED. No fourth counted round. K2: SS-8 and SS-10 are DECLARED LIMITATIONS in the plan's limitation list and in lock1_proof.py's module docstring, with the reading rule (the proof is the line RESULT: ALL EQUAL). K3: the plan text is corrected by replacement in the same unit; the Task-2 orphans stay.** The unit goes to the same cell.
+
+## L-CHARC-E1 unit DONE (R3-1 hardened; K2, K3 written; no Codex)
+
+- Same cell, depth at its return about 266K (orchestrator-read before this unit: 266,156). Commits:
+  - `1b28f9b0`: R3-1. The output roots `OUTPUT_ROOTS = ("base", "head", "head-arms")` must not `lexist` before the snapshot, and `_run_side` creates each with `mkdir(exist_ok=False)`.
+  - `015c9287`: ruff I001 in the test, as its own commit (no amend).
+  - `a2b9e266`: K2 (plan section 6 items 10-12; the DECLARED LIMITATIONS paragraph in `lock1_proof.py`'s docstring, with the reading rule) and K3 (stale "deletes" text replaced at plan lines 19, 94, 325, plus Task 9's scratch clause).
+- R3-1 red then green:
+  - `exec-r3fix/r3-1-red.txt`: old code, 3 failed (symlink and junction at `<scratch>/base`, and the fresh-roots test).
+  - `exec-r3fix/r3-1-green.txt`: 27 passed.
+- Checked on disk by the orchestrator:
+  - head `a2b9e266`; porcelain 0; `git diff --name-only 8eeed659..HEAD -- swing/ | wc -l` = 0.
+  - Suite FIRST run at `a2b9e266`: `16695 passed, 13 skipped ... (0:26:56)`, exit=0 (`exec-r3fix/fast-suite.txt`).
+  - **lock1_proof at `a2b9e266` on a fresh scratch: `RESULT: ALL EQUAL`** (`lock1-r3fix/transcript.txt:24`). Base `sha=8eeed659...` and head `sha=a2b9e266...` ran from different trees. Both status lines are clean. The four digests are unchanged since lock1-r2. Arm-A 1599/1599 and per_session 2085/2085.
+  - Golden-gate diff: 0 lines (`exec-r3fix/golden-gate-diff.txt`).
+- **R3-1's disposition: ACCEPTED AS A LIMITATION, AND HARDENED** (L-CHARC-E1 K1). No counted round reads the hardening. It is verified by its red-first test, the suite, and the orchestrator's diff read of `exec-r3fix/r3-1.diff` (68 lines; with tests, `r3-1-with-tests.diff`): the check precedes the snapshot; `exist_ok=False` sits under an existing scratch; a race on the check is SS-9's accepted TOCTOU and would end with no `RESULT:` line (SS-10's reading rule). The orchestrator found nothing more.
+- Flagged by the cell, not edited: the plan's section 8 roster still says `test_lock1_proof.py | 7`, against 23 functions (29 cases).
+- **Disposition list for the merge gate:** R1-1..R1-4 fixed; R2-1, R2-2 fixed; SS-1..SS-6 fixed; SS-7 covered; SS-9, SS-11 accepted; SS-8, SS-10 DECLARED LIMITATIONS (K2); R3-1 accepted as a limitation, and hardened. Executing Codex spend: 1,133,878 (R1 407,279 + R2 356,357 + R3 370,242).
