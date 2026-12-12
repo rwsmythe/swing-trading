@@ -4,6 +4,7 @@ real_arms_rows.py; boundary twins perturb ONE named value of a real row."""
 from __future__ import annotations
 
 import dataclasses
+import inspect
 import math
 from collections import defaultdict
 
@@ -11,10 +12,13 @@ import pytest
 
 from research.harness.shadow_expectancy import constants as c
 from research.harness.shadow_expectancy import io
+from research.harness.shadow_expectancy.constants import H2_TRAIL_LATCH_R, H2_TRAIL_MA_PERIOD
 from research.harness.shadow_expectancy.run import resolve_signal
 from research.harness.shadow_expectancy.simulator import (
     ARM_A,
     ARM_B,
+    ARM_C,
+    ARM_C_NO_ENTRY_BAR,
     ExitPolicy,
     SimParams,
     simulate,
@@ -252,3 +256,252 @@ def test_ruling8_never_applies_to_arm_a(real):
     a = sim(rs, ARM_A)
     assert (a.exit_reason, a.holding_sessions) == _PROTO_A["GTLB"]
     assert not a.stopped_on_entry_bar and not a.entry_bar_stop_touched
+
+
+# ---------------------------------------------------------------- Task 5 (arm C, the H2 rule)
+
+
+def test_arm_c_no_partial(real):
+    rs = real["LTH"]   # session-3 close 37.83 > fill 35.23: A and B take the partial, C does not
+    assert any(leg.action == "partial" for leg in sim(rs, ARM_A).legs)
+    assert any(leg.action == "partial" for leg in sim(rs, ARM_B).legs)
+    assert not any(leg.action == "partial" for leg in sim(rs, ARM_C).legs)
+
+
+def test_arm_c_no_ma_exit_below_2r(real):
+    rs = real["TVTX"]  # TVTX run 100: A's SMA20 fires at holding 12; C's latch comes at 48
+    a = sim(rs, ARM_A)
+    assert (a.exit_reason, a.holding_sessions) == ("ma_close_below", 12)
+    c_full = sim(rs, ARM_C)
+    assert c_full.latched_2r_session == 48 and c_full.latched_2r_session > 12
+    # truncated at A's exit session: C is still open there (the counterfactual fields).
+    c_cut = sim(rs, ARM_C, forward_bars=rs.forward_bars[:12])
+    assert c_cut.open_at_horizon and c_cut.exit_reason == "horizon_mtm"
+    assert c_cut.latched_2r_session is None and c_cut.holding_sessions == 12
+
+
+def test_arm_c_latch_on_high_exact(real):
+    # LTH run 104: forward session 21 (index 20) is the real latch bar. Its HIGH set to exactly
+    # +2R in C's R latches there; one tick short does not latch at that session.
+    rs = real["LTH"]
+    fill = _fill(rs)
+    rps_c = fill - rs.candidate.initial_stop
+    x = exact_threshold(fill, rps_c, H2_TRAIL_LATCH_R)
+    assert _r(fill, rps_c, x) >= 2.0 and _r(fill, rps_c, x - TICK) < 2.0
+    assert sim(rs, ARM_C).latched_2r_session == 21
+    bar = rs.forward_bars[20]
+    for high in (x, x - TICK):
+        assert high >= max(bar.open, bar.close)   # one-value perturbation stays valid OHLC
+    at = sim(rs, ARM_C, forward_bars=replace_at(rs.forward_bars, 20,
+                                                 dataclasses.replace(bar, high=x)))
+    assert at.latched_2r_session == 21 and at.ma_existed_at_latch is True
+    short = sim(rs, ARM_C, forward_bars=replace_at(rs.forward_bars, 20,
+                                                    dataclasses.replace(bar, high=x - TICK)))
+    assert short.latched_2r_session != 21
+
+
+def test_arm_c_latch_persists_after_pullback(real):
+    # LTH: latched at 21, then exits on the SMA21 at a bar whose close is BELOW +2R. A per-close
+    # (un-latched) +2R rule would have no trail on that bar, so the outcomes differ.
+    rs = real["LTH"]
+    c_res = sim(rs, ARM_C)
+    assert (c_res.exit_reason, c_res.holding_sessions) == ("ma_close_below", 36)
+    i = c_res.holding_sessions - 2          # the signal bar (next-open fill)
+    fill = _fill(rs)
+    rps_c = fill - rs.candidate.initial_stop
+    bar = rs.forward_bars[i]
+    closes = [b.close for b in rs.forward_bars[: i + 1]]
+    sma21 = sum(closes[-21:]) / 21
+    assert bar.close < sma21                                  # the latched trail fires
+    assert _r(fill, rps_c, bar.close) < 2.0                   # ...below +2R on the close
+    unlatched_trail_active = _r(fill, rps_c, bar.close) >= 2.0
+    assert unlatched_trail_active is False                    # the control would not exit here
+
+
+def test_arm_c_ma21_close_exactly_at_ma_does_not_exit(real):
+    # LTH forward session 35 (index 34), C's real exit-signal bar. Its close is set to the float at
+    # which the engine's own SMA21 expression equals the close EXACTLY (found by search; asserted).
+    rs = real["LTH"]
+    i = 34
+    prev = [b.close for b in rs.forward_bars[i - 20:i]]
+    x = sum(prev) / 20
+    while sum(prev + [x]) / 21 != x:          # deterministic; the search ends on the first hit
+        x = math.nextafter(x, math.inf)
+    assert sum(prev + [x]) / 21 == x
+    bar = rs.forward_bars[i]
+    assert bar.low <= x - TICK and x <= bar.high              # no widening needed either way
+    at = sim(rs, ARM_C, forward_bars=replace_at(rs.forward_bars, i, with_close(bar, x)))
+    assert at.holding_sessions != i + 2                       # strict <: no exit at the MA
+    below = sim(rs, ARM_C, forward_bars=replace_at(rs.forward_bars, i, with_close(bar, x - TICK)))
+    assert (below.exit_reason, below.holding_sessions) == ("ma_close_below", i + 2)
+
+
+def test_arm_c_ma21_not_before_21_closes(real):
+    rs = real["DINO"]  # DINO run 97: latch at forward session 11, before 21 closes exist
+    c_res = sim(rs, ARM_C)
+    assert c_res.latched_2r_session == 11 and c_res.ma_existed_at_latch is False
+    assert c_res.exit_reason == "ma_close_below" and c_res.holding_sessions >= 22
+    # On the real row every post-latch close before session 21 sits ABOVE the mean of the closes
+    # available so far, so a partial-window MA would not have fired either. ONE named perturbation
+    # makes the clause bite: forward session 16's close (index 15) set below that running mean.
+    i = 15
+    prev = [b.close for b in rs.forward_bars[:i]]
+    lowered = round(sum(prev) / len(prev) - 0.5, 2)
+    assert lowered < (sum(prev) + lowered) / (i + 1)          # below the available-closes SMA
+    bar = rs.forward_bars[i]
+    assert dataclasses.replace(bar, low=min(bar.low, lowered)).low > fill_of(rs)   # no stop
+    twin = sim(rs, ARM_C, forward_bars=replace_at(rs.forward_bars, i, with_close(bar, lowered)))
+    assert twin.latched_2r_session == 11
+    assert twin.holding_sessions >= 22                        # no MA exit before session 21
+
+
+def fill_of(rs):
+    return _fill(rs)
+
+
+def test_arm_c_breakeven_on_close_in_c_r(real):
+    # GTX run 89 (as Task 4 item 2, under ARM_C): forward session 1's close at exactly +1R in C's R.
+    rs = real["GTX"]
+    fill = _fill(rs)
+    rps_c = fill - rs.candidate.initial_stop
+    x = exact_threshold(fill, rps_c, 1.0)
+    assert _r(fill, rps_c, x) >= 1.0 and _r(fill, rps_c, x - TICK) < 1.0
+    assert rs.candidate.initial_stop < rs.forward_bars[1].low <= fill
+    at = sim(rs, ARM_C, forward_bars=replace_at(rs.forward_bars, 0, with_close(rs.forward_bars[0], x)))
+    assert (at.exit_reason, at.holding_sessions) == ("breakeven_stop", 2)
+    short = sim(rs, ARM_C,
+                forward_bars=replace_at(rs.forward_bars, 0, with_close(rs.forward_bars[0], x - TICK)))
+    assert short.holding_sessions > 2
+
+
+def test_arm_c_price_stop_is_candidate_until_close_1r(real):
+    # RD 5 on a twin of LTH: forward session 1's HIGH latches +2R while its close stays below +1R,
+    # and forward session 2's low is set between the candidate stop and the entry -> NOT stopped
+    # (the MA is never a price stop; the stop is still the candidate's). Control twin: the same
+    # bars with session 1's close also at exactly +1R -> stopped at entry (breakeven_stop).
+    rs = real["LTH"]
+    fill = _fill(rs)
+    stop = rs.candidate.initial_stop
+    rps_c = fill - stop
+    x2 = exact_threshold(fill, rps_c, 2.0)
+    x1 = exact_threshold(fill, rps_c, 1.0)
+    b0, b1 = rs.forward_bars[0], rs.forward_bars[1]
+    assert _r(fill, rps_c, b0.close) < 1.0
+    mid = (stop + fill) / 2
+    bars = replace_at(rs.forward_bars, 0, dataclasses.replace(b0, high=x2))
+    bars = replace_at(bars, 1, dataclasses.replace(b1, low=mid))
+    latched_only = sim(rs, ARM_C, forward_bars=bars)
+    assert latched_only.latched_2r_session == 1
+    assert (latched_only.exit_reason, latched_only.holding_sessions) != ("breakeven_stop", 2)
+    assert latched_only.holding_sessions > 2
+    ctrl = replace_at(bars, 0, dataclasses.replace(b0, high=x2, close=x1))
+    control = sim(rs, ARM_C, forward_bars=ctrl)
+    assert (control.exit_reason, control.holding_sessions) == ("breakeven_stop", 2)
+
+
+# SYNTHETIC (L-RD-R1Q): rulings 1/2 decide 0 live rows, so the entry-bar clause is pinned on a
+# LABELLED SYNTHETIC in the real row shape -- a watch candidate carrying UNIT run 96's real
+# criteria rows, a pipeline run, a detection, and an observation chain with the live emitter's
+# status columns. Dyadic prices: pivot 10.0, entry open 9.5 (fill = pivot = 10.0), candidate stop
+# 8.0 (rps_C = 2.0), entry low 9.25 (above the stop: ruling 8 untouched).
+SYNTHETIC_ENTRY_BAR_FORWARD = {
+    "9a": ((10.6, 11.0, 10.2, 10.8), (10.8, 11.2, 10.5, 11.0), (11.0, 11.4, 10.7, 11.2)),
+    "9b": ((10.0, 10.2, 9.0, 9.8), (9.8, 10.4, 9.6, 10.2), (10.2, 10.6, 10.0, 10.4)),
+}
+SYNTHETIC_ENTRY_BAR_ENTRY = {"9a": (14.0, 10.5), "9b": (12.5, 12.0)}   # (high, close)
+
+
+def synthetic_entry_bar(tmp_path, kind, *, entry_high=None, entry_close=None):
+    """SYNTHETIC: seed one labelled synthetic signal and resolve it by the production path."""
+    from tests.research.shadow_expectancy.testkit import (
+        insert_candidate,
+        insert_detection,
+        insert_observation,
+        insert_pipeline_run,
+    )
+    unit = real_arms_rows.record("UNIT")
+    h0, c0 = SYNTHETIC_ENTRY_BAR_ENTRY[kind]
+    h = h0 if entry_high is None else entry_high
+    cl = c0 if entry_close is None else entry_close
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    conn = make_db(tmp_path)
+    eval_id = insert_candidate(conn, ticker="SYNEB", bucket="watch", pivot=10.0,
+                               initial_stop=8.0, close=9.6, criteria=unit["criteria"],
+                               adr_pct=unit["adr_pct"])
+    pr = insert_pipeline_run(conn, eval_id)
+    det = insert_detection(conn, ticker="SYNEB", pipeline_run_id=pr, pivot=10.0,
+                           data_asof_date="2026-06-08", detection_date="2026-06-09")
+    insert_observation(conn, det, "2026-06-09", o=9.4, h=9.8, l=9.2, c=9.6, status="pending",
+                       sessions_since=1)
+    insert_observation(conn, det, "2026-06-10", o=9.5, h=h, l=9.25, c=cl,
+                       status="triggered_open", event="entry_fired", sessions_since=2)
+    for k, (o, hh, lo, cc) in enumerate(SYNTHETIC_ENTRY_BAR_FORWARD[kind]):
+        insert_observation(conn, det, f"2026-06-1{1 + k}", o=o, h=hh, l=lo, c=cc,
+                           status="triggered_open", sessions_since=3 + k)
+    conn.close()
+    conn = io.open_ro(tmp_path / "t.db")
+    try:
+        registry = list_hypotheses(conn, status_filter="active")
+        dets = io.list_pipeline_detections(conn, source="pipeline")
+        rs = resolve_signal(conn, pipeline_run_id=pr, ticker="SYNEB", dets=dets,
+                            registry=registry)
+    finally:
+        conn.close()
+    assert rs.terminal == "priceable" and rs.hyps == ("Broad-watch baseline",)
+    assert _fill(rs) == 10.0 and rs.candidate.initial_stop == 8.0
+    return rs
+
+
+def test_arm_c_entry_bar_high_exactly_2r_latches(tmp_path):
+    assert (14.0 - 10.0) / 2.0 == 2.0 and (13.99 - 10.0) / 2.0 < 2.0   # twin guards
+    rs = synthetic_entry_bar(tmp_path / "at", "9a")
+    on = sim(rs, ARM_C)
+    assert on.latched_2r_session == 0 and on.entry_bar_latched_2r
+    assert on.ma_existed_at_latch is False
+    off = sim(rs, ARM_C_NO_ENTRY_BAR)
+    assert off.latched_2r_session != 0 and not off.entry_bar_latched_2r
+    twin = synthetic_entry_bar(tmp_path / "short", "9a", entry_high=13.99)
+    for pol in (ARM_C, ARM_C_NO_ENTRY_BAR):
+        t = sim(twin, pol)
+        assert t.latched_2r_session != 0 and not t.entry_bar_latched_2r
+
+
+def test_arm_c_entry_bar_close_exactly_1r_moves_stop(tmp_path):
+    assert (12.0 - 10.0) / 2.0 == 1.0 and (11.99 - 10.0) / 2.0 < 1.0   # twin guards
+    rs = synthetic_entry_bar(tmp_path / "at", "9b")
+    assert 8.0 < rs.forward_bars[0].low <= 10.0
+    on = sim(rs, ARM_C)
+    assert on.entry_bar_reached_1r
+    assert (on.exit_reason, on.holding_sessions) == ("breakeven_stop", 1)
+    off = sim(rs, ARM_C_NO_ENTRY_BAR)
+    assert not off.entry_bar_reached_1r and off.holding_sessions != 1
+    twin = synthetic_entry_bar(tmp_path / "short", "9b", entry_close=11.99)
+    t = sim(twin, ARM_C)
+    assert not t.entry_bar_reached_1r and t.holding_sessions != 1
+
+
+# Arms A and B on the 9a/9b exact-threshold members, captured at the END OF TASK 4 (906e49b6),
+# before any Task-5 code existed (capture script and output: the shadow-arms evidence root,
+# exec/capture_task5_item10.py / .out).
+_TASK4_CAPTURE = {
+    ('9a', 'A'): {'entry_fill': 10.0, 'initial_stop': 9.25, 'risk_per_share': 0.75, 'entry_bar_ambiguous': True, 'degenerate': False, 'exit_reason': 'horizon_mtm', 'open_at_horizon': True, 'realized_r': {'realistic': 1.599999999999999, 'favorable_reprice': 1.599999999999999}, 'legs': [{'action': 'partial', 'qty': 50.0, 'price': 11.2, 'session': '2026-06-13'}, {'action': 'mtm', 'qty': 50.0, 'price': 11.2, 'session': '2026-06-13'}], 'holding_sessions': 3, 'terminal_fill': None, 'censoring_scenarios': {'closed_only': {'realistic': 0.7999999999999995, 'favorable_reprice': 0.7999999999999995}, 'mtm_at_horizon': {'realistic': 1.599999999999999, 'favorable_reprice': 1.599999999999999}, 'forced_exit_at_horizon_open': {'realistic': 1.599999999999999, 'favorable_reprice': 1.599999999999999}, 'stop_level_adverse': {'realistic': 0.7999999999999995, 'favorable_reprice': 0.7999999999999995}}, 'forced_exit_collapsed_to_mtm': True, 'entry_bar_stop_touched': False, 'stopped_on_entry_bar': False, 'latched_2r_session': None, 'ma_existed_at_latch': None, 'entry_bar_reached_1r': False, 'entry_bar_latched_2r': False},
+    ('9a', 'B'): {'entry_fill': 10.0, 'initial_stop': 8.0, 'risk_per_share': 2.0, 'entry_bar_ambiguous': True, 'degenerate': False, 'exit_reason': 'horizon_mtm', 'open_at_horizon': True, 'realized_r': {'realistic': 0.5999999999999996, 'favorable_reprice': 0.5999999999999996}, 'legs': [{'action': 'partial', 'qty': 50.0, 'price': 11.2, 'session': '2026-06-13'}, {'action': 'mtm', 'qty': 50.0, 'price': 11.2, 'session': '2026-06-13'}], 'holding_sessions': 3, 'terminal_fill': None, 'censoring_scenarios': {'closed_only': {'realistic': 0.2999999999999998, 'favorable_reprice': 0.2999999999999998}, 'mtm_at_horizon': {'realistic': 0.5999999999999996, 'favorable_reprice': 0.5999999999999996}, 'forced_exit_at_horizon_open': {'realistic': 0.5999999999999996, 'favorable_reprice': 0.5999999999999996}, 'stop_level_adverse': {'realistic': -0.20000000000000018, 'favorable_reprice': -0.20000000000000018}}, 'forced_exit_collapsed_to_mtm': True, 'entry_bar_stop_touched': False, 'stopped_on_entry_bar': False, 'latched_2r_session': None, 'ma_existed_at_latch': None, 'entry_bar_reached_1r': False, 'entry_bar_latched_2r': False},
+    ('9b', 'A'): {'entry_fill': 10.0, 'initial_stop': 9.25, 'risk_per_share': 0.75, 'entry_bar_ambiguous': True, 'degenerate': False, 'exit_reason': 'initial_stop', 'open_at_horizon': False, 'realized_r': {'realistic': -1.0, 'favorable_reprice': -1.0}, 'legs': [{'action': 'exit', 'qty': 100.0, 'price': 9.25, 'session': '2026-06-11'}], 'holding_sessions': 1, 'terminal_fill': {'realistic': 9.25, 'favorable_reprice': 9.25}, 'censoring_scenarios': None, 'forced_exit_collapsed_to_mtm': False, 'entry_bar_stop_touched': False, 'stopped_on_entry_bar': False, 'latched_2r_session': None, 'ma_existed_at_latch': None, 'entry_bar_reached_1r': False, 'entry_bar_latched_2r': False},
+    ('9b', 'B'): {'entry_fill': 10.0, 'initial_stop': 8.0, 'risk_per_share': 2.0, 'entry_bar_ambiguous': True, 'degenerate': False, 'exit_reason': 'horizon_mtm', 'open_at_horizon': True, 'realized_r': {'realistic': 0.20000000000000018, 'favorable_reprice': 0.20000000000000018}, 'legs': [{'action': 'partial', 'qty': 50.0, 'price': 10.4, 'session': '2026-06-13'}, {'action': 'mtm', 'qty': 50.0, 'price': 10.4, 'session': '2026-06-13'}], 'holding_sessions': 3, 'terminal_fill': None, 'censoring_scenarios': {'closed_only': {'realistic': 0.10000000000000009, 'favorable_reprice': 0.10000000000000009}, 'mtm_at_horizon': {'realistic': 0.20000000000000018, 'favorable_reprice': 0.20000000000000018}, 'forced_exit_at_horizon_open': {'realistic': 0.20000000000000018, 'favorable_reprice': 0.20000000000000018}, 'stop_level_adverse': {'realistic': -0.3999999999999999, 'favorable_reprice': -0.3999999999999999}}, 'forced_exit_collapsed_to_mtm': True, 'entry_bar_stop_touched': False, 'stopped_on_entry_bar': False, 'latched_2r_session': None, 'ma_existed_at_latch': None, 'entry_bar_reached_1r': False, 'entry_bar_latched_2r': False},
+}
+
+
+def test_arm_c_entry_bar_addition_never_reaches_arm_a_or_b(tmp_path):
+    for kind in ("9a", "9b"):
+        rs = synthetic_entry_bar(tmp_path / kind, kind)
+        for pol in (ARM_A, ARM_B):
+            got = dataclasses.asdict(sim(rs, pol))
+            assert got == _TASK4_CAPTURE[(kind, pol.name)], (kind, pol.name)
+
+
+def test_entry_bar_counts_set_only_on_arm_c():
+    assert ARM_A.entry_bar_counts is False and ARM_B.entry_bar_counts is False
+    assert ARM_C.entry_bar_counts is True and ARM_C_NO_ENTRY_BAR.entry_bar_counts is False
+    assert inspect.signature(simulate).parameters["policy"].default is ARM_A
+    assert ARM_C.trail == "h2" and ARM_C.trail_ma_period == H2_TRAIL_MA_PERIOD == 21
+    assert ARM_C.partial is False and ARM_C.stop_source == "candidate"

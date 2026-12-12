@@ -69,3 +69,12 @@ CENSORING_SCENARIOS = (
     "stop_level_adverse",
 )
 HARNESS_VERSION = "0.1.0"
+
+# --- Shadow arms (arc 1; L-RD-R0). ADDED names only; every name above is unchanged (lock 1). ---
+# Arm C (the H2 rule): from the +2R latch, a close below the SMA of this many POST-ENTRY closes
+# exits at the next open (RD 3, 4). 21 = the period stamped on the daily-management row the rule
+# names (trail_MA_period_days_default); pinned against it by test_constants_arms.py.
+H2_TRAIL_MA_PERIOD = 21
+# The +2R latch (RD 2): open_MFE_R_to_date's intraday-high basis, `>= 2.0` as
+# compute_maturity_stage judges it.
+H2_TRAIL_LATCH_R = 2.0

@@ -1,9 +1,13 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from research.harness.shadow_expectancy.bracket import ma_exit_fill, price_stop_fill
-from research.harness.shadow_expectancy.constants import BRACKET_ARMS
+from research.harness.shadow_expectancy.constants import (
+    BRACKET_ARMS,
+    H2_TRAIL_LATCH_R,
+    H2_TRAIL_MA_PERIOD,
+)
 from research.harness.shadow_expectancy.io import Bar
 from swing.trades.derived_metrics import (
     initial_risk_per_share,
@@ -108,6 +112,10 @@ class ExitPolicy:
 
 ARM_A = ExitPolicy("A", "entry_bar_low", False, True, "staged", None, False)
 ARM_B = ExitPolicy("B", "candidate", True, True, "staged", None, False)
+ARM_C = ExitPolicy("C", "candidate", True, False, "h2", H2_TRAIL_MA_PERIOD, True)
+# Counting only (the manifest's entry_bar_decided): arm C with the entry bar NOT counted.
+# Never reported as an arm.
+ARM_C_NO_ENTRY_BAR = replace(ARM_C, name="C_no_entry_bar", entry_bar_counts=False)
 
 
 def _entry_fill(pivot: float, entry_bar: Bar) -> float:
@@ -207,6 +215,26 @@ def simulate(*, pivot, entry_bar: Bar, forward_bars, params: SimParams, adr_pct=
         touched = True
 
     current_stop = initial_stop
+    # Arm C's +2R latch (RD 2) and the entry-bar addition (RD 1/2; L-RD-R1Q: entered ONLY when
+    # policy.entry_bar_counts, which ARM_A and ARM_B never set).
+    latched = False
+    latched_session = None
+    ma_at_latch = None
+    eb_latched_2r = False
+    eb_reached_1r = False
+    if policy.entry_bar_counts:
+        if _running_r(entry_fill, rps, entry_bar.high) >= H2_TRAIL_LATCH_R:
+            latched = True
+            latched_session = 0
+            ma_at_latch = False
+            eb_latched_2r = True
+        if (_running_r(entry_fill, rps, entry_bar.close) >= params.breakeven_r_trigger
+                and current_stop < entry_fill):
+            current_stop = entry_fill
+            eb_reached_1r = True
+    flags = {"entry_bar_stop_touched": touched, "latched_2r_session": latched_session,
+             "ma_existed_at_latch": ma_at_latch, "entry_bar_reached_1r": eb_reached_1r,
+             "entry_bar_latched_2r": eb_latched_2r}
     shares = params.initial_shares
     shares_remaining = shares
     horizon = min(params.horizon_sessions, len(forward_bars))
@@ -239,7 +267,7 @@ def simulate(*, pivot, entry_bar: Bar, forward_bars, params: SimParams, adr_pct=
                              open_at_horizon=False, realized_r=realized,
                              holding_sessions=session_index, legs=legs,
                              terminal_fill=dict(terminal_legs_by_arm),  # m3: both arms
-                             entry_bar_stop_touched=touched)
+                             **flags)
 
         # 5.0 step 2a: MA-trail close-below (evaluated BEFORE the partial; terminates EOD).
         closes_so_far = [b.close for b in forward_bars[: i + 1]]
@@ -248,7 +276,16 @@ def simulate(*, pivot, entry_bar: Bar, forward_bars, params: SimParams, adr_pct=
             period = _trail_ma_period(running_r, params)
             sma = _sma(closes_so_far, period)
         else:
-            raise NotImplementedError("trail 'h2' lands with arm C")
+            # h2 (arm C): the latch is set by a HIGH at or above +2R and never unset; then a
+            # close below the SMA of the post-entry closes exits at the next open (RD 2-5). The
+            # MA is never a price stop.
+            if not latched and _running_r(entry_fill, rps, bar.high) >= H2_TRAIL_LATCH_R:
+                latched = True
+                latched_session = i + 1
+                ma_at_latch = (i + 1 >= policy.trail_ma_period)
+                flags["latched_2r_session"] = latched_session
+                flags["ma_existed_at_latch"] = ma_at_latch
+            sma = _sma(closes_so_far, policy.trail_ma_period) if latched else None
         if sma is not None and bar.close < sma:
             # schedule a full exit at NEXT session open (5.6); Codex M2: if NO next session
             # exists (i+1 >= horizon), exit at the SIGNAL close instead -- this is a genuine
@@ -279,7 +316,7 @@ def simulate(*, pivot, entry_bar: Bar, forward_bars, params: SimParams, adr_pct=
                              open_at_horizon=False, realized_r=realized,
                              holding_sessions=holding, legs=legs,
                              terminal_fill=dict(terminal_by_arm),  # m3: both arms
-                             entry_bar_stop_touched=touched)
+                             **flags)
 
         # 5.0 step 2: EOD signals on bar.close, fixed order.
         # (b) Day-N partial; (c) breakeven.
@@ -346,4 +383,4 @@ def simulate(*, pivot, entry_bar: Bar, forward_bars, params: SimParams, adr_pct=
                      realized_r=realized, holding_sessions=horizon, legs=legs,
                      censoring_scenarios=scenarios,
                      forced_exit_collapsed_to_mtm=forced_collapsed,
-                     entry_bar_stop_touched=touched)
+                     **flags)
