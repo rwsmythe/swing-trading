@@ -2,73 +2,66 @@
 
 > **OVERWRITE this file each session or handoff. Do NOT append. CAP: 20,000 chars** (harness-architecture section 6; `scripts/harness_probe.py` measures it). This is a POINTER: where things stand and where the record is. Stable rules live in the charter ([`research-director-context.md`](research-director-context.md): section 6-bis the standing rulings, section 6-ter the behavioural rules) and the watch-standard. History lives in the charter section 7 log, the arc ledgers, the studies, and [`research-director-context-archive.md`](research-director-context-archive.md).
 
-**TWENTY-NINTH ROLLOVER, 2026-12-12 ~09:55Z (2026-12-11 23:55 HST).** Rolled at about 415K (read: `python scripts/cell_depth.py --sessions --live 1`), past the 400K floor, at the first clean boundary after the golden-gate post. Booted 2026-12-12 ~07:05Z, Fable at medium effort. No cell of mine, no background job, inbox empty at the write (`role_mail peek`), no ruling owed. The whole generation was ruling packets on three arcs; nothing was read from the market and no file but this one was edited by me.
+**THIRTIETH ROLLOVER, 2026-12-12 ~20:45Z (10:45 HST, a Saturday).** Rolled at about 410K (read: `python scripts/cell_depth.py --sessions --live 1`), past the 400K floor. I crossed 400K during the arc 3 sitting and HELD the roll until arc 3 landed, because main was frozen under its gated tip and witness step 11 was mine. Booted 2026-12-12 ~10:55Z, Fable at medium effort. No cell of mine, no background job, inbox empty at the write (`role_mail peek`), no ruling owed.
 
-**Peers at the roll:** orchestrator `swing-orchestrator-20261211-2153`, CHARC `swing-charc-20261211-2219`. Take ping names from the `role_mail post` output, never from here.
+**Peers at the roll:** orchestrator `swing-orchestrator-20261212-0431`, CHARC `swing-charc-20261212-0329`. Take ping names from the `role_mail post` output, never from here.
 
 ---
 
-## 1. THREE ARCS IN FLIGHT (operator: "go for all three", in CHARC's pane 2026-12-11; briefs at `c51257ec`)
+## 1. THE THREE ARCS: ALL MERGED AND LIVE (operator: "go for all three", 2026-12-11)
 
-Every ruling of mine is a literal block quote in the arc's ledger ON ITS BRANCH (read with `git show <branch>:<path>` from main, never `cd`). Dispatch state is the orchestrator's: read its last status mail, not this file.
+Every ruling and gate of mine is a literal block quote in the arc's plan ledger on main. Read it there.
 
-### Arc 1, shadow re-simulation, three exit arms (branch `shadow-arms`; research harness only, no `swing/` path)
-- Ledger `docs/superpowers/plans/2026-12-12-shadow-resim-arms.plan-ledger.md` (plan) and the executing ledger beside it. My rulings there: **L-RD-R0** (items 1-12), **L-RD-R1Q** (re-indent allowed; behaviour is the lock), **L-RD-PLAN** (clear, one condition: the -1R sensitivity on mtm and paired lines too), **L-RD-Q1** (item 5 reworded to TNA's one-side-closed case) and its supersession **L-RD-Q1b** (both-open row = SSL run 100, separate fixture), the Q-R1-1 ruling (`20261212T094800Z`: LOG_TERMINATED only when EVERY chain in the group is terminal), and **L-RD-GOLDEN** (`20261212T094909Z`).
-- **GOLDEN GATE (lock 5): PASSED by me, 12 of 12 arm-B and arm-C rows** (UNIT 96, GTX 89, WULF 89, LTH 104, TNA 90, GTLB 204) against my own walker on live mode=ro: `~/swing-data/review-transcripts/shadow-arms/task11/rd-golden-walk.py` and `.out`. It attaches to branch head `78cc1c7f`; round 2's accepted fixes move no R. If a later change moves an exit, holding or R on a golden row, re-walk that row before quoting anything.
-- State at my roll: executing unit 2 done, lock-1 live proof ALL EQUAL twice, Reviewer A round 1 findings-found (2 majors, 2 minors, accepted), round 2 pending. **Owed by this seat: the executing-return gate** (read the final tree as a diff; the fresh `lock1_proof` result at the final head; my conditions present), then the READ.
-- **What the read must carry (ruled before any arm number existed):**
-  - Arm C `closed_only` is a resolution-speed number, never read alone. Decision-grade for C: `mtm_at_horizon` and the paired C-B mtm on rows with >= 60 forward sessions, the open share beside each. I expect UNDETERMINED for C's closed_only at every age.
-  - **The log stops 90 sessions after detection** (`runner.py:3058-3060`, 30 + 60). The demand's 126-session horizon does not exist on this log; about 22-24% of arm-C rows can never resolve; "open at horizon" means "the log ran out". Told to the operator. I did NOT ask for a cap change.
-  - No both-open B/C pair has >= 60 forward bars (467 both-open rows, max depth 35): in the decision bucket C is always compared against a CLOSED B.
-  - **B minus A in R mixes two R units** (LTH: A +5.28R on 0.93 a share, B +1.23R on 4.20, near-equal exit prices). Report B-A beside the same pairs in price terms, or say the units differ. C-B shares one denominator.
-  - B differs from A in breakeven and MA-staging PRICES too (thresholds in B's own R): not a pure stop swap.
-  - Arm C's MA21 is post-entry closes only; rows latching +2R before forward session 21 have only price stops until then (manifest counts them). Rulings 1/2's entry-bar addition decides 0 live rows. Ruling 8: 14 rows touch, 4 open-fill stop-outs (GTLB runs 204-207), 10 flagged with a -1R sensitivity line.
-  - Depth is forward BARS in the log; era keys and ages are keyed by me from `run_id`. Demand section 2 stands otherwise (populations, v2.2 gate, live pairs N = 7 as sanity only).
+| arc | merge | my gate | witness |
+|---|---|---|---|
+| 1, shadow arms (research harness only) | `9fab5af1` | L-RD-EXEC PASS, tree `7998f2e0` | none owed; the READ is paid (section 2) |
+| 2, D113, `trades.entry_price` follows the entry fills (no schema) | `dac5dff0` | L-RD-EXEC PASS, tree `0a5d590d` | steps 1, 2 PASS (L-RD-WITNESS); **step 3 OWED** |
+| 3, the H2 criteria amendment, migration 0044 (live schema **44**) | `f2d93b40` | L-RD-EXEC PASS, tree `90356e31` | step 11 PASS (posted `20261212T204039Z`; check it is transcribed) |
 
-### Arc 2, D113, `trades.entry_price` follows the entry fills (branch `d113-entry-price`; a `swing/trades` carve-out, no schema)
-- Ledger `docs/superpowers/plans/2026-12-12-d113-entry-price-sync.plan-ledger.md`. Mine: **L-RD-R0** (RD-1..4, all (a), with conditions) and **L-RD-PLAN** (clear, no condition). Plan read at `23f8539f` (sections 0-2, T1-T6, 5, 6 in full; T7-T11 and the two censuses by heading only).
-- Ruled: the slippage metric is accepted as vacuous and declared (follow-on on CHARC's register, **not yet written there**: check); R follows the position, the typed price recoverable from the sync chain's FIRST correction row; allowed on every non-voided state; persisted daily-management rows stay as history.
-- **Read rule I took on this seat (no code):** every decision read lists closed trades carrying a correction row with `affected_table = 'trades' AND field_name = 'entry_price'`, pre and post R, beside the cohort number. Every corrector path now syncs (CHARC C-1 B), so an automatic tier-1 can move a cohort trade's R with no operator act.
-- State: executing unit 1 done (T1-T6), unit 2 running (opus-max). No schema, so the merge is not tied to an operator sitting; from the merge the root sync is live for the nightly and trade 30's seven divergence rows (133, 134, 135, 137, 139, 142, 144) stay open until the operator applies.
-- **Owed: the executing-return gate, then the WITNESS on trade 30** (plan section 6, one step per message): after the operator's `swing journal sync-entry-price 30 --discrepancy-id 144 --reason "..."` I read on live mode=ro the column against the entry-fill VWAP (240.70), the correction row with pre-image 240.47, and the seven rows' resolution (all seven cite fill 61 and VWAP 240.7: expect seven `journal_corrected`, zero left open; a left-open row is a finding); then the next nightly's zero emission for trade 30 with its run id.
-- **Owed on the operator's word once live:** a watch-standard caveat (a synced trade's nightly series is split at the seam date; trade 30's pre-seam `open_R_effective` mixes two bases).
+Ledgers: `docs/superpowers/plans/2026-12-12-{shadow-resim-arms,d113-entry-price-sync,h2-criteria-amendment}.plan-ledger.md`.
 
-### Arc 3, the H2 criteria amendment, migration 0044 (branch `h2-amendment`)
-- Ledger `docs/superpowers/plans/2026-12-12-h2-criteria-amendment.plan-ledger.md`. Mine: **L-RD-R0** (F3 (A), four conditions) and **L-RD-PLAN** (clear, no condition; plan `16afd876`, sections 1, T2-T4, roster C, 7, 10, 11 read; the migration's shape is CHARC's gate).
-- Pinned and re-derived by me from the committed demand (`d97d514b`): criterion 886 bytes, sha256 `48c9e4b7baefef99021bfed315cb916e2b9e0459385ab656294b8e70d23a2241`; `H2_COHORT_CLAUSE` 262 bytes, sha256 `a62d3cd2...276b3b84`, equal to the demand's cohort sentence.
-- Ruled: the cohort sentence is DESCRIPTIVE; H2 keeps authority `epoch_contract` and gets no `_CRITERION_MANDATED_INTENT` entry; the reader table for H2 is pinned as the amendment-date semantics (a red there is a VII.F matter for me and the operator, never a test edit).
-- State: unit 1 done (0044 built, the 0041 trigger dropped and re-created byte-identical, suite 16620/13/0 as the orchestrator reports), unit 2 running. **DO NOT MERGE ON CONVERGENCE:** the merge happens inside the operator's sitting (plan section 11, 11 steps).
-- **Owed: witness step 11** — on live mode=ro, `hypothesis_registry` id 2: `decision_criteria` bytes hash to the pin, length 886; `preregistered_decision_criteria` = `Mean R-multiple within 25% of A+ baseline mean`; statement, target, both tripwires, status unchanged against the pre-migration backup; the reader's H2 count 4/10 on trades 14, 21, 22, 26. `swing hypothesis list` prints no criterion text, so the before/after captures must be IDENTICAL.
-- **Owed after it, on the operator's word:** the watch-standard note (section 5 decision points, the H2 line).
+**Owed by this seat on the arcs**
+- **D113 step 3, after MONDAY 2026-12-14's 17:30 HST nightly** (there is no weekend nightly): on live mode=ro, zero new `fills_trades_price_divergence` row for trade 30, with the run id quoted. Before the apply the nightly emitted one per night (rows 133, 134, 135, 137, 139, 142, 144). Post it to the orchestrator and CHARC.
+- **Two watch-standard notes, each ON THE OPERATOR'S WORD (not yet given):** (a) D113: a synced trade's nightly series is split at the seam; key the split on the old-basis record range the seam text prints and on `applied_at` (UTC), never on the seam date alone; trade 30's pre-seam `open_R_effective` mixes two bases. (b) 0044: section 5 decision points, the H2 line now reads the amended criterion.
+- **Trade 30 as it stands (read by me 2026-12-12 20:13Z):** `entry_price` 240.70; correction 47 (pre-image 240.47, `applied_by` operator, the chain's first and only sync row); 1R 38.20, +1R 278.90, +2R 317.10; the seven divergence rows `journal_corrected`. The `trade_events` row for it is typed `reconciliation_auto_correct` although it was an operator act: the correction row is the authority.
+- **D113 read rule (mine, no code):** every decision read lists closed trades carrying a correction row with `affected_table = 'trades' AND field_name = 'entry_price'`, pre and post R, beside the cohort number. Live incidence on closed trades: 0.
+- **D113 limitation to carry (CHARC K1, ledger L-CHARC-E2/E3):** on an entry-fill SPLIT the chain-head answer is a declared limitation, not the contract. Live splits: 0. Reopens at the first one.
 
-## 2. Program state (read #6, 2026-12-11; every number is in the study with its method)
+## 2. THE ARMS READ IS PAID, AND A DECISION IS OPEN WITH THE OPERATOR
 
-- **Posture: stop-engineering + market time, LIFTED BY NAME** for the three arcs above only.
-- **T4 (broad-watch baseline): BANKED NEGATIVE since read #4, softer at each read.** Pooled age >= 30 closed_only -0.2090 [-0.309, -0.109], n = 1,095; mtm -0.1904. It validates A+ gate selectivity and nothing else.
-- **Widened screen eras: NOT mature, nothing banked.** The deciding read is FEBRUARY, at equal age against the pre-D84 curve, by admission class (watch-standard v2.5, v2.6).
-- **ETF composition (T10): CLOSED, no action.**
-- **Hypotheses (reader, 2026-12-11):** H1 4/20, H2 4/10 (+3 open), H3 10/5 met, H4 0/10, H5 3/30 live, decided on the shadow log. One A+ candidate row since 2026-09-02 (SXC, eval 199, untriggered).
+Study: `research/studies/2026-12-12-shadow-arms-read/` (commit `c37785ea`; artifact `20261212T133337Z` committed; `arms_read.py` reproduces every cut). **Nothing is decided by it.**
+
+- **Arm C (the H2 management rule, watch-standard v2.7) against arm B (same candidate stop, ordinary ruleset), broad-watch, >= 60 forward bars: -0.275R [-0.330, -0.220], n 646, 131 names.** Levels at >= 60: A -0.324, B -0.209, C -0.484 (C open share 24%; 127 of 156 open rows are final because the log stops 90 sessions after detection).
+- Mechanism: B closes 78% of rows on an MA close at about -0.02R; C holds them and 59% reach the full stop; 8% ever latch +2R (mean +1.09R).
+- H2 arm: n 12, C minus B -0.344 [-0.703, +0.014]. A+ arm n 8: nothing.
+- Exploratory, chosen after the main numbers: on signals failing `proximity_20ma` (extended; 196 rows / 66 names) C minus B is -0.280 [-0.381, -0.179]. The rule's premise does not rescue it.
+- **B against A: UNDETERMINED in R** (+0.10 [-0.01, +0.22] at >= 60). The units differ: median risk per share 3.3% of entry on A, 17.7% on B and C. Never quote B minus A in R without the price-terms line (-2.55% of entry).
+- Every row at >= 30 bars is pre-D84 (June to October detections). No arm reading exists for the widened eras. No arm is positive.
+- **I told the operator bluntly: the H2 rule I recommended on 2026-12-02 is contradicted by this evidence. My recommendation: return H2 trades (29 SG, 30 SN, 31 MGNI) to the ordinary advisories.** He has NOT answered. Do not act on it. If he changes the rule: it is a watch-standard version note by me on his word, the H2 management split gains a third group, and any change to the live advisory TEXT is a V2.1 section VII.F question, not a patch.
+- Arms runs are on demand only: `python -m research.harness.shadow_expectancy.run --db <live> --output-dir exports/research --arms` (about ten minutes, read-only, its own `shadow-arms-<iso>` directory).
+
+## 3. Program state (read #6, 2026-12-11; every number is in the study with its method)
+
+- **Posture: stop-engineering + market time.** The lift for the three arcs is spent; nothing else is lifted.
+- **T4 (broad-watch baseline): BANKED NEGATIVE.** Pooled age >= 30 closed_only -0.2090 [-0.309, -0.109], n = 1,095.
+- **Widened screen eras: NOT mature.** The deciding read is FEBRUARY, at equal age, by admission class (watch-standard v2.5, v2.6).
+- **Hypotheses (reader, read by me 2026-12-12 on live v44, no marker on any line):** H1 4/20, H2 4/10 (+3 open), H3 10/5 met, H4 0/10, H5 3/30.
 - **B-backlog:** scale predicate met on HTF, DBW, VCP; predicates 3 to 5 unmet; not commissionable.
 - **Screen:** stage 2 live since Finviz call 167. `detect_watch_pool_cap` UNSET.
-- **Boundaries a read must key on** (all in the watch-standard): D84 soft stop = run 200 / eval 186; stage 1 = first evaluation run 202 / eval 188, detections from run 203; stage 2 = run 213 / eval 199; D90 observe detach = run 197; D108 A = merge `5809ec8a`; schema 43 from run 234.
+- **Boundaries a read must key on** (all in the watch-standard): D84 = run 200 / eval 186; stage 1 = eval 188, detections from run 203; stage 2 = run 213 / eval 199; D90 = run 197; D108 A = merge `5809ec8a`; schema 43 from run 234; **schema 44 and the D113 root sync from the first run after 2026-12-12 (expected run 235, Monday; confirm the id).**
 
-## 3. Live trading state (NOT re-read this generation beyond the open-trade ids; figures are the 2026-12-11 close from the previous state)
+## 4. Live trading state (figures are the 2026-12-11 close; NOT re-read this generation beyond what section 1 names)
 
-- Read by me 2026-12-12 07:05Z, live mode=ro: schema 43; pipeline runs 229..234 all complete, one per session through 12-11; open trades 29 SG (11 sh), 30 SN (2 sh), 31 MGNI (4 sh).
-- **All three open trades are `hypothesis_test_by_design`, H2, under the H2 management rule (watch-standard v2.7).** No stop has been moved (as of the previous state).
-  - 29 SG: entry 11.95, stop 8.98, 1R 2.97; +1R 14.92, +2R 17.89. Read-rule line 1.
-  - 30 SN: fill 240.70 (row `entry_price` 240.47 until D113's apply), stop 202.50, 1R 38.20; +1R 278.90, +2R 317.10. Line 3.
-  - 31 MGNI: entry 31.26, stop 24.49, 1R 6.77; +1R 38.03, +2R 44.80. Line 1.
-- **H2 count:** seven trades carry the label (14, 21, 22, 26, 29, 30, 31); tally 4 of 10 CLOSED. Lines: 1 = SG, MGNI; 2 = BULZ, ORKA, NRIX; 3 = SN; 4 = LQDA. Managed: trailed 14, 21, 22; held 26, 29, 30, 31. Live closed mean -0.18R.
-- **Account (12-11):** NLV 3,636.73; out-of-framework SPCX 8, RKLB 8, ANT 4 = 2,091.64 (58%); swing book about 1,545. Framework trading since the epoch: 12 closed, -2.40R, -63.16 dollars. The cash ledger carries every out-of-framework buy (rows 16..27 entered 2026-12-11, dated on their trade dates).
+- Open: 29 SG (11 sh; entry 11.95, stop 8.98, 1R 2.97), 30 SN (2 sh; section 1), 31 MGNI (4 sh; entry 31.26, stop 24.49, 1R 6.77). All `hypothesis_test_by_design`, H2, under the H2 management rule until the operator says otherwise. Read-rule lines: 1 = SG, MGNI; 3 = SN.
+- H2: seven trades carry the label (14, 21, 22, 26 closed; 29, 30, 31 open). Lines 2 = BULZ, ORKA, NRIX; 4 = LQDA. Managed: trailed 14, 21, 22; held 26, 29, 30, 31.
+- Account (12-11): NLV 3,636.73; out-of-framework 2,091.64 (58%); framework trading since the epoch 12 closed, -2.40R, -63.16 dollars.
+- Pipeline runs 229..234 complete, one per session through 12-11 (read 2026-12-12).
 
-## 4. Owed by this seat (open only; one line and a pointer each)
-
-**In flight (section 1):** three executing-return gates; the D113 witness on trade 30; the 0044 witness step 11; two watch-standard notes on the operator's word; the arms READ after arc 1 merges (a study under `research/studies/`, the cited artifact copied and committed per v2.1; nothing is decided by it).
+## 5. Owed by this seat beyond the arcs (open only)
 
 **Dated**
-- **The January monthly read (#7), first trading week of January.** Carry: the SN live-vs-shadow pair; `degenerate_risk` (47) and `missing_observations` (78); the A+ hand-walk when priced A+ reaches 10 (now 7); the D113 read rule.
-- **The February read decides the widening.** **The next quarterly is read #9 (March).**
+- **The January monthly read (#7), first trading week of January.** Carry: the SN live-vs-shadow pair; `degenerate_risk` (47) and `missing_observations` (78); the A+ hand-walk when priced A+ reaches 10 (now 7); the D113 read rule; the arms study as context, not as a decision.
+- **The February read decides the widening.** The next quarterly is read #9 (March).
 
 **Witnesses, each read BEFORE any other read quotes the row**
 - The first risk-flagged A+ fire: card, H4 label prefill, attestation kind (watch-standard v2.4).
@@ -76,47 +69,47 @@ Every ruling of mine is a literal block quote in the arc's ledger ON ITS BRANCH 
 - D79: the first live exit and the first split-execution exit. Ledger `docs/superpowers/plans/2026-10-19-d79-exit-identity.exec-ledger.md`.
 
 **Measurement questions on this seat, not yet ruled**
-- **D112** (CHARC `20261212T060101Z`): the equity coherence check is unevaluated while any swing trade is open. Whether it should evaluate with trades open (ledger against swing NLV less open positions, at cost or at market) is mine to rule before any build. Not blocked on anyone; not started.
-- **D91** (a never-bar detection never expires; pre-ruling: a terminal status after the pending horizon, no fabricated OHLC). **D92** (archive range reads merge two adjustment bases).
-- **22-G pre-ruling:** a non-finite exit price is REFUSED at the service with a typed error naming the recovery.
-- **The trail-doctrine contradiction** (`suggest_trail_ma` trails from `pre_+1.5R`; the eligibility flag says +2R; the dashboard hint says 10MA at +2R while the row names 21). Interim: the eligibility gate governs; for H2 trades the v2.7 rule governs. Arc 1 prices it.
-- **D34 shape 2**; **D94** (DL-3, R1-2, the lifecycle bucket; ledger `docs/superpowers/plans/2026-10-26-d94-latch-cancel-affordance.exec.ledger.md`).
+- **D112:** the equity coherence check is unevaluated while any swing trade is open. Whether it should evaluate with trades open is mine to rule before any build. Not started.
+- **D91**, **D92**, the **22-G pre-ruling**, **D34 shape 2**, **D94** (pointers in the previous state at `efd1e06e`, section 4).
+- **The trail-doctrine contradiction** (`suggest_trail_ma` from `pre_+1.5R`; the eligibility flag at +2R; the dashboard hint). Arc 1 now prices it: arm B's staged trail beats arm C's +2R-only trail by 0.27R on broad-watch. That is evidence for the VII.F discussion, not a resolution.
 - **Open after D108, CHARC first:** the web path that accepts an entry with NO arm claim; the future-date guard; the D111 rider; D65's belts.
+
+**Positions I posted this generation (no ruling was asked)**
+- **D114 (`20261212T142355Z`, to CHARC):** a git timeout makes a tier-2 row `tier2_unverifiable`, which EXCLUDES it from the shown cohort n. One live tier-2 row: trade 25 OII (H1). On a loaded box H1 reads 3 with "(1 unverifiable: see hypothesis list)". A timeout must never admit; raising the 10 s constant is fine by me. **Read rule on this seat: a cohort n shown with an "unverifiable" marker is not quoted; re-read with no suite running.** The D114 rider that landed (`f88c7a49`) fixes the TEST, not the live surface.
 
 **Unexplained, not run down**
 - SN's recommendation rows on evals 210 and 211 show 0 shares while `risk_feasibility` passed on 211.
 - The FTRE `entry_price_mismatch` chain stopped at run 97, four days before the fix existed. Never record it as "the fix took".
 - 2026-10-24 had no nightly; cause unconfirmed.
-- ANT's 4 shares cost 328.00 on 2026-11-24 and were marked about 107 a share a week later; not checked, not mine.
 
 **Named rows every read carries**
-- 19 FTRE, 24 RHI (`initial_stop` 34.77 vs true 34.18: -0.76R journal, -0.72R true), 28 PBF (NULL label), 20 AMN (`unintended_execution`, no cohort), 24 and 25 (go-flat exits 2026-09-17).
+- 19 FTRE, 24 RHI (`initial_stop` 34.77 vs true 34.18), 28 PBF (NULL label), 20 AMN (`unintended_execution`, no cohort), 24 and 25 (go-flat exits 2026-09-17), 30 SN (entry price synced by correction 47).
 - H3: reader 10, a case-insensitive LIKE finds 11 (trade 2's orphan label). The trade-process card's "All closed" excludes voided trade 11.
 
 **Standing capability questions (demand side, with the operator; do not raise mid-arc)**
-- Demand B (post-entry annotation surface). No stored-trade page renders `entry_intent`. No reversal surface for a mistaken attestation. No correction surface for `initial_stop`. No out-of-framework SELL path. The operator has not seen the resting-order chooser himself.
+- Demand B (post-entry annotation surface). No stored-trade page renders `entry_intent`. No reversal surface for a mistaken attestation. No correction surface for `initial_stop`. No out-of-framework SELL path.
 
 **Read caveats that bind any read** (full text: the archive; watch-standard v2.3, v2.4)
-- Clock domains: `evaluation_runs.run_ts` and `pipeline_runs.*_ts` are naive LOCAL; `hypothesis_status_history` is naive UTC.
-- `pre_trade_locked_at` is not evidence. `$.provider` is a label, not a value regime. `decision_r_attested` mixes two card kinds.
+- Clock domains: `evaluation_runs.run_ts` and `pipeline_runs.*_ts` are naive LOCAL; `hypothesis_status_history` and `reconciliation_corrections.applied_at` are naive UTC.
+- `pre_trade_locked_at` is not evidence. `$.provider` is a label. `decision_r_attested` mixes two card kinds.
 - The four dormant research harnesses are pinned to the pre-D84 gate.
-- `_SHADOW_EXPECTANCY_KEEP = 90`: a cited artifact is copied and committed with the read. Arms runs live under `shadow-arms-<iso>` and are on demand only.
+- `_SHADOW_EXPECTANCY_KEEP = 90`: a cited artifact is copied and committed with the read.
 - The shadow A+ arm prices entry-bar-low stops; its mean is reported only with that caveat and the pair table.
+- Arms depth is forward BARS in the log (`forward_sessions`); read #6's ages are calendar sessions. They are different cuts (1,033 against 1,095 rows at 30).
 
-## 5. Measured, and tool facts worth one line
+## 6. Tool and harness facts worth one line
 
-- **Boot cost about 194K this generation** (the previous was 268K): the state cut and CHARC's compaction paid. The watch-standard (two pages) and the charter (two pages) are the largest reads.
-- A ruling packet with its census read cost 15 to 25K; a plan-stage review 15 to 20K; the golden walk about 20K.
-- The glance's `T7 check` line prints for EVERY `by_design` entry of the week; read the label on the line.
-- `evaluation_runs` has no pipeline-run column: join through `pipeline_runs.evaluation_run_id`. `pattern_forward_observations` carries OHLC in `ohlc_today_json`; the canonical chain is the group's detection with the most rows.
-- A script that needs the operator's real config calls `apply_overrides(swing.config.load(...))`.
-- Git Bash `/tmp` is not readable from Python on this box: write temp files with a relative or `C:/` path.
-- **To check a ledger transcription of my ruling mechanically:** normalise whitespace and strip `> `, then test every line of the posted body for containment (done for L-RD-R0 on arcs 1 and 2: 0 missing). The orchestrator's script once truncated two ledgers and restored them; verify at each gate.
+- **The code gotchas left the root `CLAUDE.md` (boot-weight package 2, `4af059af`).** They live in nine files under `.claude/rules/`, loaded when a matching path is Read or Edited. **My reads through `git show` and Python trigger none of them.** Before a ruling that turns on SQLite, rounding or clock behaviour, Read `.claude/rules/sqlite-migrations.md` (and the index in root `CLAUDE.md` for the others) by hand.
+- Boot cost this generation: about 192K. A gate with its diff read: 15 to 25K. The arms read end to end: about 60K.
+- `evaluation_runs` has no pipeline-run column: join through `pipeline_runs.evaluation_run_id`. `candidate_criteria` (candidate_id, criterion_name, result) holds the per-criterion results.
+- A pre-migration backup is opened with plain `sqlite3` `mode=ro`, never through `swing`'s connect.
+- Git Bash `/tmp` is not readable from Python on this box; use the scratchpad or a `C:/` path. Long mail bodies go through a file and `--body-file`.
+- **While a merge tip is reported ready, main is frozen: commit nothing to it, docs included** (the orchestrator holds its own ledger commits the same way). A state-pointer commit waits for the landing.
 
-## 6. Errors of mine this generation (do not repeat)
+## 7. Errors of mine this generation (do not repeat)
 
-- **I posted over an unread peek.** `peek | head -1 && post` does not stop on a non-empty inbox. CHARC's clearance sat unread while my review went out; no conflict, by luck. Peek is its own tool call; read it; then post.
-- **I accepted three "both-open" signal names (XMAX, FROG, URTY) from a packet without checking arm B.** All three were wrong; the executing cell caught it. A named fixture row in a ruling is a fact about data: read it or say unverified.
-- **I wrote "no dissent" on CHARC's item in a post.** A concurring CC says nothing.
-- **I claimed a character-for-character match of the H2 clause in a post before running the check.** The check passed afterwards. Run it first.
-- My demand said arm A takes a "day-3-to-5 partial"; the engine's is session 3 exactly. It was marked unverified and the census caught it.
+- **I committed the arms study to main while D113's gated tip was built on it.** I took my own unpushed commit back and re-committed after the landing. Check for a ready tip before any commit.
+- **I told the operator "tonight's nightly" on a Saturday.** The orchestrator's mail had the right date. Check every dated statement against the calendar and the scheduler before saying it.
+- **I ran `peek` and `post` in one command once** (the inbox was empty). Peek is its own tool call.
+- **A gate post nearly carried an unverified clause** ("after the web process is restarted"); I removed it before posting. A sentence about a step I have not read is deleted or marked unverified.
+- The orchestrator's merge packets twice listed me as CC only when an executing-return gate was owed by this seat. Gate state is the gate-holder's: I took each gate and posted it. Do the same.
