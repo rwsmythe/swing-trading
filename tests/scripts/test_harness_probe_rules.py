@@ -210,3 +210,54 @@ def test_every_committed_rules_file_has_paths():
     repo = Path(__file__).resolve().parents[2]
     assert harness_probe._rules_files(repo)
     assert _no_paths_rows(repo) == []
+
+
+# ============================================================================
+# (d) a per-document cap: docs/orchestrator-context.md at 60,000 (package 1 of the
+#     rider); the other charters stay at 120,000. Synthetic roots only: the LIVE
+#     orchestrator-context.md is over 60,000 until package 1 lands, and the probe
+#     is EXPECTED to show ATTENTION on it until then; no test reads the live doc.
+# ============================================================================
+
+
+def _doc_row(root: Path, rel: str):
+    rows = [r for r in harness_probe._context_doc_checks(root) if r[1].startswith(rel + ":")]
+    assert len(rows) == 1, rows
+    return rows[0]
+
+
+def test_orchestrator_context_cap_is_60000_boundary_pair(tmp_path):
+    rel = "docs/orchestrator-context.md"
+    _write(tmp_path / rel, "o" * 60_000)
+    assert _doc_row(tmp_path, rel) == ("OK", f"{rel}: 60,000 chars (max 60,000)")
+    _write(tmp_path / rel, "o" * 60_001)
+    assert _doc_row(tmp_path, rel) == ("ATTENTION", f"{rel}: 60,001 chars (max 60,000)")
+
+
+def test_other_charters_keep_the_120000_cap(tmp_path):
+    for rel in harness_probe.CONTEXT_DOCS:
+        if rel == "docs/orchestrator-context.md":
+            continue
+        _write(tmp_path / rel, "c" * 60_001)
+        assert _doc_row(tmp_path, rel) == ("OK", f"{rel}: 60,001 chars (max 120,000)")
+        _write(tmp_path / rel, "c" * 120_001)
+        assert _doc_row(tmp_path, rel)[0] == "ATTENTION"
+
+
+def test_a_missing_context_doc_is_info_skipped(tmp_path):
+    rel = "docs/orchestrator-context.md"
+    assert _doc_row(tmp_path, rel) == ("INFO", f"{rel}: missing (skipped)")
+
+
+def test_main_reports_the_per_document_cap(tmp_path, monkeypatch, capsys):
+    import sys
+    _write(tmp_path / "CLAUDE.md", "# t\n\nline2\nline3\n")
+    _write(tmp_path / "docs" / "orchestrator-context.md", "o" * 60_001)
+    monkeypatch.setattr(sys, "argv", [
+        "harness_probe.py", "--root", str(tmp_path),
+        "--memory-dir", str(tmp_path / "no-such-memory-dir"),
+    ])
+    code = harness_probe.main()
+    out = capsys.readouterr().out
+    assert code == 1, out
+    assert "[ATTENTION] docs/orchestrator-context.md: 60,001 chars (max 60,000)" in out

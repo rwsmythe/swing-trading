@@ -37,6 +37,9 @@ CLAUDE_MD_LINE3_CHARS_MAX = 2_000
 CLAUDE_MD_GOTCHAS_CHARS_MAX = 55_000
 CLAUDE_MD_GOTCHA_BULLET_CHARS_MAX = 700
 CONTEXT_DOC_CHARS_MAX = 120_000
+# Per-document caps that override CONTEXT_DOC_CHARS_MAX (the boot-weight rider
+# package 1, 2026-12-12: orchestrator-context.md cost one seat ~48K tokens a boot).
+CONTEXT_DOC_CHARS_MAX_BY_DOC = {"docs/orchestrator-context.md": 60_000}
 # The path-scoped rules files (the boot-weight rider, 2026-12-12), relative to root.
 CLAUDE_RULES_DIR = ".claude/rules"
 # The state pointer cap (docs/harness-architecture.md section 6, operator-directed
@@ -270,6 +273,26 @@ def _has_paths_frontmatter(text: str) -> bool:
     return False
 
 
+def _context_doc_checks(root: Path) -> list[tuple[str, str]]:
+    """Report rows (level, line) for the live charter / context docs.
+
+    Pure + testable (root explicit). Each doc's cap is its entry in
+    CONTEXT_DOC_CHARS_MAX_BY_DOC, else CONTEXT_DOC_CHARS_MAX; ATTENTION only
+    when the character count STRICTLY exceeds it. A missing doc -> INFO.
+    """
+    rows: list[tuple[str, str]] = []
+    for rel in CONTEXT_DOCS:
+        doc = root / rel
+        if not doc.is_file():
+            rows.append(("INFO", f"{rel}: missing (skipped)"))
+            continue
+        size = _chars(doc)
+        cap = CONTEXT_DOC_CHARS_MAX_BY_DOC.get(rel, CONTEXT_DOC_CHARS_MAX)
+        level = "ATTENTION" if size > cap else "OK"
+        rows.append((level, f"{rel}: {size:,} chars (max {cap:,})"))
+    return rows
+
+
 def _rules_files(root: Path) -> list[Path]:
     """The top-level .claude/rules/*.md FILES under root, sorted (none -> [])."""
     rules_dir = root / CLAUDE_RULES_DIR
@@ -376,15 +399,9 @@ def main() -> int:
     for level, line in _claude_md_checks(root):
         report(level, line)
 
-    # Live charter / context docs
-    for rel in CONTEXT_DOCS:
-        doc = root / rel
-        if not doc.is_file():
-            report("INFO", f"{rel}: missing (skipped)")
-            continue
-        size = _chars(doc)
-        level = "ATTENTION" if size > CONTEXT_DOC_CHARS_MAX else "OK"
-        report(level, f"{rel}: {size:,} chars (max {CONTEXT_DOC_CHARS_MAX:,})")
+    # Live charter / context docs -- pure helper, the per-document caps.
+    for level, line in _context_doc_checks(root):
+        report(level, line)
 
     # State pointers (docs/*-state.md) -- pure helper, the 20,000-char cap.
     for level, line in _state_pointer_checks(root):
