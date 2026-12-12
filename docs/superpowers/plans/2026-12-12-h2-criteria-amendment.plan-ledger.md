@@ -161,3 +161,20 @@ Branch `h2-amendment`, worktree `.worktrees/h2-amendment`, base `5235a7d5` (main
 3. the ready report gives the tip sha, the tree sha and the suite line on a branch brought up to main, with Reviewer B and CHARC's gate on that tip; at step 4 the merge commit's tree must equal it.
 
 All three are applied by replacement in Step 0 of a fresh executing cell (`implementer-opus-high`).
+
+## Executing unit 1 -- Step 0, SS-1, T1, T1R DONE
+
+- Cell `implementer-opus-high`, depth at return **286,655** (orchestrator-read). It continues into unit 2.
+- Commits:
+  - `95d9707f`: Step 0, L-CHARC-PLAN conditions 1-3 by replacement.
+  - `144e4c4e`: T1. Migration 0044 plus every mirror, 46 files.
+  - `1828be6b`: T1R, a rename-only commit, `test_surface_renders_exactly_one_provenance_block` -> `test_surface_renders_one_provenance_block_per_amended_cohort`.
+- Orchestrator QA on disk:
+  - T1 removes zero `def test_` lines.
+  - The manifest diff is the header line only (`43` -> `44`).
+  - swing/ paths changed are only `db.py` and `0044_h2_decision_criteria_amendment.sql`.
+  - `t1r_suite.txt` reads EXIT=0.
+- **SS-1 (uncounted self-sweep):** one residual, the section-2 "no test renamed" sentence, which is CHARC condition 1. It was fixed in Step 0. No other residual.
+- **Pinned bytes:** re-derived independently, 886 B, sha256 `48c9e4b7...d23a2241`. A1, A2 (the stored value as bytes), A6 (the re-CREATE equals 0041's 1213 B) and A7 (every registry trigger is byte-equal at v43 and v44) PASS. The 0044 module: 32 passed.
+- **Full fast suite on the T1 tree:** 16620 passed, 13 skipped, EXIT 0 (15:56). On the T1R tree: the same counts, EXIT 0. **No red outside the file table, so CHARC condition 2 did not fire.**
+- Deviation, inside the envelope: the D29 test reads the never-amended criteria from the seeded DB (mode=ro; 3 asserted) rather than retyping them.
