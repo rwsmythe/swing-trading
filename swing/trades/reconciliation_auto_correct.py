@@ -2275,13 +2275,70 @@ def _read_discrepancy_resolved_by(
     return row[0]
 
 
+@dataclass(frozen=True)
+class TargetHeads:
+    """D113 C-7 (A): a discrepancy's chain head, scoped to its OWN target.
+
+    ``matching`` -- the unsuperseded rows whose ``(affected_table,
+    affected_row_id)`` equal the discrepancy's target, in the repo's order
+    (``applied_at``, then ``correction_id``); ``head`` -- the last of them;
+    ``fell_back`` -- True when no row matches the target, in which case
+    ``head`` is TODAY's answer, the discrepancy's last row (``None`` when it
+    has none)."""
+
+    matching: tuple[ReconciliationCorrection, ...]
+    head: ReconciliationCorrection | None
+    fell_back: bool
+
+
+def discrepancy_target_heads(
+    conn: sqlite3.Connection, discrepancy_id: int,
+) -> TargetHeads:
+    """D113 C-7 (A), (i), (iii) -- the ONE head selector the idempotent
+    replay and ``swing journal discrepancy override-correction`` share (SF-1).
+
+    A discrepancy's rows need not all target the discrepancy's own row: a
+    D113 sync row targets the TRADE while its act's discrepancy targets the
+    FILL, a split writes N insertion sentinels on NEW fills beside its anchor
+    on the original, and a ``correct_entry_date`` row targets the trade. So
+    the head is chosen among HEADS (``superseded_by_correction_id IS NULL``,
+    C-7 (i): a tier-3 chain still resolves to its chain head) that match the
+    target. When none matches -- a ``correct_entry_date`` discrepancy, or a
+    target that cannot be resolved -- the answer FALLS BACK to today's, the
+    last row (C-7 (iii)).
+
+    L9 (declared): a ``split_into_partials`` DELETEs the original fill and
+    the discrepancy's ``fill_id`` FK is ``ON DELETE SET NULL`` (0035:81), so
+    afterwards the discrepancy's own target is the TRADE: an entry-fill
+    split's head is the D113 sync row, and an exit-fill split matches no row
+    and falls back. Live incidence 0 splits."""
+    disc = _select_discrepancy(conn, discrepancy_id)
+    existing = list_corrections_by_discrepancy(conn, discrepancy_id)
+    try:
+        target: tuple[str, int] | None = _resolve_affected_target(disc)
+    except ValueError:
+        target = None
+    matching = tuple(
+        c for c in existing
+        if target is not None
+        and c.superseded_by_correction_id is None
+        and (c.affected_table, c.affected_row_id) == target
+    )
+    if matching:
+        return TargetHeads(matching=matching, head=matching[-1],
+                           fell_back=False)
+    return TargetHeads(matching=(), head=existing[-1] if existing else None,
+                       fell_back=True)
+
+
 def _idempotent_result_for(
     conn: sqlite3.Connection, discrepancy_id: int,
 ) -> CorrectionResult:
-    """Spec §5.3 idempotent return — look up the most recent correction
-    row for this discrepancy and return its shape without writing."""
-    existing = list_corrections_by_discrepancy(conn, discrepancy_id)
-    if not existing:
+    """Spec §5.3 idempotent return — the discrepancy's chain head, chosen by
+    the D113 C-7 target selector (:func:`discrepancy_target_heads`), returned
+    by shape without writing."""
+    head = discrepancy_target_heads(conn, discrepancy_id).head
+    if head is None:
         # Terminal resolution without a corresponding correction row.
         # This is legal for legacy resolutions like 'manual_override' that
         # pre-date the auto-correct service. Return a no-op result.
@@ -2297,8 +2354,6 @@ def _idempotent_result_for(
                 f"with no correction row; idempotent no-op"
             ),
         )
-    # Pick the current chain head (max applied_at, then max correction_id).
-    head = existing[-1]
     return CorrectionResult(
         correction_id=head.correction_id,
         affected_table=head.affected_table,

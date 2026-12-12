@@ -831,11 +831,10 @@ def test_d_chain_two_root_sync_supersedes_the_exits_head_across_discrepancies(
 
 
 # ---------------------------------------------------------------------------
-# C-7 -- the idempotent replay (red until T8 lands)
+# C-7 -- the idempotent replay (committed xfail-strict at T7; T8 lands it)
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="T8: the C-7 target-head selector")
 def test_d_c7_replay_returns_the_fill_row_not_the_sync_row(
     conn: sqlite3.Connection,
 ) -> None:

@@ -5839,7 +5839,9 @@ def discrepancy_override_correction_cmd(
         MultiRowCorrectionOverrideError,
         ReservedJournalFieldError,
         ValidatorRejectedError,
+        _is_entry_price_sync_row,
         apply_tier3_override,
+        discrepancy_target_heads,
     )
     from swing.trades.risk_policy import (
         NO_ACTIVE_POLICY_REFUSAL,
@@ -5896,35 +5898,64 @@ def discrepancy_override_correction_cmd(
         # tiebreaker; matches the most-recent-row heuristic the service
         # layer would attempt on insert) and surface a clear advisory to
         # the operator so they can audit the corrupt state independently.
-        sibling_rows = list_corrections_by_discrepancy(
-            conn, target.discrepancy_id,
-        )
-        chain_heads = [
-            r for r in sibling_rows
-            if r.superseded_by_correction_id is None
-        ]
+        #
+        # D113 SF-1 (C-7): a discrepancy's rows need not all target ITS row
+        # -- an entry-fill correction leaves the fill row AND the D113 sync
+        # row (which targets the trade), a split leaves its anchor and N
+        # insertion sentinels -- so several unsuperseded siblings are NOT a
+        # corrupted chain. The head is chosen by the ONE selector the
+        # idempotent replay uses, among the heads matching the discrepancy's
+        # own target; only a target matching no row keeps today's
+        # all-siblings computation below, unchanged (C-7 (iii)).
+        target_heads = discrepancy_target_heads(conn, target.discrepancy_id)
         chain_head_id: int | None = None
-        if len(chain_heads) > 1:
-            # Sort by correction_id DESC + pick the highest.
-            chain_heads.sort(
-                key=lambda r: r.correction_id, reverse=True,
+        if not target_heads.fell_back:
+            assert target_heads.head is not None  # matching is non-empty
+            chain_head_id = target_heads.head.correction_id
+            if len(target_heads.matching) > 1:
+                head_ids = [r.correction_id for r in target_heads.matching]
+                click.echo(
+                    f"WARNING: discrepancy {target.discrepancy_id} has "
+                    f"MULTIPLE chain heads on its own target "
+                    f"(correction_ids={head_ids}); this indicates "
+                    f"corrupted audit-chain state (expected exactly one "
+                    f"unsuperseded row per target). Picking the last in "
+                    f"applied order ({chain_head_id}) as the chain head; "
+                    f"audit the corrupt state via `swing journal "
+                    f"discrepancy show {target.discrepancy_id}` before "
+                    f"proceeding with the override.",
+                    err=True,
+                )
+        else:
+            # The fallback: today's all-siblings computation, unchanged.
+            sibling_rows = list_corrections_by_discrepancy(
+                conn, target.discrepancy_id,
             )
-            chain_head_id = chain_heads[0].correction_id
-            head_ids = [r.correction_id for r in chain_heads]
-            click.echo(
-                f"WARNING: discrepancy {target.discrepancy_id} has "
-                f"MULTIPLE chain heads (correction_ids={head_ids}); "
-                f"this indicates corrupted audit-chain state (expected "
-                f"exactly one row with superseded_by_correction_id "
-                f"IS NULL). Picking the highest correction_id "
-                f"({chain_head_id}) as the deterministic chain head; "
-                f"audit the corrupt state via `swing journal "
-                f"discrepancy show {target.discrepancy_id}` before "
-                f"proceeding with the override.",
-                err=True,
-            )
-        elif len(chain_heads) == 1:
-            chain_head_id = chain_heads[0].correction_id
+            chain_heads = [
+                r for r in sibling_rows
+                if r.superseded_by_correction_id is None
+            ]
+            if len(chain_heads) > 1:
+                # Sort by correction_id DESC + pick the highest.
+                chain_heads.sort(
+                    key=lambda r: r.correction_id, reverse=True,
+                )
+                chain_head_id = chain_heads[0].correction_id
+                head_ids = [r.correction_id for r in chain_heads]
+                click.echo(
+                    f"WARNING: discrepancy {target.discrepancy_id} has "
+                    f"MULTIPLE chain heads (correction_ids={head_ids}); "
+                    f"this indicates corrupted audit-chain state (expected "
+                    f"exactly one row with superseded_by_correction_id "
+                    f"IS NULL). Picking the highest correction_id "
+                    f"({chain_head_id}) as the deterministic chain head; "
+                    f"audit the corrupt state via `swing journal "
+                    f"discrepancy show {target.discrepancy_id}` before "
+                    f"proceeding with the override.",
+                    err=True,
+                )
+            elif len(chain_heads) == 1:
+                chain_head_id = chain_heads[0].correction_id
 
         if not force:
             click.echo(
@@ -5936,7 +5967,16 @@ def discrepancy_override_correction_cmd(
                 f"schwab_said={target.source_canonical_value_json}"
             )
             click.echo(f"proposed override: {parsed_truth!r}")
-            if chain_head_id == target.correction_id:
+            if _is_entry_price_sync_row(target):
+                # D113 (T6, L18): the service refuses a sync-row target
+                # whatever the payload; the chain-head line would mislead.
+                click.echo(
+                    f"correction {target.correction_id} is a D113 "
+                    "entry_price sync row: trades.entry_price is derived "
+                    "and cannot be overridden; correct the entry FILL's "
+                    "correction instead (the sync follows)."
+                )
+            elif chain_head_id == target.correction_id:
                 click.echo(
                     f"this correction (id={target.correction_id}) IS "
                     "the current chain head."
