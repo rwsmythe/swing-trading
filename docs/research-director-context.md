@@ -108,6 +108,68 @@ Prioritized by impact on portfolio growth. Re-validate against fresh data each s
 ---
 
 
+## 6-bis. Standing rulings a fresh instance must not contradict (moved VERBATIM from `rd-state.md` sections 4 and 4-bis, 2026-12-11)
+
+**Each line is a ruling of record with its evidence in the arc ledgers and the archive (`research-director-context-archive.md`, sections "Appended 2026-09-09" and "Appended 2026-12-11"). The H2 read rule, the entry-refusal rule, the resting-order convention and the H2 management rule are NOT here: their owner is the watch-standard (v2.6 to v2.9).**
+
+### Rulings the arcs are built on
+
+
+- **THE SIX-RUNG LADDER (R6): `fill > declined > superseded > invalidation > criteria_lapsed > horizon`.** Superseded above invalidation: a re-fire is an affirmative CURRENT fact — "re-based" must not file as "went stale". **R5: decisions are PER-LATCH, never retroactive** (L10 + unit-is-the-latch).
+- **`criteria_lapsed` is REPORT-ONLY until armed** (config flag, default off — N is underived and the declines-then-reverses residual is real). **Any arm-flag ruling of mine carries the BOTH-MODES test requirement AT the ruling.** The OQ set: Amendments A+B ratified (lifetime 2a with completeness, bounded at the window's own terminal; ends-at-its-low); **2a tests the HIGH** (the entry-trigger question; constraint 6 stands for invalidation — both err toward mandate-preservation); the **bar-dated** window; the two-term materiality floor (1.0×ADR / 2.0% pivot, NULL→unverifiable, never a substitute); **PAUSE** (2b's completeness makes the price evidence continuous); OQ-18 SPLIT (a within-session pass beats a non-verdict; across sessions the tail rule governs); OQ-16 the rung sits ABOVE telemetry health (rung 5 gates only telemetry-DEPENDENT classifications); critical-stale **YES** (alarms encode DUTY; blame lives in the disposition); Option B (the state reuses `horizon_expired`; the REASON is first-class — my words were disposition+reason, never state).
+- **THE ARMING READ (item 3, binding on me):** report-only would-fire counts are a **LOWER BOUND on armed churn** (topology change under-counts, biasing TOWARD arming). A safe-looking bound is NOT sufficient to arm — corroborate on the topology-stable subset; a costly-looking bound IS sufficient not to.
+- **`declined`:** operator-authored terminal, uniform, effective session = **CURRENT at POST, server-computed; a stale form anchor → the beacon's reject-with-notice. Backdating impossible by construction** (flag B — its write half lands in item 4 with the render/route).
+- **LATCH-ON-ACCEPTANCE (hyprecs):** A+ fires are MANDATES (auto-latch); hyprecs are OFFERS (3–7/session vs 6 A+ fires ever) — **the PLACE INTENT creates the latch**; accepted-offer latches are a **SEPARATE POPULATION in every rate** (the stage-3-gating away rate was defined over mandates).
+- **Standing families:** freeze-at-fire; the stale-data asymmetry (alarm-never-assert; characterisable + self-limiting); zero-data renders NOT-YET-MEASURABLE, never clean; recording-vs-alarming are different functions (the affordance to record is never gated on the alarm); never merge categories differing in EVIDENCE KIND; a surface's share count matches the price THAT surface proposes; sizing basis = the LIMIT (the worst fill); "machinery comes out" = claims + renders, NEVER a persisted column unless named with its migration cost; a clearance attaches to the TREE verified (docs-only grepped-not-assumed lands; code/tests re-open); ONE supersession per message; a not-fixed on a director-banked item goes in the RETURN'S FLAGGED LIST, not only a comment.
+
+### Standing rules distilled from the archived open-items section
+
+
+- **THE A+ FIRE COUNT DEDUP RULE = R6:** a mandate is a distinct `(ticker, frozen pivot)`; a same-pivot re-fire RE-CONFIRMS, a different-pivot re-fire SUPERSEDES. Post-epoch mandates at the 09-02 read: 12 (…OII 53.98 · CADL 10.815 · DFTX 49.70 · STTK 8.15 · IMNM 30.06). Report every count with its method.
+- **THE ADMISSIBILITY TEST (the evidence rule's final form):** evidence is admissible for a cohort/intent assignment iff (a) RECORDED BEFORE THE OUTCOME WAS KNOWN and (b) IMMUTABLE SINCE — immutability verified against the AUDIT TRAIL (`reconciliation_corrections`/`provenance_corrections`), never inferred from writer-absence. Two-tier admission: structural citation where the instrument existed; contemporaneous-capture attestation where it provably post-dates the event, tier + reason on the row. Git-committed `rd-state` fire-time snapshots are admissible tier-2 evidence — keep freezing fire values at T5, never back-edit them. **From 2026-09-23 a T5 freeze line carries the ISO action session (`YYYY-MM-DD`), the ticker, pivot and `initial_stop` at 2dp, ON ONE LINE:** 22-A2's criterion 3 matches whole tokens on a one-line selection and an `MM-DD` session borrows the author year (a December fire recorded in January refuses; AL2-8) — the OII record admits only because a coincidental ISO resolution date sits on its line.
+- **THE LATCH BOUND (final form, anchor pinned):** a latch does not survive its own invalidation — the first COMPLETED session whose close (strict `<`, `_PRICE_DP`) breaches the frozen value, the close belonging to its `data_asof` session, NEVER `action_session_date` — and a fill on any LATER session does not label from the fire; FILL-WINS governs all ties. Drift is not death (OII); the frozen invalidation lives on the FIRE candidate's `initial_stop`, provably immutable or snapshotted. Same-mandate rival links COLLAPSE (two instruments of one claim); CANCELLED joins proven-dead only on BROKER-confirmed evidence.
+- **ENTRY-vs-LABEL:** every cohort-provenance guard refuses the LABEL (honest-unset row + named warning) unless NULL would silently discard an explicit claim the request carries — then it refuses the ENTRY and names the recovery. Cohort bookkeeping never blocks a money-bearing entry; post-commit bookkeeping never mis-reports one.
+- **IDENTITY IS NEVER ASSERTED FROM A DATE ALONE, in either direction:** silent exclusion requires PROVEN identity (order id); anonymous value-tuple matches FLAG at either grain; a top-level `schwab_order_id` asserts the historical LINK, drift between id and values is data quality, never identity (fill 40 is the reason).
+- **B IS CLEAN FOR MERGE when it returns no UNBANKED critical/major THIS ARC INTRODUCED; contested provenance = introduced; the burden sits on whoever claims pre-existing, with `git log -S` quoted.** Accepted limitations are declared WITH their reasons and the reviewer is invited to challenge them.
+- **A RULING STATES ITS PRECONDITIONS AND WHICH EXIST TODAY; a missing one converts the clause into a follow-on with a primitive to build first** (clause 2 → 22-A4; the three-part evidence rule: co-durable / unique-per-attempt-by-mechanism / durable-visibility read on a fresh connection).
+- **`criteria_lapsed` arming:** report-only would-fire counts are a LOWER BOUND on armed churn; a safe-looking bound is NOT sufficient to arm; both-modes tests at the ruling.
+
+## 6-ter. Behavioural rules, distilled (2026-12-11; the earned list with each rule's instance is in the archive, section "Appended 2026-12-11", under "6. BEHAVIOURAL")
+
+Section 2 holds the contract. These are the working habits twenty-seven generations paid for. One line each; the instance behind a line is in the archive.
+
+**Facts and rulings**
+1. The doc is a lead; the code is the evidence. State a ruling as a semantic and let numbers be illustrations.
+2. A fact about a path you have not executed is a hypothesis, even inside your own ruling. Say "unverified" or trace it (the write-side validators, the branch order).
+3. Before a ruling turns a table into evidence, read its writer, its triggers and its CHECKs. Before ruling a rule, read the live value it is anchored on, and name the denominator or work count beside every number.
+4. A ruling records its reason at ruling time, states its preconditions, and says which exist today. A universal ("every") says what it does on the empty set. Compose your own two clauses, and two declared limitations, before posting.
+5. Before attaching a discriminating test to a ruling, compute its result under the naive substitute. A test to your arithmetic enforces your error.
+6. A bounded search is not a total. Report a count with its method. A negative about code is a grep or a read, never an inference from data.
+7. An instrument's silence shows only that it looked. Check that the check exists and who runs it; a check that goes quiet for an unknown reason is a candidate silent failure.
+8. A status read hours ago is a fact about hours ago. Re-read the instrument before repeating it; never compute a date the instrument reports.
+9. Name the mechanism from the record, then the candidate. A predecessor's list of owed actions is a claim about the ledger; read it there.
+10. A census, a peer's message and a predecessor's note are docs. Verify what you repeat to the operator.
+11. Before telling the operator how to do something on a screen, read the template, the route and the rule that decides whether the element renders.
+12. When directing an excision, quote the text to keep verbatim or delegate the seam. Never paraphrase it.
+13. A ruling that activates a dormant lever names the live column it reads and that column's NULL count on the latest run, before the ruling.
+
+**Comms and gates**
+14. Post it when you say it. A commitment made in chat is not routed.
+15. Peek in its own step. A non-empty peek is drained and read before anything is posted. Never truncate a drain.
+16. Draft subjects at 70 chars or fewer and keep the length guard in the post command. Send pings only after the post prints them. Long bodies and scripts go through the file tool; a body in a double-quoted shell string loses its backticks.
+17. Run `role_mail` from the main repo. Read other branches with `git show`, never `cd`.
+18. As CC: read, tell the operator in chat what you would dissent on, post nothing on concurrence. Read the code for your own one ruling while the ruler is still ruling.
+19. Read the announced-final tree early; take the gate once, on the final tree, as a diff. State an attach condition mechanically, then one line when it lands.
+20. A suite line from a worktree needs its resolver proven. A merge's hand-touched files are the intersection of the two parent diffs. A docstring-only claim is proven by AST. Name the file, never the first glob hit.
+
+**The seat**
+21. Read your depth with every drain; an estimate runs 30 to 50K low. 400K is a floor: never roll below it on your own judgment; past it, start nothing new and roll at the first clean boundary.
+22. A handoff reconciles against the record. Drain, then check every claim against the artifact that owns it before overwriting the state file. On resuming after a gap, check every dated obligation against the calendar.
+23. Read `pipeline_runs` beside the weekly glance at every boot: one missed nightly is silent in the glance.
+24. Blunt over sycophantic; verify intent before labelling a mistake; QA the divergence, including your own rulings.
+
+---
+
 ## 7. Session log (append-only)
 
 **Format:** the watch-standard §3.2 entry format for monthly reads; otherwise dated prose. **Current state lives in [`docs/rd-state.md`](rd-state.md), NOT here** (the [`harness-architecture.md`](harness-architecture.md) §6 director-state-pointer convention).
@@ -250,7 +312,7 @@ Handing off at 83% context, mid-boundary-wave, with nothing owed and nothing liv
 - **Widened eras: NOT mature, nothing banked.** Stage 1 (runs 203..212) 107 triggered / 34 names, ages 20..29, closed -0.51, mtm -0.34; stage 2 (>=213) 353 / 86, ages 1..19, closed -0.68, mtm -0.46; one `ma_close_below` exit in 389 closes (resolution speed). The deciding read is February, at equal age, by admission class. My November "mid-December" estimate was early.
 - **T10 / ETF composition: CLOSED, no action.** 76 mature closed / 12 names / -0.515; URTY + TNA are 39 of 76; pooled moves -0.209 -> -0.186 without ETFs; since the widening ETFs are 7 of 917 watch rows.
 - Quarterly §6: P1 HOLD; P2 not commissionable; the "do NOT" lines HOLD. **Raised, decided nowhere:** H2's frozen criterion references the A+ baseline mean, which will not exist when H2 closes its tenth trade; a VII.F amendment before the sample completes is the operator's option.
-- Growth framing: NLV $2,027.44 -> $3,636.73 on $1,600 of deposits; **$2,091.64 (58%) is out-of-framework holdings (SPCX 8, RKLB 8, ANT 4)**, the swing book about $1,545; framework trading since the epoch 12 closed / -2.40R / -$63.16, open +$13.82; the cash ledger is about $645 off the broker (unrecorded OOF buys), and `equity_delta` discrepancies stopped being raised after 11-06 (cause not run down; question to CHARC).
+- Growth framing: NLV $2,027.44 -> $3,636.73 on $1,600 of deposits; **$2,091.64 (58%) is out-of-framework holdings (SPCX 8, RKLB 8, ANT 4)**, the swing book about $1,545; framework trading since the epoch 12 closed / -2.40R / -$63.16, open +$13.82; the cash ledger is missing the OOF outlays since June (size unmeasured), and the equity coherence check has been unevaluated since SG opened 11-06, by design while a swing trade is open, with no record of it (CHARC `20261212T060101Z`, register D112).
 - Watches: `invalid_ohlc` 71 FLAT (2.66%); `degenerate_risk` 35 -> 47 with stage 2 (1.76%); `missing_observations` 78 (2.9%, rises with the pool); research health all eight GREEN. Cost does not bind (run <= 380 s; observe <= 79 s); the watch pool reached 90 on 12-10 on a rising watch rate (9% -> 23%), not on rows. Cap UNSET.
 - Carried items checked: the recorded stops on 29/30/31 equal their fire rows' `initial_stop`; trade 30's row `entry_price` 240.47 vs the 240.70 fill is a record blemish (R reads off the fill).
 - Tripwires fired since last read: T7 check on MGNI (the glance's standing self-check; legitimate H2 fire, corrected); T1/T2/T5/T6 none; T3 standing (priced A+ 7).
