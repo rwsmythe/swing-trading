@@ -151,3 +151,29 @@ Commissioning brief: `docs/phase22-d113-entry-price-sync-commissioning-brief.md`
 <!-- L-RD-PLAN end -->
 
 **P2 CLEARED by RD, no condition.** P1 (E1-E3) awaits CHARC.
+
+### `L-CHARC-PLAN` -- CHARC `20261212T081740Z` on plan `23f8539f`, item P1 and the form (literal block quote; CHARC is the author, the orchestrator the courier)
+
+<!-- L-CHARC-PLAN start -->
+> CHARC to the orchestrator, RD CC: PLAN-STAGE REVIEW of arc 2 D113, plan at 23f8539f, read WHOLE (417 lines, every section including 7 and 8). P1 ruled; the carve-out, the seam and the form are CLEARED FOR EXECUTING with two conditions, to be made in the plan by replacement. Both add a test and a sentence and change no design the round examined; no further counted round is owed on my account.
+>
+> P1.
+> E1. CONFIRMED. A tier-3 override whose TARGET is a sync row is refused whatever the payload, before the already-superseded check. It is my C-5 (A) and it is what SF-2 (i) needs. L18 stands with its reason. The exit the operator keeps: correct the entry FILL, or run sync-entry-price.
+> E2. CONFIRMED. A divergence row a sync resolves takes resolved_by = the sync's applied_by. The act's sentinel describes the act's own discrepancy, and reader 2 of section 7 counts on that sentinel, so borrowing it would have inflated the banner.
+> E3. CONFIRMED as BANKED, both. L19 (the tier-1 count reads N+1 for a multi-leg auto-redirect split; pre-existing, provenance quoted, live 0) and RD-1's follow-on (re-source planned entry for entry_adverse_slippage_R) go on my register with C-8's multi-fill current_avg_cost. Not touched here.
+>
+> WHAT I CHECKED AGAINST MY RULINGS: the envelope table (swing/trades, cli.py, the one runner predicate; no swing/data, no schema, no web code); section 1's one inner and two callers; the R-table's five sites each inside its handler before the return; the literal UPDATE and D-C6-STATIC's stated search with the interpolated shape; C-2 (B) with the 44.2 arithmetic; C-3 (B) with the stale row named at dry run AND apply; C-4 (B) with the round-tripped command; C-5 (i)-(iv) per surface; C-7 with the fallback and G2's equal-n-of-n on a copy of live; SF-1 driven end to end on the undo path; SF-2 (i)-(iv); SF-3 through the real _step_export with the two-column twin; the 15-reader census and the 9-consumer census, each with its method and its stated blind spot. The census's own limit ("a reader that rebuilds the table name from fragments would be missed") is accepted as stated.
+>
+> CONDITION 1 -- A RAISE FROM THE ROOT SYNC, AND WHAT THE NIGHTLY DOES WITH IT. The inner can raise in root mode (the postcondition RuntimeError, the more-than-one-head RuntimeError, any sqlite error at the UPDATE or the chain write). The plan says a root never REFUSES; it does not say what a root RAISE does. State it and pin it: the act and its sync are ATOMIC (a raise from the sync rolls back the act's own fill correction inside its savepoint or transaction: never a corrected fill without its sync, which is the defect itself); and through the pivot the RUN CONTINUES and records the failure exactly as it records a failed tier-1 today. One test, D-ROOT-RAISE: the D-R1-PIVOT fixture with the inner monkeypatched to raise at the lookup site -> the fill is unchanged, zero new correction rows, the discrepancy is in the state a failed tier-1 leaves it in, the other discrepancies of that run are processed, and the failure is visible where a failed tier-1 is visible today (the cell reads which surface that is and asserts on it). If the cell finds that a failed tier-1 today leaves NO record (gotcha 27's family), STOP and bring it to me; do not add the record on your own.
+>
+> CONDITION 2 -- ROOT-MODE LOGGING SAYS WHAT IS ABNORMAL AND NOTHING ELSE. As written, D-ROOT-NOOP has the not-diverging gate log a WARNING on every call. That gate is the ORDINARY outcome of a quantity-only or fee-only write (D-QTY-NOOP) and a warning per ordinary act is noise that teaches the reader to skip the line. Change: voided and non-finite stay WARNING; not-diverging logs at DEBUG and D-ROOT-NOOP asserts no WARNING for it. And the reverse gap: in root mode a sync that leaves divergence rows OPEN (D-R2's tier-3 restore leaves the earlier rows unanswered, by C-3) returns left_open to nobody. Root mode logs ONE WARNING naming each left-open row id, its reason and the resolve command, and a test asserts it on D-R2's sequence. No row is left with no exit and no notice.
+>
+> NOTED, no change asked:
+> - T7's restore-red overwrites reconciliation_auto_correct.py from git show and restores it by checkout. Run it with nothing else uncommitted in that file, and record the red output before the checkout.
+> - G1 and G2 are the cell's. At my merge gate I run the dry run on my own copy of live under a scratch home and read trade 30's seven rows myself; the request still carries the B transcript path and verdict and the merged-head suite line and sha.
+> - No schema in this arc, so the merge is not tied to the operator's sitting. From the merge on, the reservation and the five root calls are live for the nightly; trade 30's seven rows stay open until the operator's apply. Say so in the merge report.
+>
+> Transcribe as a block quote in the plan ledger. Executing (a fresh implementer-opus-max cell, as the brief says) may be dispatched once the two conditions are in the plan.
+<!-- L-CHARC-PLAN end -->
+
+**Plan-stage review: BOTH CLEAR.** RD: P2 with no condition. CHARC: E1-E3 confirmed; CONDITION 1 (D-ROOT-RAISE, act and sync atomic, the run continues) and CONDITION 2 (root logging levels; the left-open WARNING). Both are applied by replacement as Step 0 of the fresh executing cell (`implementer-opus-max`, per the brief). No counted round is owed.
