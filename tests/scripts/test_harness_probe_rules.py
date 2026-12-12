@@ -26,6 +26,8 @@ from __future__ import annotations
 import importlib.util
 from pathlib import Path
 
+import pytest
+
 _MODULE_PATH = Path(__file__).resolve().parents[2] / "scripts" / "harness_probe.py"
 _spec = importlib.util.spec_from_file_location("harness_probe", _MODULE_PATH)
 harness_probe = importlib.util.module_from_spec(_spec)
@@ -383,12 +385,30 @@ def test_an_unreadable_rules_file_is_attention_and_the_probe_carries_on(tmp_path
 # ============================================================================
 
 
+def _clean_git_env() -> dict[str, str]:
+    """The environment minus every GIT_* variable: GIT_DIR, GIT_WORK_TREE and
+    GIT_INDEX_FILE (set inside a git hook, or exported by a review runner) would
+    otherwise redirect these tests' git writes to a real repository (Codex R1-1)."""
+    import os
+    return {k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_")}
+
+
+@pytest.fixture(autouse=True)
+def _no_inherited_git_env(monkeypatch):
+    """The probe's own git calls in every test here start from a clean env too."""
+    import os
+    for key in [k for k in os.environ if k.upper().startswith("GIT_")]:
+        monkeypatch.delenv(key)
+
+
 def _git(root: Path, *args: str) -> None:
     import subprocess
-    subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True,
+                   env=_clean_git_env())
 
 
 def _git_root(root: Path) -> Path:
+    root.mkdir(parents=True, exist_ok=True)
     _git(root, "init", "-q")
     return root
 
@@ -567,3 +587,38 @@ def test_the_bullet_sum_row_is_unchanged_by_the_load_meter(tmp_path):
     _rule_of_chars(tmp_path, "a.md", 15_001)
     level, line = _total_row(harness_probe._claude_md_checks(tmp_path))
     assert level == "OK" and line.endswith(f": {15_001 - len(_FM) - 1:,} (max 55,000)")
+
+
+# ============================================================================
+# Codex R1-1 Major: git's repository-selection variables (GIT_DIR, GIT_WORK_TREE,
+# GIT_INDEX_FILE) override `git -C root`, so a probe run inside a git hook or under
+# an exported GIT_DIR answered about ANOTHER repository or index (a false OK). The
+# probe now runs git with every GIT_* variable removed.
+# ============================================================================
+
+
+def _decoy_with_a_md_staged(tmp_path: Path) -> Path:
+    decoy = _git_root(tmp_path / "decoy")
+    _rule(decoy, "a.md", ["- one"])
+    _git(decoy, "add", "-f", ".claude/rules/a.md")
+    return decoy
+
+
+def test_an_inherited_git_dir_does_not_redirect_the_check(tmp_path, monkeypatch):
+    root = _git_root(tmp_path / "root")
+    _rule(root, "a.md", ["- one"])  # NOT tracked in root
+    decoy = _decoy_with_a_md_staged(tmp_path)
+    monkeypatch.setenv("GIT_DIR", str(decoy / ".git"))
+    monkeypatch.setenv("GIT_WORK_TREE", str(decoy))
+    assert harness_probe._rules_tracking_checks(root) == [(
+        "ATTENTION",
+        ".claude/rules/a.md: not tracked by git -- every other clone and worktree lacks it",
+    )]
+
+
+def test_an_inherited_git_index_file_does_not_give_a_false_ok(tmp_path, monkeypatch):
+    root = _git_root(tmp_path / "root")
+    _rule(root, "a.md", ["- one"])  # NOT tracked in root
+    decoy = _decoy_with_a_md_staged(tmp_path)
+    monkeypatch.setenv("GIT_INDEX_FILE", str(decoy / ".git" / "index"))
+    assert harness_probe._rules_tracking_checks(root)[0][0] == "ATTENTION"

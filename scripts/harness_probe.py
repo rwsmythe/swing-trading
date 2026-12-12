@@ -387,10 +387,14 @@ def _rules_tracking_checks(root: Path) -> list[tuple[str, str]]:
         return [("INFO", f"{CLAUDE_RULES_DIR}: git tracking not checked "
                          "(root is not a git work-tree root)")]
     unknown = f"{CLAUDE_RULES_DIR}: git tracking unknown"
+    # GIT_DIR, GIT_WORK_TREE and GIT_INDEX_FILE override `-C root` (set inside a
+    # git hook, or exported by a review runner): without them removed the check
+    # can answer about another repository or index -- a false OK (Codex R1-1).
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_")}
     try:
         top = subprocess.run(
             ["git", "-C", str(root), "rev-parse", "--show-toplevel"],
-            capture_output=True, timeout=GIT_TIMEOUT_SECONDS,
+            capture_output=True, timeout=GIT_TIMEOUT_SECONDS, env=env,
         )
         top_dir = top.stdout.decode("utf-8", errors="replace").strip()
         if top.returncode != 0 or not top_dir:
@@ -399,7 +403,7 @@ def _rules_tracking_checks(root: Path) -> list[tuple[str, str]]:
             return [("ATTENTION", f"{unknown} (root is not the top of its git work tree)")]
         listed = subprocess.run(
             ["git", "-C", str(root), "ls-files", "-z", "--", CLAUDE_RULES_DIR],
-            capture_output=True, timeout=GIT_TIMEOUT_SECONDS,
+            capture_output=True, timeout=GIT_TIMEOUT_SECONDS, env=env,
         )
     except (OSError, subprocess.SubprocessError) as exc:
         return [("ATTENTION", f"{unknown} ({type(exc).__name__})")]
