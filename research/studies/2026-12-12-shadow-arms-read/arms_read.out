@@ -1,0 +1,185 @@
+ROWS 4893 Counter({('B', 'Broad-watch baseline'): 1620, ('C', 'Broad-watch baseline'): 1620, ('A', 'Broad-watch baseline'): 1573, ('A', 'Near-A+ defensible: extension test'): 19, ('B', 'Near-A+ defensible: extension test'): 19, ('C', 'Near-A+ defensible: extension test'): 19, ('B', 'A+ baseline'): 8, ('C', 'A+ baseline'): 8, ('A', 'A+ baseline'): 7})
+
+== 1. ERA x ARM, broad-watch (rows, max fwd, then >=30 and >=60: closed_only | mtm | open share)
+  pre-D84 (run<200) A rows=1106 names=191 maxfwd=80
+      >=30: closed n=1026 mean=-0.2123 [-0.316,-0.108] | mtm n=1026 mean=-0.2123 [-0.316,-0.108] | open 0.000
+      >=60: closed n=629 mean=-0.3235 [-0.455,-0.192] | mtm n=629 mean=-0.3235 [-0.455,-0.192] | open 0.000
+  pre-D84 (run<200) B rows=1146 names=196 maxfwd=80
+      >=30: closed n=1049 mean=-0.2097 [-0.244,-0.175] | mtm n=1055 mean=-0.2024 [-0.237,-0.167] | open 0.006
+      >=60: closed n=646 mean=-0.2088 [-0.251,-0.167] | mtm n=646 mean=-0.2088 [-0.251,-0.167] | open 0.000
+  pre-D84 (run<200) C rows=1146 names=196 maxfwd=80
+      >=30: closed n=760 mean=-0.6985 [-0.753,-0.644] | mtm n=1055 mean=-0.4276 [-0.480,-0.375] | open 0.280
+      >=60: closed n=490 mean=-0.7257 [-0.786,-0.665] | mtm n=646 mean=-0.4836 [-0.548,-0.419] | open 0.241
+  D84 pre-widen (200-202) A rows=7 names=7 maxfwd=32
+      >=30: closed n=7 mean=+0.6186 [-0.532,+1.769] | mtm n=7 mean=+0.6186 [-0.532,+1.769] | open 0.000
+      >=60: none
+  D84 pre-widen (200-202) B rows=8 names=8 maxfwd=32
+      >=30: closed n=5 mean=-0.1245 [-0.666,+0.417] | mtm n=7 mean=+0.2312 [-0.362,+0.825] | open 0.286
+      >=60: none
+  D84 pre-widen (200-202) C rows=8 names=8 maxfwd=32
+      >=30: closed n=3 mean=-0.6667 [-1.320,-0.013] | mtm n=7 mean=+0.2354 [-0.492,+0.963] | open 0.571
+      >=60: none
+  stage 1 (203-212) A rows=107 names=34 maxfwd=29
+      >=30: none
+      >=60: none
+  stage 1 (203-212) B rows=108 names=35 maxfwd=29
+      >=30: none
+      >=60: none
+  stage 1 (203-212) C rows=108 names=35 maxfwd=29
+      >=30: none
+      >=60: none
+  stage 2 (>=213) A rows=353 names=86 maxfwd=19
+      >=30: none
+      >=60: none
+  stage 2 (>=213) B rows=358 names=86 maxfwd=19
+      >=30: none
+      >=60: none
+  stage 2 (>=213) C rows=358 names=86 maxfwd=19
+      >=30: none
+      >=60: none
+
+== 2. PAIRED in PRICE terms (% of the entry fill; same entry on every arm), broad-watch
+  B-A fwd>=0: pct n=1573 mean=-2.5561 [-2.945,-2.167] | R (each arm's own unit) n=1573 mean=+0.0558 [-0.017,+0.129]
+  B-A fwd>=30: pct n=1033 mean=-3.2493 [-3.777,-2.722] | R (each arm's own unit) n=1033 mean=+0.0007 [-0.089,+0.091]
+  B-A fwd>=60: pct n=629 mean=-2.5526 [-3.174,-1.931] | R (each arm's own unit) n=629 mean=+0.1040 [-0.011,+0.219]
+  C-B fwd>=0: pct n=1620 mean=-3.1174 [-3.663,-2.572] | R (each arm's own unit) n=1620 mean=-0.1547 [-0.182,-0.128]
+  C-B fwd>=30: pct n=1062 mean=-4.5674 [-5.375,-3.760] | R (each arm's own unit) n=1062 mean=-0.2237 [-0.264,-0.184]
+  C-B fwd>=60: pct n=646 mean=-5.2022 [-6.324,-4.081] | R (each arm's own unit) n=646 mean=-0.2748 [-0.330,-0.220]
+  C-A fwd>=0: pct n=1573 mean=-5.5674 [-6.233,-4.902] | R (each arm's own unit) n=1573 mean=-0.0928 [-0.169,-0.016]
+  C-A fwd>=30: pct n=1033 mean=-7.6586 [-8.601,-6.716] | R (each arm's own unit) n=1033 mean=-0.2138 [-0.309,-0.119]
+  C-A fwd>=60: pct n=629 mean=-7.6536 [-8.867,-6.440] | R (each arm's own unit) n=629 mean=-0.1640 [-0.287,-0.042]
+  level, % of entry, fwd>=60: {'A': 'n=629 mean=-1.5604 [-1.984,-1.137]', 'B': 'n=646 mean=-3.9603 [-4.752,-3.168]', 'C': 'n=646 mean=-9.1624 [-10.443,-7.882]'}
+  risk per share as % of entry, fwd>=60 (median): {'A': 3.34, 'B': 17.67, 'C': 17.67}
+
+== 3. ARM C, broad-watch, fwd>=60: what is open, and what it would take
+  rows 646 open 156 open mtm n=156 mean=+0.2769 [+0.153,+0.401] log_state {'LOG_TERMINATED': 127, 'LOG_EXTENDING': 29}
+  open rows mtm > 0: 81 | >= +1R: 29 | >= +2R: 6 | latched: 6
+  C trails B by 177.5R in total over 646 rows; the 156 open rows would each have to ADD +1.14R to their marks to close it
+  LOG_TERMINATED open rows (their mark is final): n=127 mean=+0.2605 [+0.113,+0.408] | LOG_EXTENDING: n=29 mean=+0.3484 [+0.184,+0.513]
+  arm B by exit (fwd>=60): {'breakeven_stop': 'n=4 mean=+0.3444 [+0.168,+0.521]', 'initial_stop': 'n=137 mean=-0.9333 [-0.978,-0.888]', 'ma_close_below': 'n=505 mean=-0.0166 [-0.053,+0.020]'}
+  arm C by exit (fwd>=60): {'breakeven_stop': 'n=72 mean=-0.0082 [-0.019,+0.003]', 'horizon_mtm': 'n=156 mean=+0.2769 [+0.153,+0.401]', 'initial_stop': 'n=384 mean=-1.0381 [-1.048,-1.028]', 'ma_close_below': 'n=34 mean=+1.2837 [+1.063,+1.504]'}
+  arm C rows that ever latched +2R (all depths): 87 of 1620 | n=87 mean=+1.2974 [+1.117,+1.478] | exits {'ma_close_below': 61, 'horizon_mtm': 9, 'breakeven_stop': 17}
+    at fwd>=60: 53 of 646 n=53 mean=+1.0859 [+0.850,+1.322]
+  arm C closed rows, holding sessions by exit (median, max): {'breakeven_stop': (52, 79), 'initial_stop': (31, 77), 'ma_close_below': (47, 78)}
+  C minus B (R) by ARM B's exit reason, fwd>=60:
+     B exit breakeven_stop n=4 mean=-0.3444 [-0.521,-0.168]
+     B exit initial_stop n=137 mean=-0.1199 [-0.159,-0.080]
+     B exit ma_close_below n=505 mean=-0.3163 [-0.386,-0.247]
+
+== 4. names and concentration, fwd>=60, broad-watch
+  arm A: rows 629 names 131 | per-NAME mean of means n=131 mean=-0.2174 [-0.544,+0.109]
+  arm B: rows 646 names 131 | per-NAME mean of means n=131 mean=-0.2277 [-0.324,-0.131]
+  arm C: rows 646 names 131 | per-NAME mean of means n=131 mean=-0.4678 [-0.609,-0.327]
+  arm A non-ETF fwd>=60 mtm: n=581 mean=-0.2825 [-0.423,-0.141]
+  arm B non-ETF fwd>=60 mtm: n=594 mean=-0.2189 [-0.263,-0.175]
+  arm C non-ETF fwd>=60 mtm: n=594 mean=-0.4682 [-0.537,-0.399]
+
+== 5. the H2 and A+ arms, every row (run, ticker, det date, fwd | A | B | C : mtm_r exit)
+  Near-A+ defensible: extension test
+    131 FTRE 2026-07-14 fwd=74 | A +0.44 breakeven_stop rps=0.97 | B +0.12 ma_close_below rps=3.46 | C +0.89 ma_close_below rps=3.46
+    132 FTRE 2026-07-15 fwd=75 | A +0.44 breakeven_stop rps=0.97 | B +0.12 ma_close_below rps=3.46 | C +0.89 ma_close_below rps=3.46
+    149 LQDA 2026-08-07 fwd=78 | A -1.00 initial_stop rps=3.95 | B -1.00 initial_stop rps=21.86 | C -1.00 initial_stop rps=21.86
+    150 LQDA 2026-08-10 fwd=79 | A -1.00 initial_stop rps=3.95 | B -1.00 initial_stop rps=21.86 | C -1.00 initial_stop rps=21.86
+    150 ORKA 2026-08-10 fwd=80 | A +0.80 breakeven_stop rps=4.84 | B +0.03 ma_close_below rps=19.62 | C -1.18 initial_stop rps=19.62
+    152 RHI 2026-08-12 fwd=76 | A -1.00 initial_stop rps=1.71 | B -0.65 ma_close_below rps=9.58 | C -1.08 initial_stop rps=9.58
+    153 OII 2026-08-13 fwd=75 | A -1.00 initial_stop rps=2.03 | B -0.53 ma_close_below rps=12.56 | C -1.16 initial_stop rps=12.56
+    153 TVTX 2026-08-13 fwd=71 | A -1.00 initial_stop rps=1.75 | B -0.19 ma_close_below rps=13.24 | C -1.07 initial_stop rps=13.24
+    154 OII 2026-08-14 fwd=75 | A -1.00 initial_stop rps=2.03 | B -0.53 ma_close_below rps=12.56 | C -1.16 initial_stop rps=12.56
+    157 NRIX 2026-08-19 fwd=73 | A -1.00 initial_stop rps=0.34 | B -0.42 ma_close_below rps=4.79 | C -1.00 initial_stop rps=4.79
+    158 PBF 2026-08-20 fwd=64 | A -1.00 initial_stop rps=3.44 | B +0.01 ma_close_below rps=17.73 | C -1.00 initial_stop rps=17.73
+    164 ADPT 2026-08-28 fwd=55 | A +0.23 breakeven_stop rps=2.16 | B -0.09 ma_close_below rps=5.04 | C +0.65 horizon_mtm(open) rps=5.04
+    166 RNG 2026-09-01 fwd=64 | A +0.91 breakeven_stop rps=1.62 | B +0.30 ma_close_below rps=14.41 | C +0.00 breakeven_stop rps=14.41
+    170 AGEN 2026-09-08 fwd=50 | A +0.00 breakeven_stop rps=0.57 | B -1.00 initial_stop rps=2.37 | C -1.00 initial_stop rps=2.37
+    170 IOVA 2026-09-08 fwd=56 | A +3.35 ma_close_below rps=0.82 | B +0.10 breakeven_stop rps=3.20 | C +0.00 breakeven_stop rps=3.20
+    207 SG 2026-11-05 fwd=24 | A +0.52 breakeven_stop rps=0.90 | B +0.36 horizon_mtm(open) rps=2.97 | C +0.40 horizon_mtm(open) rps=2.97
+    213 CDW 2026-11-13 fwd=11 | A -0.44 horizon_mtm(open) rps=16.91 | B -0.24 horizon_mtm(open) rps=30.85 | C -0.24 horizon_mtm(open) rps=30.85
+    225 SN 2026-12-01 fwd=8 | A +2.97 breakeven_stop rps=3.99 | B +0.36 horizon_mtm(open) rps=36.49 | C +0.06 horizon_mtm(open) rps=36.49
+    232 MGNI 2026-12-10 fwd=1 | A -0.05 horizon_mtm(open) rps=0.60 | B -0.00 horizon_mtm(open) rps=6.69 | C -0.00 horizon_mtm(open) rps=6.69
+  A+ baseline
+    107 NVCR 2026-06-18 fwd=55 | A -1.00 initial_stop rps=0.67 | B -1.00 initial_stop rps=3.83 | C -1.00 initial_stop rps=3.83
+    112 VSTS 2026-06-25 fwd=79 | A -- | B +0.67 ma_close_below rps=1.98 | C +0.00 breakeven_stop rps=1.98
+    116 AMN 2026-07-01 fwd=78 | A +0.00 breakeven_stop rps=1.13 | B +0.03 ma_close_below rps=4.67 | C +2.53 horizon_mtm(open) rps=4.67
+    135 FTRE 2026-07-20 fwd=78 | A +0.44 breakeven_stop rps=0.97 | B +0.12 ma_close_below rps=3.46 | C +0.89 ma_close_below rps=3.46
+    145 AMN 2026-08-03 fwd=75 | A -0.58 ma_close_below rps=4.89 | B -0.52 ma_close_below rps=5.42 | C +0.00 breakeven_stop rps=5.42
+    150 OII 2026-08-10 fwd=75 | A -1.00 initial_stop rps=2.03 | B -0.53 ma_close_below rps=12.56 | C -1.16 initial_stop rps=12.56
+    151 CADL 2026-08-11 fwd=77 | A -1.00 initial_stop rps=0.32 | B +0.56 ma_close_below rps=1.65 | C +0.00 breakeven_stop rps=1.65
+    153 RHI 2026-08-13 fwd=76 | A -1.00 initial_stop rps=1.71 | B -0.65 ma_close_below rps=9.58 | C -1.08 initial_stop rps=9.58
+
+== 6. live H2 trades and their shadow twins (any hypothesis arm), N = 7, sanity only
+  trade 14 BULZ entry 2026-05-27 @ 48.05 stop 26.42 size_now 0.0
+  trade 21 LQDA entry 2026-08-07 @ 91.81 stop 69.71 size_now 0.0
+      run 130 det 2026-07-13 Broad-watch  fwd=72 | A +0.14 breakeven_stop e=82.96 s=77.78 | B -0.32 ma_close_below e=82.96 s=66.32 | C -1.00 initial_stop e=82.96 s=66.32
+      run 136 det 2026-07-21 Broad-watch  fwd=78 | A +0.14 breakeven_stop e=82.96 s=77.78 | B -0.40 ma_close_below e=82.96 s=69.71 | C -1.00 initial_stop e=82.96 s=69.71
+      run 138 det 2026-07-23 Broad-watch  fwd=79 | A -1.00 initial_stop e=89.51 s=85.14 | B -1.00 initial_stop e=89.51 s=69.71 | C -1.00 initial_stop e=89.51 s=69.71
+      run 140 det 2026-07-27 Broad-watch  fwd=72 | A -1.00 initial_stop e=91.10 s=88.25 | B -1.00 initial_stop e=91.10 s=69.71 | C -1.00 initial_stop e=91.10 s=69.71
+      run 141 det 2026-07-28 Broad-watch  fwd=73 | A -1.00 initial_stop e=91.10 s=88.25 | B -1.00 initial_stop e=91.10 s=69.71 | C -1.00 initial_stop e=91.10 s=69.71
+      run 142 det 2026-07-29 Broad-watch  fwd=74 | A -1.00 initial_stop e=90.90 s=88.25 | B -0.50 initial_stop e=90.90 s=69.71 | C -1.00 initial_stop e=90.90 s=69.71
+      run 143 det 2026-07-30 Broad-watch  fwd=75 | A -1.00 initial_stop e=90.90 s=88.25 | B -0.50 initial_stop e=90.90 s=69.71 | C -1.00 initial_stop e=90.90 s=69.71
+      run 144 det 2026-07-31 Broad-watch  fwd=76 | A -1.00 initial_stop e=90.90 s=88.25 | B -0.50 initial_stop e=90.90 s=69.71 | C -1.00 initial_stop e=90.90 s=69.71
+      run 145 det 2026-08-03 Broad-watch  fwd=77 | A -1.00 initial_stop e=90.90 s=88.25 | B -0.50 initial_stop e=90.90 s=69.71 | C -1.00 initial_stop e=90.90 s=69.71
+      run 146 det 2026-08-04 Broad-watch  fwd=78 | A -1.00 initial_stop e=90.90 s=88.25 | B -0.50 initial_stop e=90.90 s=69.71 | C -1.00 initial_stop e=90.90 s=69.71
+      run 147 det 2026-08-06 Broad-watch  fwd=79 | A -1.00 initial_stop e=91.36 s=88.80 | B -1.00 initial_stop e=91.36 s=69.71 | C -1.00 initial_stop e=91.36 s=69.71
+      run 149 det 2026-08-07 Near-A+ defe fwd=78 | A -1.00 initial_stop e=91.57 s=87.62 | B -1.00 initial_stop e=91.57 s=69.71 | C -1.00 initial_stop e=91.57 s=69.71
+      run 150 det 2026-08-10 Near-A+ defe fwd=79 | A -1.00 initial_stop e=91.57 s=87.62 | B -1.00 initial_stop e=91.57 s=69.71 | C -1.00 initial_stop e=91.57 s=69.71
+  trade 22 ORKA entry 2026-08-10 @ 100.51 stop 80.42 size_now 0.0
+      run 138 det 2026-07-23 Broad-watch  fwd=75 | A +0.00 breakeven_stop e=97.78 s=89.58 | B -0.39 ma_close_below e=97.78 s=80.42 | C -1.18 initial_stop e=97.78 s=80.42
+      run 139 det 2026-07-24 Broad-watch  fwd=76 | A +0.00 breakeven_stop e=97.78 s=89.58 | B -0.40 ma_close_below e=97.78 s=80.72 | C -1.20 initial_stop e=97.78 s=80.72
+      run 140 det 2026-07-27 Broad-watch  fwd=76 | A +0.00 breakeven_stop e=97.78 s=89.58 | B -0.40 ma_close_below e=97.78 s=80.72 | C -1.20 initial_stop e=97.78 s=80.72
+      run 141 det 2026-07-28 Broad-watch  fwd=77 | A +0.00 breakeven_stop e=97.78 s=89.58 | B -0.40 ma_close_below e=97.78 s=80.72 | C -1.20 initial_stop e=97.78 s=80.72
+      run 142 det 2026-07-29 Broad-watch  fwd=78 | A +0.00 breakeven_stop e=97.78 s=89.58 | B -0.40 ma_close_below e=97.78 s=80.72 | C -1.20 initial_stop e=97.78 s=80.72
+      run 146 det 2026-08-04 Broad-watch  fwd=79 | A -1.00 initial_stop e=99.00 s=95.61 | B -0.03 ma_close_below e=99.00 s=80.72 | C -1.19 initial_stop e=99.00 s=80.72
+      run 147 det 2026-08-06 Broad-watch  fwd=79 | A -1.22 initial_stop e=99.79 s=97.14 | B -0.06 ma_close_below e=99.79 s=80.72 | C -1.18 initial_stop e=99.79 s=80.72
+      run 149 det 2026-08-07 Broad-watch  fwd=80 | A -1.22 initial_stop e=99.79 s=97.14 | B -0.06 ma_close_below e=99.79 s=80.72 | C -1.18 initial_stop e=99.79 s=80.72
+      run 150 det 2026-08-10 Near-A+ defe fwd=80 | A +0.80 breakeven_stop e=100.34 s=95.50 | B +0.03 ma_close_below e=100.34 s=80.72 | C -1.18 initial_stop e=100.34 s=80.72
+  trade 26 NRIX entry 2026-08-19 @ 27.35 stop 21.23 size_now 0.0
+      run 143 det 2026-07-30 Broad-watch  fwd=76 | A +1.91 ma_close_below e=25.09 s=24.54 | B +0.20 ma_close_below e=25.09 s=21.23 | C -1.00 initial_stop e=25.09 s=21.23
+      run 144 det 2026-07-31 Broad-watch  fwd=77 | A +1.91 ma_close_below e=25.09 s=24.54 | B +0.20 ma_close_below e=25.09 s=21.23 | C -1.00 initial_stop e=25.09 s=21.23
+      run 145 det 2026-08-03 Broad-watch  fwd=78 | A +1.91 ma_close_below e=25.09 s=24.54 | B +0.20 ma_close_below e=25.09 s=21.23 | C -1.00 initial_stop e=25.09 s=21.23
+      run 146 det 2026-08-04 Broad-watch  fwd=79 | A +1.91 ma_close_below e=25.09 s=24.54 | B +0.20 ma_close_below e=25.09 s=21.23 | C -1.00 initial_stop e=25.09 s=21.23
+      run 150 det 2026-08-10 Broad-watch  fwd=80 | A +1.03 breakeven_stop e=25.89 s=25.26 | B +0.20 ma_close_below e=25.89 s=21.23 | C -1.00 initial_stop e=25.89 s=21.23
+      run 152 det 2026-08-12 Broad-watch  fwd=78 | A +0.00 breakeven_stop e=26.36 s=25.77 | B +0.10 ma_close_below e=26.36 s=22.45 | C -1.00 initial_stop e=26.36 s=22.45
+      run 153 det 2026-08-13 Broad-watch  fwd=77 | A -1.00 initial_stop e=26.92 s=26.44 | B -0.21 ma_close_below e=26.92 s=22.45 | C -1.00 initial_stop e=26.92 s=22.45
+      run 156 det 2026-08-18 Broad-watch  fwd=73 | A -1.00 initial_stop e=27.35 s=27.02 | B -0.42 ma_close_below e=27.35 s=22.55 | C -1.00 initial_stop e=27.35 s=22.55
+      run 157 det 2026-08-19 Near-A+ defe fwd=73 | A -1.00 initial_stop e=27.35 s=27.02 | B -0.42 ma_close_below e=27.35 s=22.55 | C -1.00 initial_stop e=27.35 s=22.55
+  trade 29 SG entry 2026-11-06 @ 11.95 stop 8.98 size_now 11.0
+      run 193 det 2026-10-15 Broad-watch  fwd=39 | A -1.06 initial_stop e=10.58 s=10.04 | B +0.33 ma_close_below e=10.58 s=6.74 | C +0.67 horizon_mtm(open) e=10.58 s=6.74
+      run 194 det 2026-10-19 Broad-watch  fwd=31 | A +1.68 ma_close_below e=10.77 s=10.21 | B +0.19 ma_close_below e=10.77 s=7.23 | C +0.67 horizon_mtm(open) e=10.77 s=7.23
+      run 195 det 2026-10-20 Broad-watch  fwd=31 | A +1.68 ma_close_below e=10.77 s=10.21 | B +0.20 ma_close_below e=10.77 s=7.40 | C +0.71 horizon_mtm(open) e=10.77 s=7.40
+      run 196 det 2026-10-21 Broad-watch  fwd=31 | A +1.68 ma_close_below e=10.77 s=10.21 | B +0.20 ma_close_below e=10.77 s=7.40 | C +0.71 horizon_mtm(open) e=10.77 s=7.40
+      run 197 det 2026-10-22 Broad-watch  fwd=31 | A +1.68 ma_close_below e=10.77 s=10.21 | B +0.22 ma_close_below e=10.77 s=7.70 | C +0.78 horizon_mtm(open) e=10.77 s=7.70
+      run 198 det 2026-10-23 Broad-watch  fwd=31 | A +1.68 ma_close_below e=10.77 s=10.21 | B +0.25 ma_close_below e=10.77 s=8.00 | C +0.86 horizon_mtm(open) e=10.77 s=8.00
+      run 199 det 2026-10-26 Broad-watch  fwd=31 | A +1.68 ma_close_below e=10.77 s=10.21 | B +0.26 ma_close_below e=10.77 s=8.20 | C +0.93 horizon_mtm(open) e=10.77 s=8.20
+      run 200 det 2026-10-27 Broad-watch  fwd=31 | A +1.68 ma_close_below e=10.77 s=10.21 | B +0.28 ma_close_below e=10.77 s=8.35 | C +0.98 horizon_mtm(open) e=10.77 s=8.35
+      run 203 det 2026-10-30 Broad-watch  fwd=28 | A -1.00 initial_stop e=11.71 s=11.15 | B +0.47 horizon_mtm(open) e=11.71 s=8.68 | C +0.47 horizon_mtm(open) e=11.71 s=8.68
+      run 204 det 2026-11-02 Broad-watch  fwd=28 | A -1.00 initial_stop e=11.71 s=11.15 | B +0.52 horizon_mtm(open) e=11.71 s=8.96 | C +0.52 horizon_mtm(open) e=11.71 s=8.96
+      run 205 det 2026-11-03 Broad-watch  fwd=24 | A +0.52 breakeven_stop e=11.95 s=11.05 | B +0.36 horizon_mtm(open) e=11.95 s=8.97 | C +0.40 horizon_mtm(open) e=11.95 s=8.97
+      run 206 det 2026-11-04 Broad-watch  fwd=24 | A +0.52 breakeven_stop e=11.95 s=11.05 | B +0.36 horizon_mtm(open) e=11.95 s=8.97 | C +0.40 horizon_mtm(open) e=11.95 s=8.97
+      run 207 det 2026-11-05 Near-A+ defe fwd=24 | A +0.52 breakeven_stop e=11.95 s=11.05 | B +0.36 horizon_mtm(open) e=11.95 s=8.97 | C +0.40 horizon_mtm(open) e=11.95 s=8.97
+      run 208 det 2026-11-06 Broad-watch  fwd=24 | A +0.52 breakeven_stop e=11.95 s=11.05 | B +0.43 horizon_mtm(open) e=11.95 s=9.46 | C +0.48 horizon_mtm(open) e=11.95 s=9.46
+  trade 30 SN entry 2026-12-02 @ 240.47 stop 202.5 size_now 2.0
+      run 216 det 2026-11-18 Broad-watch  fwd=12 | A +0.39 horizon_mtm(open) e=232.76 s=217.99 | B +0.14 horizon_mtm(open) e=232.76 s=192.36 | C +0.21 horizon_mtm(open) e=232.76 s=192.36
+      run 218 det 2026-11-20 Broad-watch  fwd=12 | A +0.39 horizon_mtm(open) e=232.76 s=217.99 | B +0.14 horizon_mtm(open) e=232.76 s=192.36 | C +0.21 horizon_mtm(open) e=232.76 s=192.36
+      run 219 det 2026-11-23 Broad-watch  fwd=12 | A +0.39 horizon_mtm(open) e=232.76 s=217.99 | B +0.14 horizon_mtm(open) e=232.76 s=192.36 | C +0.21 horizon_mtm(open) e=232.76 s=192.36
+      run 220 det 2026-11-24 Broad-watch  fwd=12 | A +0.39 horizon_mtm(open) e=232.76 s=217.99 | B +0.15 horizon_mtm(open) e=232.76 s=193.80 | C +0.22 horizon_mtm(open) e=232.76 s=193.80
+      run 224 det 2026-11-30 Broad-watch  fwd=9 | A +2.01 breakeven_stop e=237.69 s=232.65 | B +0.34 horizon_mtm(open) e=237.69 s=202.50 | C +0.10 horizon_mtm(open) e=237.69 s=202.50
+      run 225 det 2026-12-01 Near-A+ defe fwd=8 | A +2.97 breakeven_stop e=238.99 s=235.00 | B +0.36 horizon_mtm(open) e=238.99 s=202.50 | C +0.06 horizon_mtm(open) e=238.99 s=202.50
+      run 226 det 2026-12-02 Broad-watch  fwd=7 | A +7.04 breakeven_stop e=240.68 s=239.01 | B +0.32 horizon_mtm(open) e=240.68 s=202.50 | C +0.01 horizon_mtm(open) e=240.68 s=202.50
+  trade 31 MGNI entry 2026-12-10 @ 31.26 stop 24.49 size_now 4.0
+      run 182 det 2026-09-23 Broad-watch  fwd=25 | A +0.77 breakeven_stop e=26.84 s=25.75 | B +0.68 horizon_mtm(open) e=26.84 s=22.44 | C +0.98 horizon_mtm(open) e=26.84 s=22.44
+      run 183 det 2026-09-24 Broad-watch  fwd=25 | A +0.77 breakeven_stop e=26.84 s=25.75 | B +0.68 horizon_mtm(open) e=26.84 s=22.44 | C +0.98 horizon_mtm(open) e=26.84 s=22.44
+      run 188 det 2026-10-01 Broad-watch  fwd=25 | A +0.77 breakeven_stop e=26.84 s=25.75 | B +0.68 horizon_mtm(open) e=26.84 s=22.44 | C +0.98 horizon_mtm(open) e=26.84 s=22.44
+      run 218 det 2026-11-20 Broad-watch  fwd=4 | A +5.27 horizon_mtm(open) e=29.78 s=29.54 | B +0.14 horizon_mtm(open) e=29.78 s=20.88 | C +0.15 horizon_mtm(open) e=29.78 s=20.88
+      run 229 det 2026-12-07 Broad-watch  fwd=4 | A +5.27 horizon_mtm(open) e=29.78 s=29.54 | B +0.24 horizon_mtm(open) e=29.78 s=24.49 | C +0.26 horizon_mtm(open) e=29.78 s=24.49
+      run 231 det 2026-12-09 Broad-watch  fwd=2 | A +0.11 horizon_mtm(open) e=31.08 s=30.45 | B +0.01 horizon_mtm(open) e=31.08 s=24.49 | C +0.01 horizon_mtm(open) e=31.08 s=24.49
+      run 232 det 2026-12-10 Near-A+ defe fwd=1 | A -0.05 horizon_mtm(open) e=31.18 s=30.58 | B -0.00 horizon_mtm(open) e=31.18 s=24.49 | C -0.00 horizon_mtm(open) e=31.18 s=24.49
+
+== 7. EXPLORATORY (not pre-stated): broad-watch split by the signal's own proximity_20ma result
+  proximity_20ma result on broad-watch arm-B rows: Counter({'pass': 1181, 'fail': 439})
+  fwd>=30 proximity_20ma=pass: names=154 | C-B n=733 mean=-0.2105 [-0.258,-0.163]
+      levels {'A': 'n=712 mean=-0.1166 [-0.250,+0.017]', 'B': 'n=733 mean=-0.1841 [-0.229,-0.139]', 'C': 'n=733 mean=-0.3946 [-0.460,-0.329]'}
+  fwd>=30 proximity_20ma=fail: names=95 | C-B n=329 mean=-0.2531 [-0.325,-0.181]
+      levels {'A': 'n=321 mean=-0.4064 [-0.556,-0.257]', 'B': 'n=329 mean=-0.2341 [-0.287,-0.181]', 'C': 'n=329 mean=-0.4872 [-0.574,-0.401]'}
+  fwd>=60 proximity_20ma=pass: names=106 | C-B n=450 mean=-0.2727 [-0.338,-0.207]
+      levels {'A': 'n=438 mean=-0.2518 [-0.425,-0.078]', 'B': 'n=450 mean=-0.2156 [-0.268,-0.163]', 'C': 'n=450 mean=-0.4882 [-0.565,-0.411]'}
+  fwd>=60 proximity_20ma=fail: names=66 | C-B n=196 mean=-0.2798 [-0.381,-0.179]
+      levels {'A': 'n=191 mean=-0.4879 [-0.653,-0.322]', 'B': 'n=196 mean=-0.1931 [-0.260,-0.127]', 'C': 'n=196 mean=-0.4728 [-0.588,-0.358]'}
