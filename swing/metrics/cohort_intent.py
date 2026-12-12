@@ -24,7 +24,19 @@ thing this module exists to prevent.
    filter citing an authority that no longer says it.
 
 2. EPOCH-CONTRACT-GROUNDED -- every OTHER registered hypothesis.
-   Their criteria say nothing about intent, so their predicate follows
+   H3's, H4's and H5's criteria say nothing about intent. H2's criterion,
+   since migration 0044, states its cohort in its own words (the sentence
+   is pinned verbatim by ``H2_COHORT_CLAUSE`` below). That sentence
+   RESTATES the result the epoch contract and clause (4) already give; the
+   predicate remains contract-grounded, and the criterion did NOT become
+   its authority -- H2 has no ``_CRITERION_MANDATED_INTENT`` entry and
+   answers ``epoch_contract``. The sentence also freezes the count "as the
+   registry reader counts them on the amendment date", so H2's reader
+   table (standard, hypothesis_test_by_design and NULL count;
+   unintended_execution does not) is PINNED by test as the amendment-date
+   semantics: a later change to the contract or to the reader that moves
+   H2's count fails that test and is a V2.1 section VII.F amendment, never
+   a silent edit. For every one of these cohorts the predicate follows
    from the training-epoch intent contract, whose live home is
    ``docs/training-epoch-intent-contract.md`` (clauses (1)-(3) are the
    operator-confirmed 2026-06-10 declaration, quoted there verbatim from
@@ -95,6 +107,20 @@ H1_COHORT_CLAUSE: str = (
     "trades are settled tuition and do NOT count toward the 20."
 )
 
+# The COMPLETE cohort sentence of the migration-0044 amended H2 criterion,
+# verbatim (RD, ruling L-RD-R0). DESCRIPTIVE ONLY: unlike H1_COHORT_CLAUSE it
+# grounds NO _CRITERION_MANDATED_INTENT entry -- H2's predicate stays
+# epoch-contract-grounded (module docstring, grounding 2). The whole sentence,
+# never a phrase, for H1_COHORT_CLAUSE's Codex R6 reason. Asserted contained
+# in the registry row, beside a whole-criterion equality and the amendment-date
+# reader table, by tests/metrics/test_cohort_intent.py.
+H2_COHORT_CLAUSE: str = (
+    "COHORT: the 10 are the closed trades carrying this hypothesis's label, "
+    "counted as the registry reader counts them on the amendment date; every "
+    "entry intent counts except unintended_execution, which counts toward no "
+    "cohort, and the pre-epoch trade 14 is included."
+)
+
 # Hypothesis name -> the ``entry_intent`` value its OWN CRITERION TEXT
 # requires. Membership in this mapping IS the criterion grounding; absence
 # means the cohort is governed by the epoch contract instead. Values are
@@ -154,10 +180,12 @@ def cohort_intent_authority(
 ) -> str:
     """Return which authority grounds ``hypothesis_name``'s predicate.
 
-    :data:`INTENT_AUTHORITY_CRITERION` when the cohort's own
-    ``decision_criteria`` names the cohort clause;
-    :data:`INTENT_AUTHORITY_EPOCH_CONTRACT` for a registered program
-    hypothesis whose criterion does not.
+    :data:`INTENT_AUTHORITY_CRITERION` when the cohort has an entry in
+    ``_CRITERION_MANDATED_INTENT`` -- its own ``decision_criteria`` MANDATES
+    the predicate (H1 only); :data:`INTENT_AUTHORITY_EPOCH_CONTRACT` for every
+    other registered program hypothesis, including H2, whose criterion since
+    migration 0044 RESTATES its cohort descriptively (``H2_COHORT_CLAUSE``)
+    without becoming its authority.
 
     ``registered_names`` -- pass the live ``hypothesis_registry`` names to
     have an ORPHAN label (free text matching no registered hypothesis)

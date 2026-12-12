@@ -24,6 +24,9 @@ from swing.web.view_models.metrics.shared import BaseLayoutVM
 from tests.data.test_migration_0034_h1_criteria_amendment import (
     AMENDED_H1_DECISION_CRITERIA,
 )
+from tests.data.test_migration_0044_h2_criteria_amendment import (
+    AMENDED_H2_DECISION_CRITERIA,
+)
 
 
 @pytest.fixture
@@ -164,16 +167,18 @@ def test_vm_consecutive_loss_run_at_zero_trades_is_0(cfg) -> None:
 
 def test_vm_decision_criteria_renders_seed_text_verbatim(cfg) -> None:
     """The registry's decision-criteria text is rendered verbatim on the
-    cohort VM (no canonicalization, no truncation). A+ baseline's text is
-    migration 0034's AMENDED criterion; the other three are still their 0008
-    seed text -- verbatim is verbatim either way."""
+    cohort VM (no canonicalization, no truncation). H1 and H2 carry the 0034
+    and 0044 amended criteria: A+ baseline's text is migration 0034's
+    AMENDED criterion, H2's text is migration 0044's AMENDED criterion; H3
+    and H4 are still their 0008 seed text -- verbatim is verbatim either
+    way."""
     vm = build_hypothesis_progress_card_vm(cfg=cfg)
     by_name = {c.cohort_name: c for c in vm.cohorts}
     assert by_name["A+ baseline"].decision_criteria == (
         AMENDED_H1_DECISION_CRITERIA
     )
     assert by_name["Near-A+ defensible: extension test"].decision_criteria == (
-        "Mean R-multiple within 25% of A+ baseline mean"
+        AMENDED_H2_DECISION_CRITERIA
     )
     assert by_name["Sub-A+ VCP-not-formed"].decision_criteria == (
         "Confirm negative mean R-multiple"

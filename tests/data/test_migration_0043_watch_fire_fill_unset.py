@@ -969,9 +969,11 @@ def test_m10_the_pre_d108_image_is_written_for_v42_and_not_for_v41(
 # M11 -- the head version
 # ---------------------------------------------------------------------------
 def test_expected_schema_version_is_head() -> None:
-    assert EXPECTED_SCHEMA_VERSION == 43
+    assert EXPECTED_SCHEMA_VERSION == 44
     migrations = sorted(MIG_DIR.glob("[0-9][0-9][0-9][0-9]_*.sql"))
-    assert migrations[-1] == M0043
+    # the HEAD claim moved to 0044's module (A22) when the H2 amendment
+    # landed; 0043's own-text assertions below are unchanged
+    assert M0043 in migrations
     text = M0043.read_text(encoding="utf-8")
     assert text.rstrip().endswith(
         "UPDATE schema_version SET version = 43;\n\nCOMMIT;")

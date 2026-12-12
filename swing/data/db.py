@@ -130,7 +130,14 @@ log = logging.getLogger(__name__)
 #   verbatim; the citation trigger rebuilt with the kind-3 arms and a fourth
 #   tier disjunct; every row copied with its own kind. The RENAME is
 #   bracketed by PRAGMA legacy_alter_table, as 0042's. Atomic BEGIN/COMMIT.
-EXPECTED_SCHEMA_VERSION = 43
+# v44 (the H2 amendment, migration 0044): the H2 decision-criteria amendment
+#   (V2.1 section VII.F), 0034's shape -- a DATA migration, no table or column
+#   added: id 2's original is preserved in preregistered_decision_criteria and
+#   the approved 886-byte criterion written, both by literal and by name.
+#   0041's trg_hr_immutable is DROPped and re-CREATEd byte-identical around
+#   the two UPDATEs (its stored text unchanged by construction). Atomic
+#   BEGIN/COMMIT.
+EXPECTED_SCHEMA_VERSION = 44
 _MIGRATIONS_DIR = Path(__file__).parent / "migrations"
 
 DEFAULT_BUSY_TIMEOUT_MS = 30000
@@ -530,6 +537,16 @@ PHASE22_D108_PRE_MIGRATION_EXPECTED_TABLES: set[str] = set(
     PHASE22_SG_LABEL_PRE_MIGRATION_EXPECTED_TABLES
 )
 
+# The H2 amendment (migration 0044) pre-migration expected-table set: the v43
+# table set. 0043 created NO new table name (its rebuild's scratch table was
+# RENAMEd back to provenance_corrections), so v43's set is v42's. Plus
+# `hypothesis_registry`, added EXPLICITLY although already a member: 0034's
+# rule, a gate that does not require the one table its migration amends is not
+# a belt. A FLOOR, not a manifest: the check is missing-only.
+H2_AMENDMENT_PRE_MIGRATION_EXPECTED_TABLES: set[str] = (
+    set(PHASE22_D108_PRE_MIGRATION_EXPECTED_TABLES) | {"hypothesis_registry"}
+)
+
 
 class SchemaVersionMismatchError(RuntimeError):
     """Raised when the DB schema version doesn't match what the code expects."""
@@ -880,6 +897,8 @@ _PRE_MIGRATION_BACKUP_GATES: tuple[BackupGateSpec, ...] = (
                    "_sg_label_backup_gate", "pre-sg-label"),
     BackupGateSpec(42, "d108", PHASE22_D108_PRE_MIGRATION_EXPECTED_TABLES,
                    "_d108_backup_gate", "pre-d108"),
+    BackupGateSpec(43, "h2-amendment", H2_AMENDMENT_PRE_MIGRATION_EXPECTED_TABLES,
+                   "_h2_amendment_backup_gate", "pre-h2-amendment"),
 )
 _GATE_BY_PRE_VERSION: dict[int, BackupGateSpec] = {
     s.pre_version: s for s in _PRE_MIGRATION_BACKUP_GATES
@@ -1079,6 +1098,7 @@ _phase22_arc_b_backup_gate = _bind_gate_wrapper(39)
 _phase22_arc_i_backup_gate = _bind_gate_wrapper(40)
 _sg_label_backup_gate = _bind_gate_wrapper(41)
 _d108_backup_gate = _bind_gate_wrapper(42)
+_h2_amendment_backup_gate = _bind_gate_wrapper(43)
 
 
 def run_migrations(

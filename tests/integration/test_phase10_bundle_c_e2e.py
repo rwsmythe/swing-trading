@@ -36,6 +36,9 @@ from swing.web.app import create_app
 from tests.data.test_migration_0034_h1_criteria_amendment import (
     AMENDED_H1_DECISION_CRITERIA,
 )
+from tests.data.test_migration_0044_h2_criteria_amendment import (
+    AMENDED_H2_DECISION_CRITERIA,
+)
 
 
 # Cohort-name aliases for readability.
@@ -261,12 +264,13 @@ def test_e2e_deviation_outcome_renders_row_suppression_correctly(
     )
 
     # Near-A+ row: n=4 < 5 → row_suppressed=True; criterion text still
-    # rendered.
+    # rendered. H1 and H2 carry the 0034 and 0044 amended criteria: H2's
+    # text is migration 0044's AMENDED criterion.
     near = by_name[NEAR_APLUS_COHORT]
     assert near.row_suppressed is True
     assert near.expectancy_relative_to_aplus_pct is None
     assert near.decision_criterion_evaluation_text == (
-        "Mean R-multiple within 25% of A+ baseline mean"
+        AMENDED_H2_DECISION_CRITERIA
     )
     assert near.doctrine_deviation_class == "missing_proximity_20ma"
 

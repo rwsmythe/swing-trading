@@ -8,6 +8,27 @@ from __future__ import annotations
 from fastapi.testclient import TestClient
 
 from swing.web.app import create_app
+from tests.data.test_migration_0044_h2_criteria_amendment import (
+    PREREGISTERED_H2_DECISION_CRITERIA,
+)
+
+# A segment of H2's LIVE (migration-0044 amended) criterion that survives
+# HTML escaping: no `>`, no apostrophe.
+_H2_AMENDED_SEGMENT = "COHORT: the 10 are the closed trades carrying this"
+
+
+def _assert_h2_original_only_inside_provenance(body: str) -> None:
+    """At v44 H2's ORIGINAL renders inside its
+    `<details class="preregistered-criterion">` block, so a bare substring
+    check for it would stay GREEN VACUOUSLY. Pin that it appears exactly
+    once and that the one occurrence lies inside a provenance block."""
+    assert body.count(PREREGISTERED_H2_DECISION_CRITERIA) == 1
+    at = body.index(PREREGISTERED_H2_DECISION_CRITERIA)
+    opener = body.rfind('class="preregistered-criterion"', 0, at)
+    assert opener != -1, "H2's original renders outside any provenance block"
+    closer = body.find("</details>", opener)
+    assert opener < at < closer, (
+        "H2's original renders outside its provenance block")
 
 
 def test_metrics_index_returns_200(seeded_db):
@@ -241,11 +262,17 @@ def test_hypothesis_progress_renders_decision_criteria_text(seeded_db):
         r = client.get("/metrics/hypothesis-progress")
     body = r.text
     # HTML-escaped `>` -> `&gt;`; check segments that survive escaping.
-    # A+ baseline now carries the migration-0034 AMENDED criterion.
+    # A+ baseline now carries the migration-0034 AMENDED criterion, and H2
+    # the migration-0044 AMENDED criterion; H2's original renders only as
+    # provenance.
     assert "contributes 50% or more of gross profit" in body
     assert "COHORT: the 20 are STANDARD-intent trades only" in body
-    assert "Mean R-multiple within 25% of A+ baseline mean" in body
+    assert _H2_AMENDED_SEGMENT in body
+    _assert_h2_original_only_inside_provenance(body)
     assert "Confirm negative mean R-multiple" in body
+    # the label names both amendments (H1 0034, H2 0044)
+    assert "amended by migration 0034" in body
+    assert "H2 by migration 0044" in body
     assert "defensibility of smaller-position approach" in body
 
 
@@ -418,10 +445,13 @@ def test_deviation_outcome_renders_decision_criteria_seed_text(seeded_db):
         r = client.get("/metrics/deviation-outcome")
     body = r.text
     # HTML-escaped `>` -> `&gt;`; check segments that survive escaping.
-    # A+ baseline now carries the migration-0034 AMENDED criterion.
+    # A+ baseline now carries the migration-0034 AMENDED criterion, and H2
+    # the migration-0044 AMENDED criterion; H2's original renders only as
+    # provenance.
     assert "contributes 50% or more of gross profit" in body
     assert "COHORT: the 20 are STANDARD-intent trades only" in body
-    assert "Mean R-multiple within 25% of A+ baseline mean" in body
+    assert _H2_AMENDED_SEGMENT in body
+    _assert_h2_original_only_inside_provenance(body)
     assert "Confirm negative mean R-multiple" in body
     assert "defensibility of smaller-position approach" in body
 
@@ -442,6 +472,9 @@ def test_criterion_surfaces_do_not_claim_the_text_is_frozen_at_0008(seeded_db):
         assert "criterion text from migration 0008" not in body
     assert "amended by migration 0034" in tier
     assert "amended by migration 0034" in deviation
+    # the H2 amendment (migration 0044) is named beside H1's
+    assert "H2 by migration 0044" in tier
+    assert "H2 by migration 0044" in deviation
 
 
 def test_deviation_outcome_decision_criterion_text_has_no_automated_evaluation(

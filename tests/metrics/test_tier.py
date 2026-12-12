@@ -7,7 +7,8 @@ Covers spec §3.3 + §3.7 computation behavior + the binding LOCKs:
 - spec §3.7 R1 M4 LOCK: ``cohort_decision_criterion_evaluation_text``
   renders the ``hypothesis_registry`` text verbatim — NO automated
   evaluation in V1. (A+ baseline's text is the migration-0034 AMENDED
-  criterion; the other three are still their 0008 seed text.)
+  criterion, H2's text is the migration-0044 AMENDED criterion; H3 and H4
+  are still their 0008 seed text.)
 - dispatch brief §0.9 LOCK: ``cohort_relative_to_aplus_pct`` is PERCENT
   raw ratio (``cohort/aplus * 100``); ``cohort_expectancy_relative_to_aplus_pct``
   is PERCENT delta (``(cohort - aplus) / aplus * 100``).
@@ -40,6 +41,9 @@ from swing.metrics.tier import (
 from swing.metrics.honesty import BootstrapCI, SuppressedMetric, WilsonCI
 from tests.data.test_migration_0034_h1_criteria_amendment import (
     AMENDED_H1_DECISION_CRITERIA,
+)
+from tests.data.test_migration_0044_h2_criteria_amendment import (
+    AMENDED_H2_DECISION_CRITERIA,
 )
 
 
@@ -507,8 +511,10 @@ def test_deviation_outcome_decision_criterion_text_renders_seed_text_verbatim(
     ``decision_criterion_evaluation_text`` is the registry text verbatim —
     NO automated evaluation, NO append, NO truncate.
 
-    A+ baseline's text is the migration-0034 AMENDED criterion (V2.1 §VII.F);
-    the other three are still their 0008 seed text. The LOCK is unchanged —
+    H1 and H2 carry the 0034 and 0044 amended criteria (V2.1 §VII.F): A+
+    baseline's text is migration 0034's AMENDED criterion, H2's text is
+    migration 0044's AMENDED criterion; H3 and H4 are still their 0008 seed
+    text. The LOCK is unchanged —
     verbatim is verbatim whichever text the registry holds."""
     result = compute_deviation_outcome(conn)
     by_name = {r.cohort_name: r for r in result.rows}
@@ -516,7 +522,7 @@ def test_deviation_outcome_decision_criterion_text_renders_seed_text_verbatim(
         AMENDED_H1_DECISION_CRITERIA
     )
     assert by_name["Near-A+ defensible: extension test"].decision_criterion_evaluation_text == (
-        "Mean R-multiple within 25% of A+ baseline mean"
+        AMENDED_H2_DECISION_CRITERIA
     )
     assert by_name["Sub-A+ VCP-not-formed"].decision_criterion_evaluation_text == (
         "Confirm negative mean R-multiple"
