@@ -77,9 +77,17 @@ Full detail: `reference/Future Work/QuantEcon/2026-04-24-quant-econ-companion-tr
 
 > **This section decays fastest. Update on every meaningful change.**
 
-> **Archive companion:** superseded in-flight states move verbatim to [`docs/orchestrator-context-archive.md`](orchestrator-context-archive.md) (latest: §"Appended 2026-11-11").
+> **Archive companion:** superseded in-flight states move verbatim to [`docs/orchestrator-context-archive.md`](orchestrator-context-archive.md) (latest: §"Appended 2026-12-12 (boot-weight rider package 1)").
 
 **MOVED -- Currently in-flight work, everything below its two lead notes (2026-09 to 2026-11: the Codex-lane block, the D84 and widening blocks, every Prior-state block, the 22-I / 22-F / exit re-render / 2026-10-19 paragraphs, the QUEUE and trading-reality paragraphs, the superseded earlier-phase sub-section). Owner: the newest docs/orchestrator-handoff-*.md holds the live state; the open items with forward force are re-stated in commit 2. Verbatim in docs/orchestrator-context-archive.md, section "Appended 2026-12-12 (boot-weight rider package 1)", block 1.**
+
+### Open items (re-stated 2026-12-12 from the blocks moved to the archive; the live arc state is the newest `docs/orchestrator-handoff-*.md`)
+
+- Standing watch: the first real auto-filled entry on a risk-flagged ticker (the D84 live-emitter watch; record it in the D84 exec ledger).
+- Standing watch (RD): the first live risk-flagged A+.
+- Held for the operator: `cell_depth --live` "showing more than the newest cell" -- the code already lists every cell in the window; the intended change is unconfirmed.
+- Orchestrator queue: re-anchor the census test on call TEXT, not line numbers; `probe_22i_guard_census.py` `#SUMMARY` INFO=140 vs 142 INFO rows (cause not located); the D67 L1 follow-on rider (read the grant's scope first).
+- Trading reality: real money; re-read open trades from the DB rather than carrying a list.
 
 ## Recent decisions and framings (don't re-litigate)
 
@@ -335,7 +343,7 @@ Bootstrap discipline: fresh-orchestrator session reads only the active files (th
 Migration triggers, in order of frequency:
 
 1. **End of phase ship.** When a phase merges to main, migrate that phase's SHIPPED `phase3e-todo.md` entries to the archive. One-phase cooldown (don't archive the same phase that just shipped — give one ship-cycle of "still warm" context). Worked example: Phase 7 shipped 2026-05-05 at `c617777`; Phase 6 SHIPPED entries (Phase 6 sub-bundle of journal v1.2) migrated to archive at this dispatch. Phase 7 SHIPPED entry migrates to archive at end of next phase ship (Phase 8 or Phase 9, whichever lands first).
-2. **Lessons-captured cap.** Active `Lessons captured` section maintains last ~30 entries. When a new lesson lands and pushes the count past 30, the oldest lesson migrates to archive (or promotes to CLAUDE.md if it's durable code-failure prevention; see below).
+2. **Lessons-captured cap.** The `Lessons captured` title index (moved to the archive 2026-12-12: §"Appended 2026-12-12 (boot-weight rider package 1)", block 16; full texts in §"Lessons captured — archived at Phase-16 close") maintains last ~30 entries. When a new lesson lands and pushes the count past 30, the oldest lesson migrates to archive (or promotes to CLAUDE.md if it's durable code-failure prevention; see below).
 3. **Recent-decisions supersession.** When a "Recent decisions and framings" entry is fully superseded by a later decision, archive the old entry with a cross-ref to the superseding one. When refined (not fully superseded), keep both with cross-ref. Default-conservative: when in doubt, KEEP in active. Re-litigation risk dominates.
 4. **Tripwire-fired entries.** When a trigger-gated `phase3e-todo.md` entry resolves (e.g., 2026-05-04 worktree-cleanup-script entry RESOLVED 2026-05-05), migrate to archive with `TRIGGER FIRED + RESOLVED YYYY-MM-DD` footer. Mirror the worktree-cleanup-script + handoff-document-growth precedents.
 
@@ -361,7 +369,7 @@ At every housekeeping-commit step (when appending a new SHIPPED entry to status-
 | `CLAUDE.md` line 3 ("Current state" summary) | Single paragraph; pointer-heavy; not a SHIPPED ledger | **>2,000 chars** | Trim back to ~5-10 sentences; preserve as compact summary; do NOT regress to a ledger paragraph (history goes to `docs/CLAUDE.md-archive.md`). |
 | `CLAUDE.md` §"Gotchas" (added 2026-05-28 Option B) | Code/runtime/test failure-prevention; **trigger + fix only** | **>~55K chars total, OR any single gotcha >~700 chars, OR a process/review discipline added here instead of to orchestrator-context** | Compress the new/oversized gotcha to trigger+fix at banking time; relocate any process/review/brief-authoring discipline to this file's §"Pre-Codex review + brief-authoring disciplines"; append the full forensic detail (dates/SHAs/Codex-rounds) to `docs/CLAUDE.md-archive.md`. Do NOT bank verbose multi-paragraph forensic gotchas into CLAUDE.md. |
 | `docs/orchestrator-context.md` §"Currently in-flight work" | Active + "Prior state" sub-sections | **>10 "Prior state" sub-sections retained** (per L-W2 conservative cap) | Trim oldest "Prior state" sub-sections to `docs/orchestrator-context-archive.md`. |
-| `docs/orchestrator-context.md` §"Lessons captured" | Most-recent N retained per cap target | **>~40 entries** (cap target ~30; trigger at +10 over) | Migrate oldest 5-10 to archive companion. |
+| `docs/orchestrator-context-archive.md` §"Appended 2026-12-12 (boot-weight rider package 1)", block 16 (the moved `Lessons captured` index) | Most-recent N retained per cap target | **>~40 entries** (cap target ~30; trigger at +10 over) | Migrate oldest 5-10 to archive companion. |
 | `docs/phase3e-todo.md` (active SHIPPED entries) | Top-prepended SHIPPED entries | **>~25 SHIPPED entries** retained (or one quarter's worth) | Archive-split old SHIPPED entries to `docs/phase3e-todo-archive.md`. |
 | `docs/CLAUDE.md-archive.md` + `docs/orchestrator-context-archive.md` + `docs/phase3e-todo-archive.md` | Append-only history companions | **No size threshold** (append-only by design) | N/A — companion docs grow; grep-on-demand only. Per §"Archive-split trigger" above, hierarchical decomposition reconsidered at ~80k tokens per file. |
 
@@ -447,7 +455,7 @@ Capabilities outside the repo that orchestrator/implementer sessions may consult
 
 1. Update §"Currently in-flight work" with current state.
 2. If a meaningful framing decision was made, add to §"Recent decisions and framings."
-3. If a process insight was captured, add to §"Lessons captured."
+3. If a process insight was captured, add to §"Lessons captured" -- now in the archive (§"Appended 2026-12-12 (boot-weight rider package 1)", block 16; full texts in §"Lessons captured — archived at Phase-16 close").
 4. If a new file or convention was introduced, update §"Key file locations" or §"Operating processes."
 5. **Retention discipline check (per §"Maintenance: retention discipline" above):** end of phase ship → migrate that phase's SHIPPED `phase3e-todo.md` entries to archive (one-phase cooldown); lessons-captured cap exceeded → migrate oldest to archive (or promote to CLAUDE.md if durable code-failure prevention).
 6. Don't update for trivia. Bias toward fewer, higher-quality updates.
