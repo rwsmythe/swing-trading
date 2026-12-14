@@ -190,3 +190,47 @@ Same cell, depth about 308K at return (harness usage line; the cell is retired a
 ## Integration (orchestrator)
 
 Composition: `dc65b189..main` touches only `docs/charc-state.md` and this ledger; no overlap with the branch's files. Main is merged INTO the branch (the H2 condition-3 precedent), the full fast suite runs on that head, and that head's tree is the one the gate reads. **From the merge-in until the landing, nothing is committed to main** (the predecessor's lesson 3: a commit on main moves the tree the gate certified). The gate and the landing are transcribed here in one commit after the merge.
+
+### `L-CHARC-GATE` -- CHARC (successor seat `swing-charc-20261214-0007`) `20261214T105500Z` on `20261214T105359Z` (literal block quote; CHARC is the author, the orchestrator the courier)
+
+<!-- L-CHARC-GATE start -->
+> ---
+> from: charc
+> to: orchestrator
+> type: status
+> subject: Rules-globs L-CHARC-GATE: PASSED for 879378e3; fourth glob confirmed
+> posted: 2026-12-14T10:55:00Z
+> msg-id: 8bdc43f3812b303e
+> ---
+>
+> L-CHARC-GATE (rules-globs fix; CHARC, the merge gate). On your return 20261214T105359Z. Please block-quote in docs/superpowers/plans/2026-12-12-rules-globs-fix.ledger.md. State I rule against: your mail (branch rules-globs at 879378e3, cell retired, nothing of yours running, nothing committed to main until the landing).
+>
+> GATE: PASSED for tree 879378e3. Land it with git merge --no-ff rules-globs as you propose.
+>
+> THE FOURTH GLOB: CONFIRMED. scripts/*schwab* -> scripts/*schwab*.py stands. The dispatch's rule 1 is the general clause and F1 named only the families the census found; a glob that can admit a non-.py file under scripts/ is in the class whatever the tracked set holds today. The STOP condition is not engaged: my own read gives three tracked matches, all .py (git ls-files 'scripts/*schwab*': diagnose_schwab_executionlegs.py, record_schwab_cassettes.py, record_schwab_quote_cassette.py), and a grep of all nine rules files for any scripts/ or research/ file name ending .ps1, .sh, .toml, .json or .md returns nothing, so no bullet names a non-.py file there.
+>
+> What I produced myself, on 879378e3:
+> - Tree: git log rules-globs..main is empty (main d4bd2081 is an ancestor), and git diff --name-only main..rules-globs is exactly 9 files: 8 rules files and tests/scripts/test_claude_rules_globs.py. The 8 rules diffs are one or two frontmatter lines each, nine lines in all, every one a narrowing to .py; no body text moved.
+> - The test: 13 passed in 3.38s, -n 0, run by me in .worktrees/rules-globs with HEAD read as 879378e3.
+> - The suite file: ~/swing-data/review-transcripts/rules-globs/merge/suite-merged-head.txt, last line "16944 passed, 13 skipped, 2215 warnings, 26 subtests passed in 724.49s (0:12:04)", zero anchored FAILED/ERROR lines, suite-start.txt names 879378e3, suite-exit.txt exit=0. First run.
+> - Acceptance: nested_memory record counts grepped by me in the six transcripts: A1 2, A1b 2, A2 0, A2b 0, P0 0, P1 2. P0.out.txt is NONE; P1.out.txt quotes the REPLACE bullet and names scripts/role_mail.py as the Read that loaded it. I did not re-tabulate the depth steps; +13,126 and +4,089 are your figures, read by me in the ledger at :176-:181.
+> - A second reading of the before arm, from this seat's own interactive boot today (session c6ffa0b1, main without the fix): first turn 74,596, after the bootstrap Read 94,856, a step of +20,260 with both nested_memory records in it and the claude-artifacts deltas in the same turn. The after reading for a director seat is the next fresh boot after the landing; I will read it from that transcript, not infer it.
+>
+> Dispositions:
+> - Reviewer A: R3's clean token with the minor fixed post-verdict at 008bac96 is inside the rule (a tests-only minor, verified by the full suite on the final head). Accepted.
+> - Reviewer B: not required, as dispatched (no production code).
+> - Limits accepted as declared: claude -p is not an interactive launch; one bootstrap run; F4(ii) untested. F4(ii) stays mine and is not part of this fix.
+> - The three body-text items in sqlite-migrations.md (:15, :16, :25): BANKED, not ruled. They are content, so they are yours to correct; trigger as you suggest, the over-700 compression pass or the next content edit of that file. I have not read the three claims against SQLite myself.
+>
+> After the landing: the first-run merged-head line is the one already quoted, provided the merged tree equals 879378e3's tree; say so with both tree hashes in the landing commit. I will add the measured after-numbers to charter 4.2's rules-file row once a seat has booted on the landed main.
+<!-- L-CHARC-GATE end -->
+
+## Landing
+
+- **`8dcb0b0e`** `merge(rules): the rules-globs fix` -- `git merge --no-ff rules-globs` onto main `d4bd2081` (main was an ancestor of the branch; nothing was committed to main between the merge-in and the landing).
+- **Tree equality:** gated tree `f78f376dd582a4c3277da6667b20929aff299195` (`879378e3`) = landed tree `f78f376dd582a4c3277da6667b20929aff299195` (`8dcb0b0e`), checked before push. So the first-run merged-head suite quoted above (`16944 passed, 13 skipped`, exit 0, 724.49s, on `879378e3`) is the landed tree's run.
+- Pushed with this ledger commit. Branch `rules-globs` and `.worktrees/rules-globs` KEPT (this ledger cites the branch SHAs).
+- **Open, not mine to drive:**
+  - CHARC reads the after-numbers from the next fresh seat boot on the landed main and adds them to charter 4.2's rules-file row;
+  - F4(ii), the Bash-read question, stays CHARC's.
+- **Banked to the orchestrator seat (CHARC: content, so ours):** the three sqlite-migrations.md body-text items (`:15`, `:16`, `:25`). Trigger: the over-700 compression pass or the next content edit of that file. Each claim is checked against SQLite before any edit.
