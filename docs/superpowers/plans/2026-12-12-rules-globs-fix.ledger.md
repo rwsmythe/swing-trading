@@ -166,3 +166,27 @@ Evidence: `~/swing-data/review-transcripts/rules-globs/reviewA/round1/` (transcr
 - Net branch: 9 frontmatter lines in 8 rules files plus `tests/scripts/test_claude_rules_globs.py` (283 lines). Zero swing/ paths. CLAUDE.md untouched. Head `008bac96`, worktree clean.
 
 ## Unit 3 -- acceptance (opened 2026-12-14)
+
+Same cell, depth about 308K at return (harness usage line; the cell is retired after this unit). Evidence: `~/swing-data/review-transcripts/rules-globs/accept/` (`summary.md`, `step-table.md`, `step.py`, six `.out.txt` and six `.transcript.jsonl`). Box: Claude Code 2.1.346, `claude -p`. Arms ran from detached out-of-repo worktrees `C:/Users/rwsmy/rgprobe-before` (`dc65b189`) and `rgprobe-after` (`008bac96`), frontmatter verified from inside each. Both were removed after the run (`git worktree list`: 0 rgprobe; no rgprobe dir left).
+
+**(i) The bootstrap-Read step, both arms** (Read tool on `scripts/orchestrator_bootstrap.md`; depth = input + cache_read + cache_creation; orchestrator re-tabulated A1 and A2 independently and they agree):
+
+| arm | before the Read | after it | step |
+|---|---|---|---|
+| A1 BEFORE | 56,747 | 69,873 | **+13,126** |
+| A1b BEFORE (rerun) | 60,751 | 73,877 | +13,126 |
+| A2 AFTER | 60,807 | 64,896 | **+4,089** |
+| A2b AFTER (rerun) | 60,807 | 64,896 | +4,089 |
+
+**Saving: 9,037 tokens per bootstrap Read.** Inside the step, the only records that differ between arms are the two `nested_memory` records: sqlite-migrations.md (13,330 chars) and test-discipline.md (8,704 chars). Transcript-wide `nested_memory` count: 2 in A1, A1b and P1; 0 in A2, A2b and P0 (orchestrator-grepped). **What A2's remaining +4,089 consists of:** the bootstrap text only (tool_result, 10,558 chars including the Read tool's line numbers) plus the model's 84-token tool call. No `deferred_tools_delta` and no `mcp_instructions_delta` landed in the step. In `claude -p` the MCP deltas land at startup, before the first assistant record, so this measurement cannot apportion the interactive +21,119. By inference only: about 8K of that step was the claude-artifacts connect and whatever else that session carried.
+
+**Protection survives, with its control (AFTER tree).** P1 Read `scripts/role_mail.py`; a `nested_memory` for `rgprobe-after\.claude\rules\sqlite-migrations.md` landed after the Read. Answer: "SQLite `INSERT OR REPLACE` / bare `REPLACE` is `DELETE old + INSERT new` ... It came from `C:\Users\rwsmy\rgprobe-after\.claude\rules\sqlite-migrations.md`, which loaded when I read `scripts/role_mail.py`." P0 (no Read) answered `NONE`, and its transcript holds no `nested_memory` record.
+
+**Limits.**
+- `claude -p` is not a role seat's interactive launch. The comparison is like-for-like between the two trees; the absolute numbers are not the interactive ones.
+- Only the orchestrator bootstrap was run. The two director bootstraps match the same two globs per the census.
+- A Bash read (F4(ii)) was not tested.
+
+## Integration (orchestrator)
+
+Composition: `dc65b189..main` touches only `docs/charc-state.md` and this ledger; no overlap with the branch's files. Main is merged INTO the branch (the H2 condition-3 precedent), the full fast suite runs on that head, and that head's tree is the one the gate reads. **From the merge-in until the landing, nothing is committed to main** (the predecessor's lesson 3: a commit on main moves the tree the gate certified). The gate and the landing are transcribed here in one commit after the merge.
