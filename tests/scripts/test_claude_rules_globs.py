@@ -173,6 +173,27 @@ def test_no_rules_glob_matches_a_non_py_file_under_scripts_or_research():
     )
 
 
+def test_no_rules_glob_can_match_a_synthetic_non_py_file_under_scripts_or_research():
+    """The class test above sees only TRACKED files, so a glob like `scripts/*schwab*` passes it
+    today (its 3 matches are .py) while still ADMITTING `scripts/schwab_notes.md` (Codex R1
+    Major 1). This is the tracked-set-independent form: synthetic non-.py paths whose names
+    carry every keyword the globs in the nine files key on, at depth 0 and nested."""
+    keywords = ("schwab", "ohlcv", "yfinance", "pattern_", "config", "price_cache",
+                "marketdata", "dashboard", "reconciliation", "cli", "prices", "dates", "app")
+    exts = (".md", ".ps1", ".csv", ".json", ".toml", ".js", ".txt", "")
+    offenders = {}
+    for tree in ("scripts", "research", "research/harness"):
+        for kw in keywords:
+            for ext in exts:
+                for rel in (f"{kw}_notes{ext}", f"{kw}{ext}", f"sub/dir/{kw}_x{ext}"):
+                    p = f"{tree}/{rel}"
+                    if m := _matching(p):
+                        offenders[p] = m
+    assert not offenders, f"{len(offenders)} synthetic non-.py paths load rules: " + str(
+        dict(list(offenders.items())[:10])
+    )
+
+
 # ------------------------------------------------------------------ positive controls -------
 # One per narrowed family plus swing/. Both a synthetic path (the control cannot rot with the
 # tree) and EVERY tracked .py of the family (a narrowing that drops real code fails here).
@@ -205,6 +226,7 @@ def test_control_research_py_still_loads_the_four_research_rules():
 
 def test_control_research_harness_py_still_loads_patterns_and_web_htmx():
     _must_match("research/harness/a_new_harness/mod.py", HARNESS_RULES | RESEARCH_RULES)
+    _must_match("research/harness/direct_child.py", HARNESS_RULES | RESEARCH_RULES)
     for f in (x for x in _tracked() if x.startswith("research/harness/") and x.endswith(".py")):
         _must_match(f, HARNESS_RULES)
 
