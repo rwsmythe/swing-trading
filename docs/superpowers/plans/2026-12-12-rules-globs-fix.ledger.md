@@ -150,3 +150,8 @@ Evidence: `~/swing-data/review-transcripts/rules-globs/reviewA/round1/` (transcr
   - `:25` "empty `IN ()` is invalid SQL" is wrong for SQLite.
   - Ground for declining: the envelope is frontmatter plus the test, and a content edit does not belong in it.
   - Banked: owner CHARC (custodian of the rules files), trigger the next rules-file content edit or the over-700 compression pass, whichever is first.
+| R2 | `e04ea974` | `gpt-6.1-sol` / high | 0 | 1 (41,829) | `NEW_CRITICAL_MAJOR_FOUND` (x2), clean 0 | 1 major NEW, 1 minor NEW; 0 reopened | `30ac97ee` test only | 256,048 |
+
+- **R2-M1 (Major, fixed at `30ac97ee`).** The R1 narrowing had no positive preservation control: a typo such as `scripts/*schwba*.py` passed every test. Added a control (a synthetic `scripts/a_new_schwab_tool.py`, every tracked `scripts/*schwab*.py`, and the three literal market-data scripts). The cell's mutation check: the typo fails exactly the new control (1 failed, 12 passed); before the commit, all passed against it.
+- **R2-m1 (minor, fixed in the same commit).** The translator's `$` matched before a trailing newline. Now `\Z` plus `DOTALL`, pinned by two asserts.
+- **Orchestrator ruling before R3: a CLOSURE CHECK, uncounted (SS-1).** Two consecutive majors were the same class, "a glob without a positive control". A search finds that residual, so a round should not be spent on it. The cell walks every glob in the nine frontmatters and maps each to the control that requires it, or to a reasoned exclusion, then runs R3.
