@@ -155,3 +155,14 @@ Evidence: `~/swing-data/review-transcripts/rules-globs/reviewA/round1/` (transcr
 - **R2-M1 (Major, fixed at `30ac97ee`).** The R1 narrowing had no positive preservation control: a typo such as `scripts/*schwba*.py` passed every test. Added a control (a synthetic `scripts/a_new_schwab_tool.py`, every tracked `scripts/*schwab*.py`, and the three literal market-data scripts). The cell's mutation check: the typo fails exactly the new control (1 failed, 12 passed); before the commit, all passed against it.
 - **R2-m1 (minor, fixed in the same commit).** The translator's `$` matched before a trailing newline. Now `\Z` plus `DOTALL`, pinned by two asserts.
 - **Orchestrator ruling before R3: a CLOSURE CHECK, uncounted (SS-1).** Two consecutive majors were the same class, "a glob without a positive control". A search finds that residual, so a round should not be spent on it. The cell walks every glob in the nine frontmatters and maps each to the control that requires it, or to a reasoned exclusion, then runs R3.
+| SS-1 | `30ac97ee` | no model (uncounted) | -- | -- | -- | closure: all 14 (rules file, glob) pairs under scripts/, research/ and `swing/**` mutated one at a time to `zz_nomatch/**`, each failed at least one assertion; 96 untouched pairs excluded with reason; 0 residuals | none | -- |
+| R3 | `30ac97ee` | `gpt-6.1-sol` / high | 0 | 1 (30,893) | `NO_NEW_CRITICAL_MAJOR` (x2), found 0 | 0 critical, 0 major, 1 minor (final message READ by the orchestrator: "Minor -- synthetic negatives omit the three literal script stems"; no major named) | `008bac96` post-verdict, no round | 277,813 |
+
+**CONVERGED at R3.** Spend (counted footers): 39,888 + 41,829 + 30,893 = **112,610**. Evidence: `~/swing-data/review-transcripts/rules-globs/reviewA/` (`round1..3/`, `ss1-closure.md`, `ss1-mutations.txt`, `.copowers-findings.md`). Cell build 2.1.346 (orchestrator-read).
+
+- R3-m1 FIXED post-verdict at `008bac96` (non-.py variants of the three literal market-data names; the cell's mutation check shows a widened literal now fails).
+- Reviewer observation that the swing control does not prove every unchanged swing rule: DECLINED, outside this arc's claim (the swing globs are untouched).
+- Final branch-head full fast suite (cell run, orchestrator-read): `16944 passed, 13 skipped, 2215 warnings, 26 subtests passed in 711.09s`, exit 0, 0 anchored FAILED/ERROR. NOT yet the merged-head run.
+- Net branch: 9 frontmatter lines in 8 rules files plus `tests/scripts/test_claude_rules_globs.py` (283 lines). Zero swing/ paths. CLAUDE.md untouched. Head `008bac96`, worktree clean.
+
+## Unit 3 -- acceptance (opened 2026-12-14)
