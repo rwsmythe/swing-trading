@@ -15,7 +15,7 @@ paths:
   - "swing/data/repos/reconciliation*.py"
   - "swing/data/yfinance_audit.py"
   - "swing/logging*.py"
-  - "scripts/*schwab*"
+  - "scripts/*schwab*.py"
   - "tests/integrations/**"
   - "tests/**/*schwab*"
   - "tests/journal/**"
