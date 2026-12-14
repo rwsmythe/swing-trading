@@ -135,7 +135,7 @@ never carried forward from a prior read, a return report, or memory (`feedback_n
 ## §5 Pre-registered decision points (do not re-derive; do not adjust mid-stream)
 
 - **Broad-watch baseline:** N≥30 priced shadow signals → the frozen 0026 criteria. (T4)
-- **H1 A+ baseline:** 20 closed labeled trades → mean R > 0 AND Wilson-LB win rate > 30% (frozen 0008).
+- **H1 A+ baseline:** 20 closed `standard`-intent labeled trades → the criterion AS AMENDED by migration 0034 (2026-08; the registry row `hypothesis_registry.id = 1` is the text, the original is preserved in `preregistered_decision_criteria`; Version 2.11 addendum below).
 - **H2:** 10 closed → the criterion AS AMENDED by migration 0044 (2026-12-12; the registry row `hypothesis_registry.id = 2` is the text, the original is preserved in `preregistered_decision_criteria`; Version 2.11 below).
 - **H4:** 10 closed → frozen 0008 criteria.
 - **B-backlog gate:** N≥100 temporal-log patterns. (T9)
@@ -563,4 +563,15 @@ A new H2 trade entered from 2026-12-14 is managed on the ordinary advisories fro
 - **What this changes in a read:** the H2 decision is self-contained (it does not wait for H1); the v2.6 five-line split, the management split (three groups since v2.10) and the line-3 sensitivity are REPORTED with the decision and no longer able to change the count or the verdict; the difference from the A+ mean is a diagnostic. **This narrows v2.6's sentence "if a conclusion changes when it is dropped, the conclusion is not made": for the registry DECISION the amended criterion governs and the sensitivity is reported beside it; for any other H2 statistic v2.6 stands.**
 - **The v2.2 maturity gate is untouched** and still bounds what a read may BANK.
 - **State at this note:** 4 of 10 closed (14, 21, 22, 26; live closed mean -0.18R at read #6); 29, 30 and 31 open on the ordinary advisories (v2.10).
-- **Not done here, flagged:** section 5's H1 line still quotes the 0008 text (the Wilson floor), which migration 0034 replaced on 2026-08. It is the same defect and waits on the operator's word.
+
+### v2.11 ADDENDUM — 2026-12-14: section 5's H1 line reads the criterion as amended by migration 0034
+
+**RD-authored 2026-12-14 on the operator's word ("Yes"), the same day as the note above. Read from the live registry, plain sqlite3 `mode=ro`, schema 44.** Section 5's H1 line had quoted the 0008 text since v1; migration 0034 (schema 34, live since 2026-08) replaced it and the line was never moved. It is edited by replacement above.
+
+- **The criterion in force (`hypothesis_registry.id = 1`, `decision_criteria`):**
+
+  > Mean R-multiple > 0 across the 20 closed labeled trades, AND no single trade contributes 50% or more of gross profit (gross profit = sum of positive R-multiples). COHORT: the 20 are STANDARD-intent trades only, per the 2026-06-10 training-epoch declaration; pre-epoch hypothesis_test_by_design trades are settled tuition and do NOT count toward the 20. If the cohort has no winners, the mean-R criterion fails and the decision is negative. Win rate and its Wilson lower bound are REPORTED as diagnostics alongside median R and top-3 concentration, but do not gate the decision.
+
+- **The original, preserved in `preregistered_decision_criteria`:** "Mean R-multiple > 0; lower-bound Wilson CI on win rate > 30%".
+- **What a read does with it:** the Wilson lower bound is a DIAGNOSTIC, never the gate; the gate is mean R above zero with the concentration guard, over `standard`-intent trades only. Reads #2 to #6 already counted H1 this way (4 of 20 at read #6); only this section's sentence was stale. The v2.2 maturity gate still bounds what a read may bank.
+- **The other three section 5 lines were checked against the registry the same day and stand:** H3 and H4 have never been amended (`preregistered_decision_criteria` NULL; H4 target 10); the broad-watch line is the 0026 text.
