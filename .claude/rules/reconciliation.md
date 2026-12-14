@@ -2,7 +2,7 @@
 paths:
   - "swing/**"
   - "tests/**"
-  - "research/**"
+  - "research/**/*.py"
 ---
 
 # Reconciliation / classifier (Phase 12)

@@ -12,7 +12,7 @@ paths:
   - "swing/evaluation/dates.py"
   - "swing/patterns/active_learning.py"
   - "swing/cli.py"
-  - "research/harness/**"
+  - "research/harness/**/*.py"
   - "tests/web/**"
   - "tests/monitoring/**"
   - "tests/rendering/**"

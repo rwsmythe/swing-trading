@@ -5,7 +5,7 @@ paths:
   - "swing/evaluation/criteria/**"
   - "swing/web/view_models/patterns/**"
   - "swing/data/repos/pattern_*"
-  - "research/harness/**"
+  - "research/harness/**/*.py"
   - "tests/patterns/**"
   - "tests/pipeline/**"
   - "tests/research/**"

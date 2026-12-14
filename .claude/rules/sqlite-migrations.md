@@ -1,9 +1,9 @@
 ---
 paths:
   - "swing/**"
-  - "scripts/**"
+  - "scripts/**/*.py"
   - "tests/**"
-  - "research/**"
+  - "research/**/*.py"
 ---
 
 # SQLite / transactions / migrations / schema
