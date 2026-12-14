@@ -133,3 +133,20 @@ Same cell (`e5d207a306e2af93`), depth 202,770 at return (`cell_depth.py --agent`
 - STOP condition not hit.
 
 **PAUSED on the operator's word (2026-12-12, in the orchestrator's pane: "pause when you get to a good stopping point and wait for my word to resume").** Next unit, NOT opened: Reviewer A (`strong`), then the out-of-repo `claude -p` acceptance with CHARC's two F4 additions, then merge and the merged-head suite.
+
+## Unit 2 -- Reviewer A (`strong`), resumed on the operator's word (2026-12-14: "resume the work")
+
+| round | head reviewed | model / effort (banner, orchestrator-read) | `^ERROR` | footer | token | findings | fixes | depth (orchestrator-read) |
+|---|---|---|---|---|---|---|---|---|
+| R1 | `4a1ccf33` | `gpt-6.1-sol` / high (= `~/.codex/strong.config.toml`) | 0 | 1 (39,888) | `NEW_CRITICAL_MAJOR_FOUND` (x2, the CLI's duplicate final message), clean 0 | 1 major NEW (in-envelope), 3 minor (out-of-envelope) | `d4132a15` test, `e04ea974` fix | 241,685 |
+
+Evidence: `~/swing-data/review-transcripts/rules-globs/reviewA/round1/` (transcript, prompt, stdin bundle, runner, exit file `0`).
+
+- **R1-M1 (Major, fixed).** `.claude/rules/schwab.md`'s `scripts/*schwab*` can admit `scripts/schwab_notes.md` or a `.ps1`. The class held only for today's tracked files. The round-0 census counted matches, not capability, and the unit-1 test enumerated the tracked set only. Fix: narrowed to `scripts/*schwab*.py` (one line), plus a synthetic non-.py negative control independent of the tracked set. RED `1 failed, 11 passed` on the old glob, GREEN after.
+  - **Orchestrator scope ruling:** this is a FOURTH narrowed glob beyond L-CHARC-R0's three families. I accept it under the dispatch's own rule 1 ("a glob that can match a non-code file under scripts/ or research/ is narrowed to code"), which L-CHARC-R0 did not narrow: F1 ruled on the families the census found, and the census missed this one. CHARC's STOP condition is not engaged, because no schwab.md bullet protects a non-.py file and the three tracked matches are unchanged. Flagged for the gate. Orchestrator check after the fix: `grep` of every `scripts/` and `research/` glob in the nine frontmatters not ending `.py"` returns empty.
+- **R1-m1..m3 (minor, OUT-OF-ENVELOPE, DECLINED here; BANKED).** Bullet text moved verbatim into `.claude/rules/sqlite-migrations.md`:
+  - `:15` REPLACE "issues a NEW PK" is not invariant when the PK is supplied;
+  - `:16` "`with conn:` opens its own transaction" is imprecise;
+  - `:25` "empty `IN ()` is invalid SQL" is wrong for SQLite.
+  - Ground for declining: the envelope is frontmatter plus the test, and a content edit does not belong in it.
+  - Banked: owner CHARC (custodian of the rules files), trigger the next rules-file content edit or the over-700 compression pass, whichever is first.
