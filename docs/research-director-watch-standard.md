@@ -136,7 +136,8 @@ never carried forward from a prior read, a return report, or memory (`feedback_n
 
 - **Broad-watch baseline:** N≥30 priced shadow signals → the frozen 0026 criteria. (T4)
 - **H1 A+ baseline:** 20 closed labeled trades → mean R > 0 AND Wilson-LB win rate > 30% (frozen 0008).
-- **H2 / H4:** 10 closed each → frozen 0008 criteria.
+- **H2:** 10 closed → the criterion AS AMENDED by migration 0044 (2026-12-12; the registry row `hypothesis_registry.id = 2` is the text, the original is preserved in `preregistered_decision_criteria`; Version 2.11 below).
+- **H4:** 10 closed → frozen 0008 criteria.
 - **B-backlog gate:** N≥100 temporal-log patterns. (T9)
 - Criteria amendments route through V2.1 §VII.F governance (a new migration), exactly as the broad-watch amendment
   did. A watch read NEVER adjusts a criterion.
@@ -531,3 +532,35 @@ A new H2 trade entered from 2026-12-14 is managed on the ordinary advisories fro
 
 - The January read (#7) reports the H2 management split in three groups and, for 29, 30 and 31, the seam R beside any exit.
 - v2.9's standing reads are unchanged.
+
+## Version 2.11 — 2026-12-14 (two read notes owed from the 2026-12-12 arcs: the D113 entry-price seam; the H2 decision point after migration 0044)
+
+**RD-authored 2026-12-14 on the operator's word ("write both notes into the watch standard as one new version"). SUPPLEMENTS v2.10.** Both changes were live from 2026-12-12 (D113 merge `dac5dff0`, no schema; arc 3 merge `f2d93b40`, schema 44). Every value below was read at my seat on the live DB, plain sqlite3 `mode=ro`, schema 44, on 2026-12-14 before that night's run (latest run 234).
+
+### (a) The D113 seam: a synced trade's nightly series is split at the sync
+
+- **What D113 does:** `trades.entry_price` follows the entry-fill VWAP. When the typed entry price differs from the fills, an operator-applied sync writes a `reconciliation_corrections` row (`affected_table = 'trades'`, `field_name = 'entry_price'`, `correction_choice = 'sync_entry_price'`) and moves the row's `entry_price`. The R denominator (entry less initial stop) moves with it.
+- **The read rule:** the `daily_management_records` of a synced trade are TWO series, split at the sync. The split is keyed on (i) the old-basis record range that the correction's own `correction_reason` prints, and (ii) the correction's `applied_at`, which is naive UTC, against each record's `created_at`, which is naive LOCAL (HST on this box). **Never on the seam date alone:** a record written the same calendar day can sit on either side.
+- **No R figure is compared, averaged or charted across the seam** without re-basing the pre-seam rows by hand and saying so. The persisted rows are not rewritten.
+- **A decision read lists every CLOSED trade that carries such a correction row, with its R before and after the sync, beside the cohort number.** Live incidence on closed trades at this note: 0.
+- **Declared limitation carried (CHARC K1, the D113 plan ledger, L-CHARC-E2 and E3):** on an entry-fill SPLIT the chain-head answer is a stated limitation, not the contract. Live splits: 0. It reopens at the first one.
+
+**The one live instance, trade 30 SN (correction 47):**
+- Applied `2026-12-12T20:12:46.293` UTC by the operator; pre-image 240.47, applied 240.70 (entry fill 61, rule `single_entry_fill_price`); the chain's first and only sync row. The `trade_events` row for it is typed `reconciliation_auto_correct` although it was an operator act: the correction row is the authority.
+- The seam text names 13 persisted records, `data_asof_session` 2026-12-02 .. 2026-12-11. They are `management_record_id` 253 .. 277 (8 `daily_snapshot`, 5 `event_log`).
+- **The pre-seam rows are not on one basis either.** The 12-02 snapshot (255) carries `current_avg_cost` 240.47. The seven snapshots 12-03 .. 12-11 (257 .. 277) carry `current_avg_cost` 240.70 while the trade row still held 240.47. On row 277 the recorded `open_R_effective` 0.013958 equals (241.23 - 240.70) / (240.47 - 202.50): numerator on the fill, denominator on the typed price. I checked that arithmetic on row 277 only; the other six and the `open_MFE_R_to_date` column are NOT checked.
+- From the sync: 1R 38.20, +1R 278.90, +2R 317.10. The first post-seam snapshot is expected from run 235 (the 2026-12-14 nightly); its id is not yet read.
+- Size of the effect: 0.23 on a 38.20 denominator, about 0.6 percent of 1R. It is a record-keeping seam, not a result.
+
+### (b) The H2 decision point reads the amended criterion (migration 0044)
+
+- **Section 5's H2 line is edited by replacement** (above): it no longer says "frozen 0008 criteria".
+- **The criterion in force, read from the registry row (`hypothesis_registry.id = 2`, `decision_criteria`; the stored value's sha256 is pinned in the migration header and asserted by `tests/data/test_migration_0044_h2_criteria_amendment.py`):**
+
+  > Mean R-multiple > 0 across the 10 closed labeled trades, AND no single trade contributes 50% or more of gross profit (gross profit = sum of positive R-multiples). COHORT: the 10 are the closed trades carrying this hypothesis's label, counted as the registry reader counts them on the amendment date; every entry intent counts except unintended_execution, which counts toward no cohort, and the pre-epoch trade 14 is included. If the cohort has no winners, the mean-R criterion fails and the decision is negative. The difference between this cohort's mean R and the A+ baseline mean is REPORTED as a diagnostic alongside win rate, median R and top-3 concentration, but does not gate the decision. The anchor-line split, the management split and the sensitivity excluding operator-named nights (watch-standard, the H2 read rule) are REPORTED with the decision and do not change the count.
+
+- **The original, preserved in `preregistered_decision_criteria`:** "Mean R-multiple within 25% of A+ baseline mean". It was replaced because the A+ baseline is four trades with a mean near zero, so "within 25%" of it returns UNDETERMINED by construction (the migration header's reason; raised at read #6).
+- **What this changes in a read:** the H2 decision is self-contained (it does not wait for H1); the v2.6 five-line split, the management split (three groups since v2.10) and the line-3 sensitivity are REPORTED with the decision and no longer able to change the count or the verdict; the difference from the A+ mean is a diagnostic. **This narrows v2.6's sentence "if a conclusion changes when it is dropped, the conclusion is not made": for the registry DECISION the amended criterion governs and the sensitivity is reported beside it; for any other H2 statistic v2.6 stands.**
+- **The v2.2 maturity gate is untouched** and still bounds what a read may BANK.
+- **State at this note:** 4 of 10 closed (14, 21, 22, 26; live closed mean -0.18R at read #6); 29, 30 and 31 open on the ordinary advisories (v2.10).
+- **Not done here, flagged:** section 5's H1 line still quotes the 0008 text (the Wilson floor), which migration 0034 replaced on 2026-08. It is the same defect and waits on the operator's word.
