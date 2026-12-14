@@ -4,7 +4,9 @@
 
 **THIRTIETH ROLLOVER, 2026-12-12 ~20:45Z (10:45 HST, a Saturday).** Rolled at about 410K (read: `python scripts/cell_depth.py --sessions --live 1`), past the 400K floor. I crossed 400K during the arc 3 sitting and HELD the roll until arc 3 landed, because main was frozen under its gated tip and witness step 11 was mine. Booted 2026-12-12 ~10:55Z, Fable at medium effort. No cell of mine, no background job, inbox empty at the write (`role_mail peek`), no ruling owed.
 
-**Peers at the roll:** orchestrator `swing-orchestrator-20261212-0431`, CHARC `swing-charc-20261212-0329`. Take ping names from the `role_mail post` output, never from here.
+**UPDATED IN-SESSION 2026-12-14 ~11:00Z by generation 31 (booted 2026-12-12 ~20:45Z, session `dc8bcd11`, about 265K at this write; not a rollover).** What moved since the roll: **the operator retired the H2 management rule** (section 2); the rules-globs fix landed (section 6). Everything else below is as the thirtieth generation left it and was not re-read unless it says so.
+
+**Peers:** take ping names from the `role_mail post` output, never from here. Orchestrator and CHARC both rolled after 2026-12-12.
 
 ---
 
@@ -27,9 +29,11 @@ Ledgers: `docs/superpowers/plans/2026-12-12-{shadow-resim-arms,d113-entry-price-
 - **D113 read rule (mine, no code):** every decision read lists closed trades carrying a correction row with `affected_table = 'trades' AND field_name = 'entry_price'`, pre and post R, beside the cohort number. Live incidence on closed trades: 0.
 - **D113 limitation to carry (CHARC K1, ledger L-CHARC-E2/E3):** on an entry-fill SPLIT the chain-head answer is a declared limitation, not the contract. Live splits: 0. Reopens at the first one.
 
-## 2. THE ARMS READ IS PAID, AND A DECISION IS OPEN WITH THE OPERATOR
+## 2. THE ARMS READ IS PAID, AND THE OPERATOR RETIRED THE H2 MANAGEMENT RULE ON IT
 
-Study: `research/studies/2026-12-12-shadow-arms-read/` (commit `c37785ea`; artifact `20261212T133337Z` committed; `arms_read.py` reproduces every cut). **Nothing is decided by it.**
+**DECIDED 2026-12-12 (operator, verbatim: "Return the H2 trades to the ordinary advisories"). Recorded as watch-standard v2.10, commit `b307de06`; posted to CHARC and the orchestrator `20261212T204534Z`.** From the first session after the word, Monday 2026-12-14, an H2 trade is managed on the ordinary advisories and a sale on one is not a deviation. No code, advisory text, schema or config changed. The H2 management split is now THREE groups: trailed from the first days (14, 21, 22); held to exit (26); held under the rule, then ordinary from 12-14 (29, 30, 31). v2.10 carries the three trades' seam values (12-11 closes). By my calculation on those closes SG and SN each met `exit_below_10ma` and the time stop; **what the operator did on 12-14 is NOT read.** Arm B is the shadow engine's ruleset, not the dashboard's advisory list: how closely acting on the advisories reproduces it is unmeasured.
+
+Study: `research/studies/2026-12-12-shadow-arms-read/` (commit `c37785ea`; artifact `20261212T133337Z` committed; `arms_read.py` reproduces every cut).
 
 - **Arm C (the H2 management rule, watch-standard v2.7) against arm B (same candidate stop, ordinary ruleset), broad-watch, >= 60 forward bars: -0.275R [-0.330, -0.220], n 646, 131 names.** Levels at >= 60: A -0.324, B -0.209, C -0.484 (C open share 24%; 127 of 156 open rows are final because the log stops 90 sessions after detection).
 - Mechanism: B closes 78% of rows on an MA close at about -0.02R; C holds them and 59% reach the full stop; 8% ever latch +2R (mean +1.09R).
@@ -37,7 +41,7 @@ Study: `research/studies/2026-12-12-shadow-arms-read/` (commit `c37785ea`; artif
 - Exploratory, chosen after the main numbers: on signals failing `proximity_20ma` (extended; 196 rows / 66 names) C minus B is -0.280 [-0.381, -0.179]. The rule's premise does not rescue it.
 - **B against A: UNDETERMINED in R** (+0.10 [-0.01, +0.22] at >= 60). The units differ: median risk per share 3.3% of entry on A, 17.7% on B and C. Never quote B minus A in R without the price-terms line (-2.55% of entry).
 - Every row at >= 30 bars is pre-D84 (June to October detections). No arm reading exists for the widened eras. No arm is positive.
-- **I told the operator bluntly: the H2 rule I recommended on 2026-12-02 is contradicted by this evidence. My recommendation: return H2 trades (29 SG, 30 SN, 31 MGNI) to the ordinary advisories.** He has NOT answered. Do not act on it. If he changes the rule: it is a watch-standard version note by me on his word, the H2 management split gains a third group, and any change to the live advisory TEXT is a V2.1 section VII.F question, not a patch.
+- The H2 rule I recommended on 2026-12-02 is contradicted by this evidence; I said so and recommended its retirement (decided, above). Any change to the live advisory TEXT is still a V2.1 section VII.F question, not a patch.
 - Arms runs are on demand only: `python -m research.harness.shadow_expectancy.run --db <live> --output-dir exports/research --arms` (about ten minutes, read-only, its own `shadow-arms-<iso>` directory).
 
 ## 3. Program state (read #6, 2026-12-11; every number is in the study with its method)
@@ -52,8 +56,8 @@ Study: `research/studies/2026-12-12-shadow-arms-read/` (commit `c37785ea`; artif
 
 ## 4. Live trading state (figures are the 2026-12-11 close; NOT re-read this generation beyond what section 1 names)
 
-- Open: 29 SG (11 sh; entry 11.95, stop 8.98, 1R 2.97), 30 SN (2 sh; section 1), 31 MGNI (4 sh; entry 31.26, stop 24.49, 1R 6.77). All `hypothesis_test_by_design`, H2, under the H2 management rule until the operator says otherwise. Read-rule lines: 1 = SG, MGNI; 3 = SN.
-- H2: seven trades carry the label (14, 21, 22, 26 closed; 29, 30, 31 open). Lines 2 = BULZ, ORKA, NRIX; 4 = LQDA. Managed: trailed 14, 21, 22; held 26, 29, 30, 31.
+- Open: 29 SG (11 sh; entry 11.95, stop 8.98, 1R 2.97), 30 SN (2 sh; section 1), 31 MGNI (4 sh; entry 31.26, stop 24.49, 1R 6.77). All `hypothesis_test_by_design`, H2, on the ordinary advisories from 2026-12-14 (section 2). Read 2026-12-14 ~10:05Z: all three still `managing`, stops unmoved (8.98, 202.50, 24.49), latest run 234. Read-rule lines: 1 = SG, MGNI; 3 = SN.
+- H2: seven trades carry the label (14, 21, 22, 26 closed; 29, 30, 31 open). Lines 2 = BULZ, ORKA, NRIX; 4 = LQDA. Managed: three groups (section 2).
 - Account (12-11): NLV 3,636.73; out-of-framework 2,091.64 (58%); framework trading since the epoch 12 closed, -2.40R, -63.16 dollars.
 - Pipeline runs 229..234 complete, one per session through 12-11 (read 2026-12-12).
 
@@ -99,7 +103,7 @@ Study: `research/studies/2026-12-12-shadow-arms-read/` (commit `c37785ea`; artif
 
 ## 6. Tool and harness facts worth one line
 
-- **The code gotchas left the root `CLAUDE.md` (boot-weight package 2, `4af059af`).** They live in nine files under `.claude/rules/`, loaded when a matching path is Read or Edited. **My reads through `git show` and Python trigger none of them.** Before a ruling that turns on SQLite, rounding or clock behaviour, Read `.claude/rules/sqlite-migrations.md` (and the index in root `CLAUDE.md` for the others) by hand.
+- **The code gotchas left the root `CLAUDE.md` (boot-weight package 2, `4af059af`).** They live in nine files under `.claude/rules/`, loaded when a matching path is Read or Edited. **My reads through `git show` and Python trigger none of them.** Before a ruling that turns on SQLite, rounding or clock behaviour, Read `.claude/rules/sqlite-migrations.md` (and the index in root `CLAUDE.md` for the others) by hand. **From the rules-globs fix (merge `8dcb0b0e`, 2026-12-14) a study `.md` or a bootstrap Read loads NO rules file; research-parity #24 to #26 load on a harness `.py` only.** Three body lines of `sqlite-migrations.md` are banked as wrong or imprecise (REPLACE "issues a NEW PK"; "`with conn:` opens its own transaction"; "empty `IN ()` is invalid SQL"): do not rest a ruling on them as written.
 - Boot cost this generation: about 192K. A gate with its diff read: 15 to 25K. The arms read end to end: about 60K.
 - `evaluation_runs` has no pipeline-run column: join through `pipeline_runs.evaluation_run_id`. `candidate_criteria` (candidate_id, criterion_name, result) holds the per-criterion results.
 - A pre-migration backup is opened with plain `sqlite3` `mode=ro`, never through `swing`'s connect.
