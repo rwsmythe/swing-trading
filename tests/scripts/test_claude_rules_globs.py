@@ -70,7 +70,9 @@ def _glob_to_regex(glob: str) -> re.Pattern[str]:
         else:
             out.append(re.escape(glob[i]))
             i += 1
-    return re.compile("^" + "".join(out) + "$")
+    # \Z (not $: `$` also matches before a trailing newline) and DOTALL (a bare `.*` must cross
+    # a newline in a directory or file name, as `[^/]*` already does). Codex R2 minor 1.
+    return re.compile("^" + "".join(out) + r"\Z", re.DOTALL)
 
 
 def _frontmatter_paths(path: Path) -> list[str]:
@@ -125,6 +127,8 @@ def test_translator_semantics():
     assert not py.match("scripts/start_directors.ps1")
     assert not py.match("scripts/x.pyc")
     assert not py.match("other/scripts/x.py")
+    assert not py.match("scripts/x.py\n")  # a name ending in a newline is not a .py name
+    assert _glob_to_regex("scripts/**").match("scripts/a\nb/c.md")  # `**` crosses a newline
     assert _glob_to_regex("swing/config*.py").match("swing/config_user.py")
     assert not _glob_to_regex("swing/config*.py").match("swing/a/config.py")  # `*` stops at /
 
@@ -215,6 +219,25 @@ def test_control_scripts_py_still_loads_both_scripts_rules():
     _must_match("scripts/sub/dir/tool.py", SCRIPTS_RULES)
     for f in (x for x in _tracked() if x.startswith("scripts/") and x.endswith(".py")):
         _must_match(f, SCRIPTS_RULES)
+
+
+def test_control_scripts_py_named_in_a_narrowed_or_literal_glob_still_loads_its_rules():
+    """Codex R2 Major 1: `scripts/*schwab*.py` was narrowed but no control required the schwab
+    rules, so a typo (`scripts/*schwba*.py`) would pass every other test while three real
+    scripts lost their protection. The literal-name globs in market-data are covered too."""
+    _must_match("scripts/a_new_schwab_tool.py", {"schwab"})
+    schwab_scripts = [
+        x for x in _tracked()
+        if re.fullmatch(r"scripts/[^/]*schwab[^/]*\.py", x)
+    ]
+    assert len(schwab_scripts) >= 3, schwab_scripts  # non-vacuity: the loop below has members
+    for f in schwab_scripts:
+        _must_match(f, {"schwab"} | SCRIPTS_RULES)
+    for literal in ("scripts/benchmark_evaluate_warm.py",
+                    "scripts/record_schwab_quote_cassette.py",
+                    "scripts/probe_22i_guard_census.py"):
+        assert literal in set(_tracked()), literal
+        _must_match(literal, {"market-data"} | SCRIPTS_RULES)
 
 
 def test_control_research_py_still_loads_the_four_research_rules():
