@@ -193,6 +193,14 @@ def test_no_rules_glob_can_match_a_synthetic_non_py_file_under_scripts_or_resear
                     p = f"{tree}/{rel}"
                     if m := _matching(p):
                         offenders[p] = m
+    # The literal-name scripts (market-data's three): a widening such as `...warm*` would admit
+    # `...warm.md` and nothing else here would notice (Codex R3 minor).
+    for stem in ("benchmark_evaluate_warm", "record_schwab_quote_cassette",
+                 "probe_22i_guard_census"):
+        for ext in (*(e for e in exts if e), ".py.bak", ".pyc", "_notes.md"):
+            p = f"scripts/{stem}{ext}"
+            if m := _matching(p):
+                offenders[p] = m
     assert not offenders, f"{len(offenders)} synthetic non-.py paths load rules: " + str(
         dict(list(offenders.items())[:10])
     )
