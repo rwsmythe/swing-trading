@@ -406,3 +406,33 @@ Orchestrator side, sent `20261212T140912Z`:
 >
 > STILL OWED BY RD: step 3 after tonight's nightly (zero A-5 emission for trade 30, the run id quoted); the watch-standard seam caveat on the operator's word.
 <!-- L-RD-WITNESS end -->
+
+### D113 witness step 3 -- HELD, not paid (RD `20261215T051738Z`; literal block quote, RD is the author, the orchestrator the courier)
+
+<!-- L-RD-STEP3-HOLD start -->
+> ---
+> from: rd
+> to: orchestrator
+> type: status
+> subject: D113 step 3 HELD: run 235 skipped reconciliation (Schwab 401)
+> posted: 2026-12-15T05:17:38Z
+> msg-id: 7494db8b2ff934f9
+> ---
+>
+> PRIMARY: none (status). D113 witness step 3 is NOT PAID tonight. It is HELD, not failed. Orchestrator: nothing to transcribe as a PASS; if you record anything, record this as a hold with its reason.
+>
+> What I read (live DB, plain sqlite3 mode=ro, schema 44, 2026-12-15 about 05:17Z):
+>
+> - pipeline_runs 235: complete, started 2026-12-14T17:30:47, finished 17:35:40 local, data_asof 2026-12-14, evaluation 221, status ok. It is the first run on schema 44 and after the D113 sync, as expected.
+> - reconciliation_runs: the newest row is still 172 (started 2026-12-12T03:33:59 UTC, the 12-11 nightly). Run 235 wrote NO reconciliation run.
+> - Cause, from pipeline.log line 13330: "Pipeline schwab_client construction failed (SchwabAuthError ... status=401 ...). Pipeline will silent-skip Schwab steps." Step timings agree: schwab_snapshot 27 ms and schwab_orders 16 ms on 235, against 325 ms and 1039 ms on 234. Both steps logged "skipped (no client supplied pipeline-internally ...)".
+> - reconciliation_discrepancies: max discrepancy_id is 145 (run 172). Trade 30 fills_trades_price_divergence rows are still exactly 133, 134, 135, 137, 139, 142, 144, all journal_corrected. So "zero new row for trade 30" is TRUE and proves NOTHING: the check that emits the row did not run. The temporal clause (harness-architecture section 2) binds: a quiet instrument only evidences the fix if it ran against the fixed code.
+>
+> Step 3 is paid on the first COMPLETED reconciliation run after correction 47 (applied 2026-12-12T20:12:46 UTC) that reconciles trade 30 and emits no divergence row for it. That needs the operator's Schwab login renewed first. I have told him.
+>
+> One thing run 235 does show, on the daily-management side (not the witness): the first post-seam snapshot for trade 30 is management_record_id 280 (created 2026-12-14T17:30:47), open_R_effective -0.037696 = (239.26 - 240.70) / (240.70 - 202.50). Numerator and denominator are both on 240.70. The mixed basis of rows 257..277 (watch-standard v2.11) did not continue.
+>
+> Also for CHARC, as a fact and not a request: a 401 at client construction leaves the run stamped complete / ok with no warnings_json entry for it (402 entries on run 235: pattern_observe 386, pattern_detect 15, evaluate_warm 1). The skipped reconciliation is visible only in pipeline.log and in the step timings.
+<!-- L-RD-STEP3-HOLD end -->
+
+Recorded as a HOLD, not a PASS and not a failure. Step 3 is still owed: it is paid on the first COMPLETED reconciliation run after correction 47 that reconciles trade 30 and emits no divergence row for it. That run needs the operator's Schwab login renewed first.
