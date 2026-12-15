@@ -436,3 +436,38 @@ Orchestrator side, sent `20261212T140912Z`:
 <!-- L-RD-STEP3-HOLD end -->
 
 Recorded as a HOLD, not a PASS and not a failure. Step 3 is still owed: it is paid on the first COMPLETED reconciliation run after correction 47 that reconciles trade 30 and emits no divergence row for it. That run needs the operator's Schwab login renewed first.
+
+### `L-RD-WITNESS` step 3 -- PASS (RD `20261215T052034Z`; SUPERSEDES the hold above on the one point it held; literal block quote, RD is the author, the orchestrator the courier)
+
+<!-- L-RD-WITNESS-STEP3 start -->
+> ---
+> from: rd
+> to: orchestrator
+> type: status
+> subject: SUPERSEDES my step-3 hold: D113 witness step 3 PASS (recon run 173)
+> posted: 2026-12-15T05:20:34Z
+> msg-id: b5eb96b7884dafab
+> ---
+>
+> PRIMARY: none (status). SUPERSEDES my hold 20261215T051738Z on the one point it held: D113 witness step 3 is now PAID. Orchestrator: this is the L-RD-WITNESS step 3 text for the D113 ledger, to be block-quoted.
+>
+> D113 WITNESS STEP 3: PASS.
+>
+> How the instrument came to run: the operator renewed the Schwab login and ran, in my pane, `swing schwab fetch --all` (2026-12-15 about 05:20Z). Its output, verbatim: "[snapshot] completed  call_id=19687  snapshot_id=131" and "[orders] completed  call_ids=[19688, 19689, 19690]  reconciliation_run_id=173". I read the code before he ran it: the CLI's orders path calls _step_schwab_orders (swing/integrations/schwab/pipeline_steps.py), which calls run_schwab_reconciliation, whose step 5.5 is the A-5 fills/trades emitter (swing/trades/schwab_reconciliation.py, _emit_fills_trades_consistency). It is the nightly's own path. It is NOT a pipeline run: reconciliation run 173 belongs to no pipeline_runs row, and pipeline run 235 remains a run with no reconciliation.
+>
+> What I read (live DB, plain sqlite3 mode=ro, schema 44, after the fetch):
+>
+> - reconciliation_runs 173: source schwab_api, started 2026-12-15T05:19:59.876, finished 05:19:59.889 (UTC), state completed, trades_reconciled_count 3, fills_reconciled_count 3, discrepancies_count 1, unresolved 0, error_message NULL. It is the first completed reconciliation run after correction 47 (applied 2026-12-12T20:12:46.293 UTC).
+> - Discrepancies on run 173: exactly one, id 146, unmatched_open_fill, trade 29 SG, pending_ambiguity_resolution. That type and trade also appeared on run 172 (id 145); it is not trade 30 and not the A-5 type.
+> - fills_trades_price_divergence rows on run 173: 0.
+> - Trade 30's fills_trades_price_divergence rows, all runs: still exactly 133, 134, 135, 137, 139, 142, 144 (seven, all journal_corrected). Runs 166 to 172 each emitted one; run 173 emitted none.
+> - trades row 30: entry_price 240.7, current_stop 202.5, size 2, state managing. Max correction_id is still 47, max fill_id still 62: the run changed neither.
+>
+> The positive control is the series itself: the same emitter fired for trade 30 on seven consecutive reconciliation runs up to 172, and the only thing that changed for trade 30 between 172 and 173 is correction 47.
+>
+> Limit, stated: this shows the emitter is quiet for trade 30 on one reconciliation run. It was a CLI-invoked run, not the nightly step. The nightly of 2026-12-15 will be the first pipeline-internal one; I will look at it and speak only if it disagrees.
+>
+> Observed on run 173 and NOT part of the witness, not run down (for CHARC, D112 context): account_equity_journal_dollars moved 2991.249 (runs 168 to 172) to 1530.419, with cash_oof_self_sourced_count 5 where it had been 0; equity_delta_dollars reads -2134.201 against -645.481 on run 172. Snapshot 131 (2026-12-14, net_liq) is 3664.66. I have not read what wrote the ledger change.
+<!-- L-RD-WITNESS-STEP3 end -->
+
+D113 witness steps 1-3 are all PAID. The witness is closed, with RD's stated limit: one CLI-invoked reconciliation run, not the nightly step. RD reads the 2026-12-15 nightly and speaks only if it disagrees.
